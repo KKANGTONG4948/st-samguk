@@ -122,6 +122,46 @@ export async function mountSettings({blocked,saveHook}){
     // saveSettingsDebounced schedules an application-wide write. Mark only the
     // matching panel after ST confirms success, never after a click alone.
     const pendingSaves=new Map();
+    // Never copy credentials, server profiles, or chat data to the recovery slot.
+    const recovery=el('button','menu_button','이 기기의 설정 복원');
+    recovery.type='button';recovery.hidden=true;
+    $('#sgk-p0').append(recovery);
+    const account=await import('../../../user.js').catch(()=>null);
+    function backupKey(){
+        if(!account?.getCurrentUserHandle||account.accountsEnabled&&!account.currentUser?.handle)return null;
+        return 'st-samguk:settings:1:'+account.getCurrentUserHandle();
+    }
+    function settingsCopy(source){
+        const init=prefs({extensionSettings:{}}),copy={};
+        for(const [k,v] of Object.entries(init)){
+            if(k==='prompts')continue;
+            const val=source?.[k];
+            copy[k]=typeof val===typeof v&&(typeof v!=='number'||(Number.isSafeInteger(val)&&val>=0))?val:v;
+        }
+        copy.prompts=Object.fromEntries(Object.keys(fields).filter(k=>typeof source?.prompts?.[k]==='string').map(k=>[k,source.prompts[k]]));
+        return copy;
+    }
+    function backup(){
+        try{
+            const id=backupKey();
+            if(!id)return;
+            const snapshot=JSON.parse(localStorage.getItem(id)||'null');
+            if(snapshot?.settings&&typeof snapshot.time==='number')return snapshot;
+        }catch{}
+    }
+    function checkRecovery(){
+        const device=backup();
+        recovery.hidden=!device||JSON.stringify(settingsCopy(device.settings))===JSON.stringify(settingsCopy(prefs(ctx())));
+    }
+    function persist(c,panel,next){
+        const note=panel.querySelector('.sgk-note');
+        c.extensionSettings[key]=next;
+        for(const entry of pendingSaves.values())entry.snapshot=JSON.stringify(next);
+        pendingSaves.set(panel,{snapshot:JSON.stringify(next),account:backupKey()});
+        note.textContent='저장 요청됨';
+        try{c.saveSettingsDebounced();saveHook()}
+        catch{pendingSaves.delete(panel);note.textContent='저장 요청 실패'}
+    }
     const current=ctx();
     if(current.eventTypes?.SETTINGS_UPDATED)current.eventSource?.on(current.eventTypes.SETTINGS_UPDATED,()=>{
         const saved=prefs(ctx());
@@ -130,6 +170,12 @@ export async function mountSettings({blocked,saveHook}){
             const note=panel.querySelector('.sgk-note');
             if(note?.textContent==='저장 요청됨')note.textContent='저장됨';
             pendingSaves.delete(panel);
+            if(entry.account&&entry.account===backupKey()){
+                try{
+                    localStorage.setItem(entry.account,JSON.stringify({time:Date.now(),settings:settingsCopy(saved)}));
+                    recovery.hidden=true;
+                }catch{note.textContent='서버 저장됨 · 기기 백업 불가'}
+            }
         }
     });
     let dirtyTr=false;
@@ -180,7 +226,27 @@ export async function mountSettings({blocked,saveHook}){
             e.preventDefault();const j=(i+dir+tabs.length)%tabs.length;show(j);tabs[j].focus();
         };
     });
-    $('.inline-drawer-toggle').addEventListener('click',refresh);
+    $('.inline-drawer-toggle').addEventListener('click',()=>{checkRecovery();refresh()});
+    recovery.onclick=()=>{
+        const saved=backup(),c=ctx();
+        if(!saved||blocked()||checking||pendingSaves.size)return;
+        const next=settingsCopy(saved.settings);
+        const name=c.extensionSettings.connectionManager?.profiles?.find(x=>x.id===next.profile)?.name;
+        if(!window.confirm(new Date(saved.time).toLocaleString()+'에 이 브라우저에 보관된 삼국시대 설정을 복원할까요?\n보조 프로필 · '+(name||'연결 확인 필요')+'\n저장한 프롬프트와 이 확장의 설정을 교체합니다.'))return;
+        dirtyProfile=dirtyTr=false;options='';status.textContent=trResult.textContent='';
+        focus.selectedIndex=next.focus===3?1:0;
+        limit.value=next.maxTokens;depth.value=next.depth;reserve.value=next.reserve;
+        effort.selectedIndex=Math.max(0,efforts.indexOf(next.effort));
+        when.value=next.translateWhen;mode.value=next.trDisplay;model.value=next.translateModel;
+        for(const [id,v] of [['#sgk-lang',next.language],['#sgk-target',next.translateTo]]){
+            const manual=v&&!Object.hasOwn(languages,v);
+            $(id).value=manual?custom:v;
+            $(id+'-custom').hidden=!manual;$(id+'-custom').value=manual?v:'';
+        }
+        Object.assign(draft,defaults,next.prompts);
+        persist(c,$('#sgk-p0'),{...prefs(c),...next});display();refresh();
+    };
+    checkRecovery();
     profile.onfocus=refresh;
     profile.onchange=()=>{dirtyProfile=true;checking?.abort();status.textContent='';probe.disabled=!profile.value||!!checking;syncLanguage()};
     trProfile.onchange=()=>{dirtyTr=true;checking?.abort();trResult.textContent='';syncLanguage()};
@@ -243,12 +309,7 @@ export async function mountSettings({blocked,saveHook}){
                 if(text.value===defaults[menu.value])delete p[menu.value];else p[menu.value]=text.value;
                 next.prompts=p;
             }
-            c.extensionSettings[key]=next;
-            for(const entry of pendingSaves.values())entry.snapshot=JSON.stringify(next);
-            pendingSaves.set(panel,{snapshot:JSON.stringify(next)});
-            note.textContent='저장 요청됨';
-            try{c.saveSettingsDebounced();saveHook()}
-            catch{pendingSaves.delete(panel);note.textContent='저장 요청 실패'}
+            persist(c,panel,next);
         };
     }
     show(0);
