@@ -78,7 +78,7 @@ export function buildTask({task,input,session:s,settings,stats,view}){
         hasNumbers(stats)?'현재 수치(0~10)와 관련 조건을 함께 고려한다. 검토문과 각 fit은 관련된 실제 지표의 이름과 값에 근거해 판단하되 자료에 없는 민심·농업 등 별도 지표를 만들거나 모르는 수치를 채우지 않는다. 등장인물의 발언에는 평가 수치를 쓰지 않는다.':'현재 국력 수치가 없다. 수치와 적합성 분석을 만들지 말고 fit은 빈 문자열로 둔다.',
         report?'확장에서 확정한 사건의 선후를 지켜라. 상태창, 수치와 RP의 현재 시각을 갱신하지 말라. phase는 결정 대기, 진행 중, 결과 대기, 종결 중 하나. 종결이면 이후 결정을 요구하지 않는다. 새 기한이 없으면 due는 빈 문자열. '+(task==='war'?'명령국 형세 balance는 패색, 열세, 호각, 우세, 승세 중 하나.':'balance는 빈 문자열.')+' 다른 현안까지 실제로 변한 경우만 related에 {"id":번호,"phase":"상태","due":"기한","summary":"경과"}를 넣는다.':'',
         scene&&!report?'due에는 현안의 기존 기한 또는 실제 상황에 맞는 결정 시한을 적는다. 판단할 근거가 부족하면 빈 문자열을 쓴다.':'',
-        scene?'첫 줄에는 다음 형식의 JSON 객체를 한 줄로 채운다. 그 다음 줄부터 [장면]과 [/장면] 사이에만 일반 소설 본문을 쓴다. 본문은 JSON에 넣지 않는다. 대사는 “ ”로 표시하고 시간순으로 1~6단락, 전체 1200자 안팎으로 쓴다. 마지막 줄의 [/장면]을 빠뜨리지 않는다. 코드 블록과 부연을 생략한다.':'반드시 유효한 JSON 객체 하나만 반환한다. 코드 블록과 부연을 생략한다. 형식',
+        scene?'첫 줄에는 다음 형식의 JSON 객체를 한 줄로 채운다. 그 다음 줄부터 [장면]과 [/장면] 사이에만 일반 소설 본문을 쓴다. 본문은 JSON에 넣지 않는다. 대사는 “ ”로 표시하고 시간순으로 1~6단락, 전체 1200자 안팎으로 쓴다. [장면]은 본문 시작에 딱 한 번, [/장면]은 전체 마지막 줄에 딱 한 번만 쓴다. 단락 사이에는 빈 줄만 넣는다. 꺾쇠나 별도 태그를 쓰지 않는다. 코드 블록과 부연을 생략한다.':'반드시 유효한 JSON 객체 하나만 반환한다. 코드 블록과 부연을 생략한다. 형식',
         scene?format+'\n[장면]\n소설 본문\n[/장면]':format].filter(Boolean).join('\n\n');
 }
 // Only capture our own quiet dry-run. Never intercept a live generation or reuse another prompt.
@@ -129,9 +129,17 @@ export function parseAnswer(raw,task,country,numeric){
     if(marker){
         requireThat(text.endsWith('[/장면]'),'장면이 끝까지 도착하지 않았어. 출력 한도를 확인해 줘.');
         data=structured(text.slice(0,marker.index).trim());
-        const prose=string(text.slice(marker.index+marker[0].length,-5).trim(),18000);
-        requireThat(data&&typeof data==='object'&&!Array.isArray(data)&&!data.beats&&
-            !/[<>]|\{\{|\[EVENT:|\[\/?장면\]|[\u202a-\u202e]/i.test(prose),'장면에 중복되거나 잘못된 표시가 있어.');
+        // Some models close and reopen the prose wrapper at each paragraph.
+        // Accept complete adjacent pairs only. Never forward a control line or a macro.
+        const prose=string(text.slice(marker.index+marker[0].length,-'[/장면]'.length)
+            .replace(/\[\/장면\]\s*\[장면\]/g,'\n\n')
+            .replace(/^[ \t]*>[ \t]?/gm,'')
+            .replace(/<\/?(?:i|b|em|strong|p|br)\s*\/?>/gi,'\n')
+            .trim(),18000);
+        requireThat(data&&typeof data==='object'&&!Array.isArray(data),'장면 앞의 국적 정보가 불완전해.');
+        requireThat(!/\[\/?장면\]/.test(prose),'장면의 시작과 끝 표시가 어긋났어.');
+        requireThat(!/\{\{|\[EVENT:|[\u202a-\u202e]/i.test(prose),'장면에 호출 태그나 매크로가 섞여 있어.');
+        requireThat(!/[<>]/.test(prose),'장면에 추가 태그가 섞여 있어.');
         const parts=prose.split(/\n[ \t]*\n+/);
         data.beats=parts.length<=6?parts:[...parts.slice(0,5),parts.slice(5).join('\n\n')];
     }else data=structured(text);
@@ -188,6 +196,11 @@ export async function ask({context,session,task,input,signal,ensure,view}){
     check();
     const raw=await request(c,profile.id,messages,Math.max(512,Math.min(8192,Number(settings.maxTokens)||3000)),signal,settings.effort);
     check();
-    return parseAnswer(raw,task,session.country,hasNumbers(stats));
+    try{return parseAnswer(raw,task,session.country,hasNumbers(stats))}
+    catch(e){
+        // Only the user of this dialog can inspect a rejected answer. Never persist it.
+        e.rejectedText=raw.slice(0,14000);
+        throw e;
+    }
 }
 

@@ -360,7 +360,11 @@ async function run(task,value='',after){
         if(ac===active){
             tell(ac.signal.aborted?'요청이 중단됐어요. 다시 시도해 주세요.':e.message);
             const parent=dialog.querySelector('.sgc-status');
-            if(parent)parent.append(btn('다시 시도',()=>run(task,value,after),'sgc-link'));
+            if(parent){
+                parent.append(btn('다시 시도',()=>run(task,value,after),'sgc-link'));
+                if(e.rejectedText&&!ac.signal.aborted)parent.append(disclosure('기록되지 않은 응답',node('div','sgc-text',e.rejectedText)));
+                parent.scrollIntoView?.({block:'nearest'});
+            }
         }
     }finally{
         clearTimeout(timer);
