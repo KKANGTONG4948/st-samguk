@@ -1,5 +1,5 @@
 import {languages} from './language.js';
-import {key,prefs,testProfile,profileModel} from './council.js';
+import {key,prefs,waitSeconds,testProfile,profileModel} from './council.js';
 import {fields,defaults} from './prompts.js';
 import {activeFlags,replay,passage,scope,stageInjection,signature,getStore,worldPrompt,unresolved,matter,missedFollowup,receive} from './ledger.js';
 const ctx=()=>SillyTavern.getContext();
@@ -87,7 +87,7 @@ export async function mountSettings({blocked,saveHook,transact}){
     host.append(root);
     const $=s=>root.querySelector(s),all=s=>[...root.querySelectorAll(s)];
     const tabs=all('[role=tab]'),panels=all('[role=tabpanel]'),profile=$('#sgk-profile'),probe=$('#sgk-test'),status=$('#sgk-test-result');
-    const focus=$('#sgk-p0 select:not(#sgk-profile)'),limit=$('#sgk-p2 input'),effort=$('#sgk-p2 select');
+    const focus=$('#sgk-p0 select:not(#sgk-profile)'),limit=$('#sgk-limit'),wait=$('#sgk-wait'),effort=$('#sgk-p2 select');
     const menu=$('#sgk-which'),text=$('textarea'),conf=prefs(ctx()),draft={...defaults,...conf.prompts};
     const depth=$('#sgk-depth'),reserve=$('#sgk-reserve');
     const trProfile=$('#sgk-tr-profile'),trProbe=$('#sgk-tr-test'),trResult=$('#sgk-tr-result'),model=$('#sgk-model');
@@ -133,6 +133,7 @@ export async function mountSettings({blocked,saveHook,transact}){
             const val=source?.[k];
             copy[k]=typeof val===typeof v&&(typeof v!=='number'||(Number.isSafeInteger(val)&&val>=0))?val:v;
         }
+        copy.waitSeconds=waitSeconds(copy.waitSeconds);
         copy.prompts=Object.fromEntries(Object.keys(fields).filter(k=>typeof source?.prompts?.[k]==='string').map(k=>[k,source.prompts[k]]));
         return copy;
     }
@@ -230,7 +231,7 @@ export async function mountSettings({blocked,saveHook,transact}){
         if(!window.confirm(new Date(saved.time).toLocaleString()+'에 이 브라우저에 보관된 삼국시대 설정을 복원할까요?\n보조 프로필 · '+(name||'연결 확인 필요')+'\n저장한 프롬프트와 이 확장의 설정을 교체합니다.'))return;
         dirtyProfile=dirtyTr=false;options='';status.textContent=trResult.textContent='';
         focus.selectedIndex=next.focus===3?1:0;
-        limit.value=next.maxTokens;depth.value=next.depth;reserve.value=next.reserve;
+        limit.value=next.maxTokens;wait.value=next.waitSeconds;depth.value=next.depth;reserve.value=next.reserve;
         effort.selectedIndex=Math.max(0,efforts.indexOf(next.effort));
         when.value=next.translateWhen;mode.value=next.trDisplay;model.value=next.translateModel;
         for(const [id,v] of [['#sgk-lang',next.language],['#sgk-target',next.translateTo]]){
@@ -268,7 +269,7 @@ export async function mountSettings({blocked,saveHook,transact}){
         finally{clearTimeout(timer);checking=null;probe.disabled=!profile.value}
     };
     for(const [k,v] of Object.entries(fields))menu.add(new Option(v,k));
-    focus.selectedIndex=conf.focus===3?1:0;limit.value=conf.maxTokens;depth.value=conf.depth;reserve.value=conf.reserve;
+    focus.selectedIndex=conf.focus===3?1:0;limit.value=conf.maxTokens;wait.value=conf.waitSeconds;depth.value=conf.depth;reserve.value=conf.reserve;
     const efforts=['','low','medium','high'];
     effort.selectedIndex=Math.max(0,efforts.indexOf(conf.effort));
     function display(){
@@ -290,8 +291,8 @@ export async function mountSettings({blocked,saveHook,transact}){
             if(panel.id==='sgk-p0'){
                 dirtyProfile=false;next.profile=profile.value;next.focus=focus.selectedIndex?3:1;
             }else if(panel.id==='sgk-p2'){
-                if(![limit,depth,reserve].every(b=>b.reportValidity()&&Number.isSafeInteger(b.valueAsNumber))){note.textContent='정수 범위를 확인하세요';return}
-                next.maxTokens=Number(limit.value);next.effort=efforts[effort.selectedIndex];
+                if(![limit,depth,reserve,wait].every(b=>b.reportValidity()&&Number.isSafeInteger(b.valueAsNumber))){note.textContent='정수 범위를 확인하세요';return}
+                next.maxTokens=Number(limit.value);next.waitSeconds=wait.valueAsNumber;next.effort=efforts[effort.selectedIndex];
                 next.depth=depth.valueAsNumber;next.reserve=reserve.valueAsNumber;
             }else if(panel.id==='sgk-p3'){
                 if(!language()||($('#sgk-target').value&&!target())||/[{}<>\[\]]/.test(language()+target())){note.textContent='언어를 입력하세요';return}

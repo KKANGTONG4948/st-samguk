@@ -10,6 +10,13 @@ const send=async(c,id,n)=>{const op=preview(c,id,n);assert.ok(op);await commit(c
 const post=(c,text)=>{c.chat.push({mes:text,send_date:String(c.chat.length)});return receive(c,c.chat.length-1)};
 assert.equal(prefs(chat()).reserve,5000);
 assert.equal(prefs(chat()).maxTokens,10000);
+assert.equal(prefs(chat()).waitSeconds,600);
+for (const [configured,expected] of [[60,60],[150,150],[900,900],[1800,1800],[59,600],[1801,600],[null,600],[99.2,600],['0',600]]){
+    const c=chat();
+    c.extensionSettings.samgukRoyalSettings={waitSeconds:configured,maxTokens:30000};
+    assert.equal(prefs(c).waitSeconds,expected);
+    assert.equal(prefs(c).maxTokens,30000);
+}
 assert.equal(prefs(chat()).effort,'low');
 assert.equal(budget(128000,10000,5000,113000),0);
 assert.throws(()=>budget(128000,10000,5000,113001),/컨텍스트를 초과/);

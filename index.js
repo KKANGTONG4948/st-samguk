@@ -375,15 +375,17 @@ function translationTools(parent,source,tr,uid,back,update){
     bar.append(btn(valid?'재번역':'번역',async()=>{
         if(active||saving||busy()||settings?.busy()||!usable())return;
         const s=session,ac=active=new AbortController(),stamp=JSON.stringify(p);
-        const timeout=setTimeout(()=>ac.abort(),150000);
+        let expired=false;
+        const timeout=setTimeout(()=>{expired=true;ac.abort()},p.waitSeconds*1000);
         const controls=[...dialog.querySelectorAll('button:not(:disabled):not(.sgc-x)')];
         controls.forEach(b=>b.disabled=true);
         tell('번역 중…');
         try{
             const values=await translate(context(),p,source,ac.signal);
+            if(expired)throw Error('번역 시간 초과');
             if(active!==ac||!usable()||session!==s||ac.signal.aborted||busy()||stamp!==JSON.stringify(prefs(context()))||s.version!==replay(context()).version)return;
             saveValues(values);
-        }catch{if(active===ac)tell('번역에 실패했습니다. 기존 내용을 유지합니다.')}
+        }catch{if(active===ac)tell(expired?`번역 대기 시간 ${p.waitSeconds}초를 넘겼습니다. 기존 내용을 유지합니다.`:'번역에 실패했습니다. 기존 내용을 유지합니다.')}
         finally{
             clearTimeout(timeout);if(active===ac)active=null;
             controls.forEach(b=>b.disabled=false);
@@ -511,7 +513,9 @@ async function run(task,value='',after){
     const ac=active=new AbortController(),s=session;
     const controls=[...dialog.querySelectorAll('button:not(.sgc-x),textarea,select,input')].filter(b=>!b.disabled);
     controls.forEach(b=>b.disabled=true);
-    const timer=setTimeout(()=>ac.abort(),150000);
+    const seconds=prefs(context()).waitSeconds;
+    let expired=false;
+    const timer=setTimeout(()=>{expired=true;ac.abort()},seconds*1000);
     tell((fields[task]||'국적 확인')+' 진행 중…');
     function ensure(){
         if(!usable()||active!==ac||session!==s||ac.signal.aborted||busy()||replay(context()).version!==view.version)
@@ -528,7 +532,8 @@ async function run(task,value='',after){
         if(data.translationFailed)tell('번역을 받지 못해 원문을 표시합니다. 번역 버튼으로 다시 시도하세요.');
     }catch(e){
         if(ac===active){
-            tell(ac.signal.aborted?'요청이 중단됐어요. 다시 시도해 주세요.':e.message);
+            tell(expired?`요청 대기 시간 ${seconds}초를 넘겼습니다. 고급에서 대기 시간을 늘리거나 다시 시도하세요.`:
+                ac.signal.aborted?'요청이 중단됐어요. 다시 시도해 주세요.':e.message);
             const parent=dialog.querySelector('.sgc-status');
             if(parent){
                 parent.append(btn('다시 시도',()=>run(task,value,after),'sgc-link'));

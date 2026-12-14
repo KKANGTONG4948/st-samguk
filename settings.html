@@ -49,10 +49,11 @@
 </section>
 <section hidden role="tabpanel" class="sgk-panel" id="sgk-p2" aria-labelledby="sgk-t2">
 <div class="sgk-bar"><h2>생성 설정</h2><button class="sgk-help" aria-expanded="false" aria-label="생성 설정 도움말"></button></div>
-<p hidden class="sgk-tip">보조 모델이 한 번에 쓸 수 있는 길이와 추론 강도를 정해요. 본 RP의 생성 설정은 그대로 유지돼요.</p>
+<p hidden class="sgk-tip">보조 모델의 출력 길이, 추론 강도와 대기 시간을 정해요. 대기 시간은 작업당 60~1,800초이며 자동 번역 시간도 포함해요. 연결 테스트는 60초예요. 본 RP의 생성 설정은 그대로 유지돼요.</p>
 <label>출력 토큰 한도<input class="text_pole" type="number" inputmode="numeric" min="512" id="sgk-limit" step="1" required value="10000"></label>
 <label>추론 강도<select class="text_pole"><option>프로필 설정</option><option selected>낮음</option><option>보통</option><option>높음</option></select></label>
 <div class="sgk-bar"><h2>본 RP 주입</h2></div>
+<label>요청 대기 시간 (초)<input class="text_pole" id="sgk-wait" type="number" inputmode="numeric" min="60" max="1800" step="1" required value="600"></label>
 <label>주입 깊이<input class="text_pole" id="sgk-depth" type="number" inputmode="numeric" min="0" step="1" required value="0"></label>
 <label>컨텍스트 여유분 (토큰)<input class="text_pole" id="sgk-reserve" type="number" inputmode="numeric" min="0" step="1" required value="5000"></label>
 <small>사용자 입력과 월드 인포를 위해 남겨 둘 토큰 수입니다. 0이면 추가 여유분 없이 검사합니다.</small>
