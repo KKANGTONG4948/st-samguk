@@ -130,7 +130,9 @@ dialog.sgc-paper{
 #sgk-settings .sg-probe{justify-content:flex-end;gap:4px 8px;font-size:.86em;margin:0 0 11px;flex-wrap:wrap}
 #sgk-settings .sg-probe .menu_button{min-height:30px;padding:3px 9px;white-space:nowrap;margin:0}
 #sgk-settings .sg-probe [role=status]{margin-right:auto;opacity:.85;word-break:keep-all}
-#sgk-settings .sg-total{margin-left:auto;font-size:.85em;font-weight:600}
+#sgk-settings .sg-total{margin-left:auto;font-size:.82em;font-weight:500;white-space:nowrap}
+#sgk-settings .sg-list h3{font-size:.91em;margin:.8em 0 .25em;opacity:.85}
+#sgk-settings .sg-list summary{word-break:keep-all}
 #sgk-settings .sg-record{border-top:1px solid var(--sg-line)}
 #sgk-settings .sg-record summary{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;cursor:pointer;list-style:none;font-size:.95em;overflow-wrap:anywhere}
 #sgk-settings .sg-record summary::-webkit-details-marker{display:none}
@@ -173,9 +175,9 @@ dialog.sgc-paper{
 .sgc-paper .sgc-body .sgc-line{flex-wrap:wrap}
 .sgc-paper header{padding-right:2.25em}
 .sgc-paper .sgc-body .sgc-route small{max-width:100%;white-space:normal}
-.sgc-paper .sgc-actions{display:flex;gap:.45em;justify-content:flex-end;flex-wrap:wrap}
-.sgc-paper .sgc-body .sgc-actions button{font-size:.88em}
+
+
 .sgc-paper .sgc-focus{margin:.55em 0}
 .sgc-paper button:disabled{opacity:.55;cursor:wait}
-.sgc-paper .sgc-body .sgc-inline{font-size:.87em}
+
 

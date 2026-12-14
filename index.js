@@ -2,7 +2,7 @@ import * as host from '../../../../script.js';
 import {prefs,ask,latest,hasNumbers,crown} from './council.js';
 import {fields} from './prompts.js';
 import {activeFlags as flags,clean as plain,scope,signature,append,replay,worldPrompt,receive,NOTICE,EVENTS} from './ledger.js';
-import {renderList,mountSettings} from './settings.js';
+import {mountSettings} from './settings.js';
 import {countries} from './affairs.js';
 const context=()=>SillyTavern.getContext();
 const {eventSource:bus,eventTypes:ev}=context();
@@ -91,8 +91,7 @@ function openBox(uid=0){
     if(uid&&view.letters.some(m=>m.uid===uid))return selectMail(uid,true);
     const count=[...view.cases.values()].filter(i=>i.phase!=='종결').length;
     const body=sheet('서신함','삼국시대','王命');
-    const line=node('div','sgc-banner','미결 '+count+'건');
-    line.append(btn('주입 관리',manage,'sgc-link'));body.append(line);
+    body.append(node('div','sgc-banner','미결 '+count+'건'));
     if(!view.letters.length)body.append(node('p','sgc-hint','아직 도착한 서신이 없습니다.'));
     for(const m of [...view.letters].reverse()){
         const item=view.cases.get(m.id);
@@ -103,14 +102,6 @@ function openBox(uid=0){
         body.append(link);
     }
     footer(btn('제안',propose,'sgc-gold'));
-}
-function manage(){
-    if(!usable())return close();
-    const body=sheet('주입 관리','본 RP에 전달할 기록','傳');
-    const count=node('div','sgc-hint'),box=node('div','');
-    body.append(count,box);
-    renderList(box,count,()=>active||busy(),()=>{settings?.refresh();manage()},true);
-    footer(btn('서신함',()=>openBox()));
 }
 function propose(){
     const body=sheet('제안','국정 안건','議'),field=input('무엇을 논의하시겠습니까?','',5);

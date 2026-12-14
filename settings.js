@@ -1,22 +1,35 @@
 import {key,prefs,testProfile,profileModel} from './council.js';
 import {fields,defaults} from './prompts.js';
-import {activeFlags,replay,passage,scope,stageInjection,signature,getStore} from './ledger.js';
+import {activeFlags,replay,passage,scope,stageInjection,signature,getStore,worldPrompt,unresolved,matter} from './ledger.js';
 const ctx=()=>SillyTavern.getContext();
 function el(tag,name,text){
     const n=document.createElement(tag);n.className=name;n.textContent=text??'';return n;
 }
-export function renderList(container,total,blocking,refresh,modal=false){
+function renderList(container,total,blocking,refresh){
     const c=ctx(),now=scope(c),box=container;
     box.replaceChildren();
     if(!c.getCurrentChatId()||c.groupId){
         total.textContent='';box.append(el('p','sg-empty','1인 채팅을 선택해 주세요.'));return;
     }
     const view=replay(c);
-    total.textContent=view.pending.length+'건';
+    const affairs=unresolved(view),count=affairs.length;
+    total.textContent='미결 '+count+' · 경과 '+view.pending.length;
     if(!activeFlags(c)[0])box.append(el('p','sg-empty','책략 호출 해제 · 전달 일시정지'));
-    if(!view.pending.length)box.append(el('p','sg-empty','현재 주입 중인 기록이 없습니다.'));
+    else if(count||view.pending.length){
+        const preview=el('details','sg-record');
+        preview.append(el('summary','','본 RP 주입문 미리보기'));
+        preview.ontoggle=()=>{
+            if(!preview.open||now!==scope(ctx()))return;
+            const text=worldPrompt(replay(ctx()),prefs(ctx()).prompts.background);
+            const body=preview.querySelector('p')||el('p','sgc-log');
+            body.textContent=text;
+            preview.append(body);
+        };
+        box.append(preview);
+    }
+    if(!count&&!view.pending.length)box.append(el('p','sg-empty','현재 주입 중인 기록이 없습니다.'));
     function handle(label,kind,g){
-        const b=el('button',modal?'sgc-inline':'menu_button',label);
+        const b=el('button','menu_button',label);
         b.type='button';b.title=g.title;
         b.onclick=async()=>{
             if(blocking()){window.toastr?.warning('응답이 끝난 뒤 다시 시도해 주세요.');return}
@@ -28,16 +41,23 @@ export function renderList(container,total,blocking,refresh,modal=false){
         };
         return b;
     }
+    if(count)box.append(el('h3','','미결 현안'));
+    for(const t of affairs){
+        const d=el('details','sg-record');
+        d.append(el('summary','','#'+t.id+' · '+t.title),el('p','sgc-log',matter(t)),handle('삭제','hideMatter',t));
+        box.append(d);
+    }
+    if(view.pending.length)box.append(el('h3','','반영 대기 중인 경과'));
     for(const g of view.pending){
         const d=el('details','sg-record');
-        d.append(el('summary','',g.title),el('p','sgc-log',passage(g)),handle('삭제','hide',g));box.append(d);
+        d.append(el('summary','','#'+g.id+' · '+g.title),el('p','sgc-log',passage(g)),handle('삭제','hide',g));box.append(d);
     }
     if(view.trash.size){
         const bin=el('div','sg-bin');bin.append(el('h3','','삭제한 기록'));
         for(const g of [...view.trash.values()].reverse()){
             const d=el('details','sg-record');
-            d.append(el('summary','',g.title+' · #'+g.uid),el('p','sgc-log',passage(g)));
-            const r=el('div',modal?'sgc-actions':'sg-revert');
+            d.append(el('summary','',(g.matter?'현안':'경과')+' #'+g.id+' · '+g.title),el('p','sgc-log',g.matter||passage(g)));
+            const r=el('div','sg-revert');
             r.append(handle('복원','restore',g),handle('영구삭제','purge',g));bin.append(d,r);
         }
         box.append(bin);

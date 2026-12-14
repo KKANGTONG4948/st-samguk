@@ -67,7 +67,7 @@ export function buildTask({task,input,session:s,settings,stats,view}){
         review:'{"country":"국가명","text":"논의 요지, 남은 쟁점과 국력 검토"}',
         draft:'{"country":"국가명","text":"완성된 왕의 발언만, 화자와 바깥 따옴표 생략"}',
     }[task]||(report?
-        '{"country":"국가명","phase":"진행 중","summary":"마지막 경과와 남은 결정","due":"기한","balance":"","related":[]}':
+        '{"country":"국가명","topic":"안건명","phase":"진행 중","summary":"마지막 경과와 남은 결정","due":"기한","balance":"","related":[]}':
         '{"country":"국가명","due":"기한"}');
     const focus=s.ids.map(i=>({번호:i,본문:clean(s.chat[i]?.mes)}));
     const detail={국적:s.country||stats?.nation||'활성 페르소나 설명에서 확인',현안번호:a.id,안건:s.topic||a.title,
@@ -83,7 +83,7 @@ export function buildTask({task,input,session:s,settings,stats,view}){
         JSON.stringify(detail),
         'country는 플레이어가 결정을 맡는 나라다. 시작 장소, 발신국과 방문지가 아니다. 국적은 고구려, 백제, 신라, 당나라, 왜국 중 명시된 나라로 쓴다. 명시되지 않았으면 빈 문자열. 페르소나를 왕으로 바꾸지 않는다. 왕의 말은 국가와 왕 직위로만 적고 개인 이름으로 표기하지 않는다.',
         hasNumbers(stats)?'현재 수치(0~10)와 관련 조건을 함께 고려한다. 검토문과 각 fit은 관련된 실제 지표의 이름과 값에 근거해 판단하되 자료에 없는 민심·농업 등 별도 지표를 만들거나 모르는 수치를 채우지 않는다. 등장인물의 발언에는 평가 수치를 쓰지 않는다.':'현재 국력 수치가 없다. 수치와 적합성 분석을 만들지 말고 fit은 빈 문자열로 둔다.',
-        report?'확장에서 확정한 사건의 선후를 지켜라. 상태창, 수치와 RP의 현재 시각을 갱신하지 말라. phase는 결정 대기, 진행 중, 결과 대기, 종결 중 하나. 종결이면 이후 결정을 요구하지 않는다. 새 기한이 없으면 due는 빈 문자열. '+(task==='war'?'명령국 형세 balance는 패색, 열세, 호각, 우세, 승세 중 하나.':'balance는 빈 문자열.')+' 다른 현안까지 실제로 변한 경우만 related에 {"id":번호,"phase":"상태","due":"기한","summary":"경과"}를 넣는다.':'',
+        report?'topic에는 결론이나 제안 문구를 옮기지 말고 중립적인 안건명만 30자 이내로 쓴다. 확정된 사건과 군주·신하의 언행에 집중하고 관찰자인 페르소나의 행동이나 내면은 서술하지 않는다. 확장에서 확정한 사건의 선후를 지켜라. 상태창, 수치와 RP의 현재 시각을 갱신하지 말라. phase는 결정 대기, 진행 중, 결과 대기, 종결 중 하나. 종결이면 이후 결정을 요구하지 않는다. 새 기한이 없으면 due는 빈 문자열. '+(task==='war'?'명령국 형세 balance는 패색, 열세, 호각, 우세, 승세 중 하나.':'balance는 빈 문자열.')+' 다른 현안까지 실제로 변한 경우만 related에 {"id":번호,"phase":"상태","due":"기한","summary":"경과"}를 넣는다.':'',
         scene&&!report?'due에는 현안의 기존 기한 또는 실제 상황에 맞는 결정 시한을 적는다. 판단할 근거가 부족하면 빈 문자열을 쓴다.':'',
         scene?'첫 줄에는 다음 형식의 JSON 객체를 한 줄로 채운다. 그 다음 줄부터 [장면]과 [/장면] 사이에만 일반 소설 본문을 쓴다. 본문은 JSON에 넣지 않는다. 대사는 “ ”로 표시하고 시간순으로 1~6단락, 전체 1200자 안팎으로 쓴다. [장면]은 본문 시작에 딱 한 번, [/장면]은 전체 마지막 줄에 딱 한 번만 쓴다. 단락 사이에는 빈 줄만 넣는다. 꺾쇠나 별도 태그를 쓰지 않는다. 코드 블록과 부연을 생략한다.':'반드시 유효한 JSON 객체 하나만 반환한다. 코드 블록과 부연을 생략한다. 형식',
         scene?format+'\n[장면]\n소설 본문\n[/장면]':format].filter(Boolean).join('\n\n');
@@ -172,7 +172,7 @@ export function parseAnswer(raw,task,country,numeric){
         requireThat(STAGES.includes(data.phase),'보고에 진행 상태가 없어.');
         const related=data.related??[];
         requireThat(Array.isArray(related)&&related.every(validPatch),'후속 현안 자료가 불완전해.');
-        const report={type:task,phase:data.phase,summary:string(data.summary,320),due:string(data.due,180,true),
+        const report={type:task,topic:typeof data.topic==='string'?data.topic.trim().slice(0,60):'',phase:data.phase,summary:string(data.summary,320),due:string(data.due,180,true),
             balance:task==='war'&&['패색','열세','호각','우세','승세'].includes(data.balance)?data.balance:''};
         return {...base,beats,report,related};
     }
