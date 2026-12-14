@@ -1,6 +1,6 @@
 import {key,prefs,testProfile,profileModel} from './council.js';
 import {fields,defaults} from './prompts.js';
-import {activeFlags,replay,passage,scope,stageInjection} from './ledger.js';
+import {activeFlags,replay,passage,scope,stageInjection,signature,getStore} from './ledger.js';
 const ctx=()=>SillyTavern.getContext();
 function el(tag,name,text){
     const n=document.createElement(tag);n.className=name;n.textContent=text??'';return n;
@@ -57,7 +57,7 @@ export async function mountSettings({blocked,saveHook}){
     const tabs=all('[role=tab]'),panels=all('[role=tabpanel]'),profile=$('#sgk-profile'),probe=$('#sgk-test'),status=$('#sgk-test-result');
     const focus=$('#sgk-p0 select:not(#sgk-profile)'),limit=$('#sgk-p2 input'),effort=$('#sgk-p2 select');
     const menu=$('#sgk-which'),text=$('textarea'),conf=prefs(ctx()),draft={...defaults,...conf.prompts};
-    let checking,options='',lastChat;
+    let checking,options='',lastChat,lastList;
     function refresh(){
         const c=ctx(),flag=activeFlags(c),chat=scope(c);
         if(lastChat!==chat){checking?.abort();status.textContent='';lastChat=chat}
@@ -79,7 +79,13 @@ export async function mountSettings({blocked,saveHook}){
             options=key;status.textContent='';
         }
         probe.disabled=!!checking||!profile.value;
-        if(!$('#sgk-injections').hidden)renderList($('.sg-list'),$('.sg-total'),()=>blocked()||checking,refresh);
+        if(!$('#sgk-injections').hidden){
+            const revision=signature(c)+':'+getStore(c).journal.length;
+            if(lastList!==revision){
+                renderList($('.sg-list'),$('.sg-total'),()=>blocked()||checking,refresh);
+                lastList=revision;
+            }
+        }else lastList=undefined;
     }
     const show=i=>{
         tabs.forEach((t,k)=>{t.setAttribute('aria-selected',k===i);t.tabIndex=k===i?0:-1;panels[k].hidden=i!==k});

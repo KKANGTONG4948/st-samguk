@@ -410,19 +410,19 @@ function accept(i,submitted){
     const op=receive(context(),i,submitted);
     if(op){save();notify(op)}
 }
+// Slash commands such as /inject can end before a generation actually starts.
 track('GENERATION_STARTED',(type,options,dry)=>{
-    if(dry)return;
-    if(type==='quiet'||type==='impersonate')return;
-    reset();settings?.abort();inject();
+    if(dry||type==='quiet'||type==='impersonate')return;
+    generation=null;reset();settings?.abort();inject();
+});
+track('GENERATION_AFTER_COMMANDS',(type,options,dry)=>{
+    if(dry||type==='quiet'||type==='impersonate')return;
     const c=context();
     if(!enabled())return;
     const skip=['swipe','regenerate','continue'].includes(type)&&!c.chat.at(-1)?.is_user?1:0;
     const submitted=replay(c,Math.max(0,c.chat.length-skip));
     generation={scope:scope(c),submitted};
     inject(worldPrompt(submitted,prefs(c).prompts.background));
-});
-track('GENERATION_AFTER_COMMANDS',(type,options,dry)=>{
-    if(!dry&&generation&&generation.scope!==scope(context())){generation=null;inject()}
 });
 track('GENERATION_STOPPED',()=>{generation=null;inject();sync()});
 track('MESSAGE_RECEIVED',(i,type)=>{
