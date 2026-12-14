@@ -105,11 +105,12 @@ function openBox(uid=0){
 }
 function propose(){
     const body=sheet('제안','국정 안건','議'),field=input('무엇을 논의하시겠습니까?','',5);
-    body.append(field);
+    body.append(field,node('p','sgc-hint','제안하면 본 RP에 미결 현안으로 전달됩니다.'));
     footer(btn('취소',()=>openBox()),btn('제안하기',()=>{
         if(!usable())return close();
         if(!field.value.trim()||unsafe(field.value))return tell('안건을 일반 문장으로 적어 주세요.');
-        const op=append(context(),{kind:'proposal',letter:{id:0,kind:'제안',title:field.value.trim(),event:'DOMESTIC',due:''}});
+        const c=context(),nation=latest(c)?.nation;
+        const op=append(c,{kind:'proposal',country:countries.includes(nation)?nation:'',letter:{id:0,kind:'제안',title:field.value.trim(),event:'DOMESTIC',due:''}});
         save();selectMail(op.n,false);
     },'sgc-gold'));
 }
@@ -168,6 +169,13 @@ function detail(){
     const s=session,a=s.item,m=s.mail,letter=m.kind!=='제안';
     const body=sheet(m.kind,'서신함 · #'+a.id,m.kind==='국서'?'國書':m.kind==='밀서'?'密書':m.kind==='교지'?'敎旨':letter?'上疏':'議');
     body.append(node('h3','sgc-issue',m.title));
+    if(!letter&&!a.world&&!a.through){
+        body.append(node('p','sgc-hint','구버전 제안 · 현재 본 RP에 전달되지 않습니다.'),btn('미결 현안으로 등록',()=>{
+            if(!usable()||busy()||active||replay(context()).version!==s.version)return tell('응답이 끝난 뒤 서신함에서 다시 열어 주세요.');
+            append(context(),{kind:'registerProposal',id:a.id});
+            save();reloadSession();detail();
+        },'sgc-link'));
+    }
     if(letter){
         if(m.body)body.append(node('div','sgc-text',m.body));
         else body.append(btn(s.changed?'다시 작성':'서신 펼치기',()=>run('petition'),'sgc-gold'));
