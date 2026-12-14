@@ -119,6 +119,19 @@ export async function mountSettings({blocked,saveHook}){
         $('#sgk-cost').textContent=auto?(separate?'생성 1회 + 번역 1회':'생성과 번역을 한 번에 요청합니다.'):'번역할 때마다 1회 호출합니다.';
         trProbe.disabled=!!checking||!(trProfile.value||profile.value);
     }
+    // saveSettingsDebounced schedules an application-wide write. Mark only the
+    // matching panel after ST confirms success, never after a click alone.
+    const pendingSaves=new Map();
+    const current=ctx();
+    if(current.eventTypes?.SETTINGS_UPDATED)current.eventSource?.on(current.eventTypes.SETTINGS_UPDATED,()=>{
+        const saved=prefs(ctx());
+        for(const [panel,entry] of pendingSaves){
+            if(entry.snapshot!==JSON.stringify(saved))continue;
+            const note=panel.querySelector('.sgk-note');
+            if(note?.textContent==='저장 요청됨')note.textContent='저장됨';
+            pendingSaves.delete(panel);
+        }
+    });
     let dirtyTr=false;
     let checking,options='',lastChat,lastList,dirtyProfile=false;
     function refresh(){
@@ -231,8 +244,11 @@ export async function mountSettings({blocked,saveHook}){
                 next.prompts=p;
             }
             c.extensionSettings[key]=next;
-            try{c.saveSettingsDebounced();saveHook();note.textContent='저장 요청됨'}
-            catch{note.textContent='저장 요청 실패'}
+            for(const entry of pendingSaves.values())entry.snapshot=JSON.stringify(next);
+            pendingSaves.set(panel,{snapshot:JSON.stringify(next)});
+            note.textContent='저장 요청됨';
+            try{c.saveSettingsDebounced();saveHook()}
+            catch{pendingSaves.delete(panel);note.textContent='저장 요청 실패'}
         };
     }
     show(0);

@@ -124,6 +124,9 @@ export function replay(c,limit=c.chat.length){
                     applyTurn(item,{...update,title:item.publicTitle},op);
                     // A delayed receipt for old material cannot reopen an explicitly settled issue.
                     if(update.phase==='종결')item.closedThrough=op.n;
+                    // If RP explicitly leaves an archived matter open, keep its summary
+                    // available for a later follow-up without recreating a second history.
+                    if(item.transferred)item.resume=update.phase!=='종결';
                     if(update.phase==='종결'||!item.steps.some(s=>s.seq<=item.through&&!s.done&&!s.hide)){
                         item.phase=update.phase;item.summary=update.summary;
                     }
@@ -148,7 +151,7 @@ export function replay(c,limit=c.chat.length){
                 }
             }
             if(m.event)item.event=m.event;
-            if(op.letter.id&&item.transferred){item.transferred=false;item.report=null;item.through=0;item.offset=item.steps.length}
+            if(op.letter.id&&item.transferred){item.transferred=false;item.report=null;item.offset=item.steps.length}
             item.mail.push(m);letters.push(m);item.revision=op.n;
             if(m.kind==='제안'){
                 item.history.push({name:'제안',body:m.title,at:op.at});
@@ -236,7 +239,7 @@ export function replay(c,limit=c.chat.length){
             item.revision=op.n;
             if(op.finish&&stage===item.stages.at(-1)){
                 // The injection queue keeps only the RP passages and receipt ids.
-                item.transferred=true;item.history=[];item.stages=[];item.report=null;item.translations.clear();
+                item.transferred=true;item.resume=false;item.history=[];item.stages=[];item.report=null;item.translations.clear();
                 item.mail=[];item.offset=item.through;
             }
         }
@@ -354,7 +357,7 @@ export function catalog(view){
         .map(({id,world:w})=>({id,안건:w.title,기한:w.due||'판단 필요',상태:w.phase,경과:w.summary||w.title}));
 }
 export function unresolved(view){
-    return [...view.cases.values()].filter(t=>t.world&&!t.transferred&&!t.mute&&t.world.phase!=='종결')
+    return [...view.cases.values()].filter(t=>t.world&&(!t.transferred||t.resume)&&!t.mute&&t.world.phase!=='종결')
         .map(t=>({id:t.id,...t.world}));
 }
 const inline=t=>String(t||'').replace(/\s+/g,' ').replaceAll('<','＜').replaceAll('>','＞').trim();

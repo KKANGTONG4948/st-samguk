@@ -72,3 +72,18 @@ console.log('PASS manual insert/skip, deadlines, discard, model receipts, retrie
  assert.equal(v.pending.length,0);
  console.log('PASS follow-up keeps CASE facts at delivery, no stale proposal or future updates');
 }
+
+{
+ const c=chat(),id=propose(c,'구휼');
+ const report=scene(c,id,'domestic','구휼을 마쳤다',{type:'domestic',phase:'종결',summary:'배급 완료'});
+ await send(c,id,report);
+ post(c,'[SGK:CASE|1|결과 대기|사흘|수령증 미도착]\n[SGK:SEEN|1|1]');
+ assert(worldPrompt(replay(c)).includes('수령증 미도착'));
+ post(c,'[EVENT:LETTER]\n[SGK:MAIL|1|상소|수령증 재확인|사흘]');
+ assert.equal(replay(c).pending[0].steps[0].seq,2);
+ assert.equal(replay(c).letters.length,1);
+ assert.equal(replay(c).cases.get(id).stages.length,0);
+ const next=scene(c,id,'debate','다음 논의');
+ await send(c,id,next);assert.deepEqual(replay(c).pending[0].steps.map(t=>t.seq),[2,3,4]);
+ console.log('PASS follow-up with outstanding partial receipt and newly opened stages');
+}
