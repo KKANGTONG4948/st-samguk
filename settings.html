@@ -1,0 +1,40 @@
+<div id="sgk-settings">
+<div class="inline-drawer">
+<div class="inline-drawer-toggle inline-drawer-header"><b>삼국시대</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div>
+<div id="sgk-content" class="inline-drawer-content">
+<div class="sg-state" title="규약은 현재 채팅의 QR에서 변경합니다."></div>
+<div class="sg-tabs" role="tablist" aria-label="삼국시대 설정">
+<button role="tab" id="sgk-t0" aria-controls="sgk-p0" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h5m4 0h7M4 17h9m4 0h3"/><circle cx="11" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>기본</button>
+<button type="button" role="tab" id="sgk-injection-tab" aria-controls="sgk-injections" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 14h5l1 2h4l1-2h5M12 7v5m-3-3 3 3 3-3"/></svg>주입 관리</button>
+<button role="tab" id="sgk-t1" aria-controls="sgk-p1" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h5"/></svg>프롬프트</button>
+<button role="tab" id="sgk-t2" aria-controls="sgk-p2" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4l.5 2.2 2 .9 2-.9 2.3 3.7-1.7 1.7v2.8l1.7 1.7-2.3 3.7-2-.9-2 .9L14 21h-4l-.5-2.2-2-.9-2 .9-2.3-3.7 1.7-1.7v-2.8L3.2 8.9l2.3-3.7 2 .9 2-.9z"/><circle cx="12" cy="12" r="3.3"/></svg>고급</button>
+</div>
+<section role="tabpanel" class="sgk-panel" id="sgk-p0" aria-labelledby="sgk-t0">
+<div class="sgk-bar"><h2>보조 모델</h2><button class="sgk-help" aria-expanded="false" aria-label="보조 모델 도움말"></button></div>
+<p hidden class="sgk-tip">규약은 현재 채팅의 QR에서 바꿀 수 있어요. 지정한 보조 프로필로 활성 프리셋과 한도 내 대화를 함께 보냅니다. 현안마다 참고할 대화를 따로 고를 수 있어요.</p>
+<label>연결 프로필<select class="text_pole" id="sgk-profile"><option value="">보조 프로필 선택</option></select></label>
+<div class="sg-probe"><span role="status" aria-live="polite" id="sgk-test-result"></span><button type="button" class="menu_button" id="sgk-test" disabled title="보조 프로필에 짧은 요청을 한 번 보냅니다.">연결 테스트</button></div>
+<label>참고할 대화<select class="text_pole"><option>최근 응답 1개</option><option>최근 응답 3개</option></select></label>
+<div class="sgk-actions"><button type="button" class="menu_button">저장</button><span role="status" class="sgk-note">저장됨</span></div>
+</section>
+<section hidden role="tabpanel" class="sgk-panel" id="sgk-injections" aria-labelledby="sgk-injection-tab">
+<div class="sgk-bar"><h2>본 RP에 전달할 기록</h2><button type="button" class="sgk-help" aria-expanded="false" aria-label="주입 관리 도움말"></button><span class="sg-total" role="status">2건</span></div>
+<p hidden class="sgk-tip">삭제한 주입문은 영구삭제하기 전까지 언제든 복원할 수 있어요. 영구삭제해도 서신 원문과 채팅은 남아요.</p>
+<div class="sg-list"></div>
+</section>
+<section hidden role="tabpanel" class="sgk-panel" id="sgk-p1" aria-labelledby="sgk-t1">
+<div class="sgk-bar"><h2>프롬프트 편집</h2><button class="sgk-help" aria-expanded="false" aria-label="프롬프트 도움말"></button></div>
+<p hidden class="sgk-tip">편집할 기능을 하나 고르세요. 기본값을 불러온 뒤 저장하면 해당 항목에만 적용돼요.</p>
+<select class="text_pole" id="sgk-which" aria-label="편집할 프롬프트"></select>
+<textarea class="text_pole" aria-label="프롬프트 본문" spellcheck="false" required></textarea>
+<div class="sgk-actions"><button type="button" class="menu_button">이 항목 저장</button><button type="button" class="menu_button" id="sgk-reset">기본값으로</button><span role="status" class="sgk-note">저장됨</span></div>
+</section>
+<section hidden role="tabpanel" class="sgk-panel" id="sgk-p2" aria-labelledby="sgk-t2">
+<div class="sgk-bar"><h2>생성 설정</h2><button class="sgk-help" aria-expanded="false" aria-label="생성 설정 도움말"></button></div>
+<p hidden class="sgk-tip">보조 모델이 한 번에 쓸 수 있는 길이와 추론 강도를 정해요. 본 RP의 생성 설정은 그대로 유지돼요.</p>
+<label>출력 토큰 한도<input class="text_pole" type="number" inputmode="numeric" min="512" max="8192" step="1" required value="3000"></label>
+<label>추론 강도<select class="text_pole"><option>프로필 설정</option><option>낮음</option><option>보통</option><option>높음</option></select></label>
+<div class="sgk-actions"><button type="button" class="menu_button">저장</button><span role="status" class="sgk-note">저장됨</span></div>
+</section>
+</div></div></div>
+
