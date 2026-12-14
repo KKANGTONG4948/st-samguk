@@ -137,6 +137,16 @@ export function replay(c,limit=c.chat.length){
             m.due=deadline(m.due);
             if(!op.letter.id)cases.set(m.id,issue(m.id,m.title,m.due,m.event));
             const item=cases.get(m.id);if(!item)continue;
+            // Keep the mail's contemporaneous CASE, even if later turns change the situation.
+            if(op.letter.id&&item.world){
+                const update=op.updates?.find(p=>p.id===m.id);
+                m.context={title:m.title,phase:item.world.phase,summary:update?.summary||item.world.summary,
+                    due:deadline(update?.due,m.due,item.world.due)};
+                if(update){
+                    item.publicTitle=m.title;item.world.title=m.title;item.world.proposal=false;
+                    item.title=m.title;
+                }
+            }
             if(m.event)item.event=m.event;
             if(op.letter.id&&item.transferred){item.transferred=false;item.report=null;item.through=0;item.offset=item.steps.length}
             item.mail.push(m);letters.push(m);item.revision=op.n;
@@ -160,7 +170,9 @@ export function replay(c,limit=c.chat.length){
         if(op.kind==='read'&&item){
             const mail=item.mail.find(x=>x.uid===op.uid);
             if(!mail)continue;
+            const original=mail.context?.title||mail.title;
             Object.assign(mail,op.data,{focus:op.focus,source:op.n});
+            if(mail.context)mail.title=original;
             if(!item.country)item.country=mail.country;
             if(mail===item.mail.at(-1)){
                 fillDetails(item,mail.due,op.n);

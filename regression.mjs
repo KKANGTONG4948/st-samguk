@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { replay,append,worldPrompt,prepareInsert,commit,prepareDiscard,receive,stageInjection,getStore } from './ledger.js';
-import { budget,prefs,parseAnswer,ask } from './council.js';
+import { budget,prefs,parseAnswer,buildTask } from './council.js';
 import { parseTranslation,renderText } from './language.js';
 const chat=()=>({chat:[{mes:'첫 장면',send_date:'640'}],chatMetadata:{script_injects:{samguk_event_contract:{value:'on'}}},extensionSettings:{},saveMetadata:async()=>{}});
 const propose=(c,title)=>append(c,{kind:'proposal',country:'백제',letter:{kind:'제안',title,due:'',event:'DOMESTIC'}}).n;
@@ -56,3 +56,19 @@ assert.equal(renderText('A','가','both'),'A\n\n가');
 assert.equal(renderText('A','가','source'),'A');
 assert.throws(()=>parseAnswer('{"country":"신라","text":"발언"}','draft','백제'));
 console.log('PASS manual insert/skip, deadlines, discard, model receipts, retries, swipes, token boundary, translation');
+
+{
+ const c=chat();c.chatMetadata.script_injects.samguk_event_contract.value='on';
+ const id=propose(c,'최초의 대여 제안');
+ const h=scene(c,id,'draft','관인을 찍는다');
+ await send(c,id,h);
+ post(c,'장면\n[EVENT:DOMESTIC]\n[SGK:MAIL|1|상소|시장 후속|다음 장날]\n[SGK:CASE|1|결과 대기|다음 장날|관인 시행 후 판매자 거부]\n[SGK:SEEN|1|2]');
+ post(c,'이후 변화\n[SGK:CASE|1|진행 중|다음 달|새로 합의]');
+ const v=replay(c),item=v.cases.get(1),mail=item.mail.at(-1);
+ const prompt=buildTask({task:'petition',input:'',session:{item,mail,chat:c.chat,ids:[1],country:'백제'},settings:prefs(c),stats:null,view:v});
+ assert(prompt.includes('관인 시행 후 판매자 거부'));
+ assert(!prompt.includes('최초의 대여 제안'));assert(!prompt.includes('새로 합의'));
+ assert.equal(mail.context.due,'다음 장날');assert.equal(item.due,'다음 달');
+ assert.equal(v.pending.length,0);
+ console.log('PASS follow-up keeps CASE facts at delivery, no stale proposal or future updates');
+}

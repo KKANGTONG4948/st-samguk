@@ -185,6 +185,7 @@ function detail(){
         else body.append(btn(s.changed?'다시 작성':'서신 펼치기',()=>run('petition'),'sgc-gold'));
         if(m.author)body.append(node('p','sgc-sender',shown(src,tr,'author')));
         if(m.body)translationTools(body,src,tr,m.source,detail);
+        if(m.body&&m.context&&a.mail.at(-1)===m)body.append(btn('후속 서신 다시 작성',()=>run('petition'),'sgc-link'));
         noteFocus(body,changed=>{
             if(changed)s.changed=true;
             detail();
@@ -453,6 +454,10 @@ function record(task,data,value){
     let ref,tr=data.translation;
     if(task==='petition'){
         const {translation,translationFailed,...letter}=data;
+        if(s.mail.context){
+            letter.title=s.mail.context.title;
+            letter.due=s.mail.context.due||s.mail.due;
+        }
         ref=append(c,{kind:'read',id:a.id,uid:s.mail.uid,data:letter,focus:s.ids,language});
         s.changed=false;
     }else{

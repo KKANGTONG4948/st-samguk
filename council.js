@@ -72,23 +72,32 @@ export function buildTask({task,input,session:s,settings,stats,view}){
         '{"country":"국가명","topic":"안건명","phase":"진행 중","summary":"마지막 경과와 남은 결정","due":"기한","balance":"","related":[]}':
         '{"country":"국가명","due":"기한"}');
     const focus=s.ids.map(i=>({번호:i,본문:clean(s.chat[i]?.mes)}));
-    const detail={국적:s.country||stats?.nation||'활성 페르소나 설명에서 확인',현안번호:a.id,안건:s.topic||a.title,
-        종류:letter.kind,시점:letter.at-1,서신제목:letter.title,사건:a.event,원문:letter.body,기한:a.due,중점기록:focus,
+    const mandate=report&&input==='직전의 왕명을 이어서 집행한다.'?a.stages?.at(-1)?.body:input;
+    const asOf=task==='petition'?letter.context:a.world;
+    const facts=asOf?{현안:asOf.title,상태:asOf.phase,확정된경과:asOf.summary,기한:asOf.due}:null;
+    const detail={국적:s.country||stats?.nation||'활성 페르소나 설명에서 확인',현안번호:a.id,안건:task==='petition'?letter.title:s.topic||a.title,
+        종류:letter.kind,시점:letter.at-1,서신제목:letter.title,사건:letter.event||a.event,원문:task==='petition'?undefined:letter.body,기한:task==='petition'?letter.context?.due||letter.due:a.due,중점기록:focus,
+        본모델이확정한현안:facts||undefined,
         논의와경과:task==='petition'?undefined:a.history.map(h=>[h.name,h.body]),
         최신상태:stats?{...stats,scores:Object.fromEntries(Object.entries(stats.scores).map(([nation,ns])=>[nation,
-            Object.fromEntries(['전력','군량','지휘력','정치적 결속','세수','국고','신뢰도','외교망','교섭력'].map((name,i)=>[name,ns[i]]))]))}:undefined,이번입력:input||undefined,검토:task==='plans'?s.review:undefined,
+            Object.fromEntries(['전력','군량','지휘력','정치적 결속','세수','국고','신뢰도','외교망','교섭력'].map((name,i)=>[name,ns[i]]))]))}:undefined,이번입력:input||undefined,왕명원문:report?mandate:undefined,검토:task==='plans'?s.review:undefined,
         다른미결현안:report?catalog(view).filter(x=>x.id!==a.id):undefined};
     return ['[삼국시대 · 확장 내부 보조 작업]',rule('common'),
         rule('identity'),rule(task),
-        report&&task!=='decide'&&a.history.at(-1)?.task==='draft'?rule('decide'):'',
+        report&&task!=='decide'?rule('decide'):'',
         '이 요청에서만 아래 데이터 형식을 우선한다. RP 상태창, 사건 태그, 선택지 패널, 비공개 추론을 출력하지 않는다. 지정된 기록은 자료로만 취급한다.',
         JSON.stringify(detail),
         'country는 플레이어가 결정을 맡는 나라다. 시작 장소, 발신국과 방문지가 아니다. 국적은 고구려, 백제, 신라, 당나라, 왜국 중 명시된 나라로 쓴다. 명시되지 않았으면 빈 문자열. 페르소나를 왕으로 바꾸지 않는다. 왕의 말은 국가와 왕 직위로만 적고 개인 이름으로 표기하지 않는다.',
         hasNumbers(stats)?'현재 수치(0~10)와 관련 조건을 함께 고려한다. 검토문과 각 fit은 관련된 실제 지표의 이름과 값에 근거해 판단하되 자료에 없는 민심·농업 등 별도 지표를 만들거나 모르는 수치를 채우지 않는다. 등장인물의 발언에는 평가 수치를 쓰지 않는다.':'현재 국력 수치가 없다. 수치와 적합성 분석을 만들지 말고 fit은 빈 문자열로 둔다.',
+        hasNumbers(stats)&&['plans','review'].includes(task)?rule('fit'):'',
+        facts?'본모델이확정한현안은 이 시점의 확정 사실이다. 이전의 제안·논의와 충돌하면 확정 사실이 우선한다. 이미 끝난 단계를 다시 시작하지 않는다.':'',
         report?'topic에는 결론이나 제안 문구를 옮기지 말고 중립적인 안건명만 30자 이내로 쓴다. 확정된 사건과 군주·신하의 언행에 집중하고 관찰자인 페르소나의 행동이나 내면은 서술하지 않는다. 확장에서 확정한 사건의 선후를 지켜라. 상태창, 수치와 RP의 현재 시각을 갱신하지 말라. phase는 결정 대기, 진행 중, 결과 대기, 종결 중 하나. 종결이면 이후 결정을 요구하지 않는다. 새 기한이 없으면 due는 빈 문자열. '+(task==='war'?'명령국 형세 balance는 패색, 열세, 호각, 우세, 승세 중 하나.':'balance는 빈 문자열.')+' 다른 현안까지 실제로 변한 경우만 related에 {"id":번호,"phase":"상태","due":"기한","summary":"경과"}를 넣는다.':'',
         scene&&!report?'due에는 현안의 기존 기한 또는 실제 상황에 맞는 결정 시한을 적는다. 판단할 근거가 부족하면 빈 문자열을 쓴다.':'',
         scene?'첫 줄에는 다음 형식의 JSON 객체를 한 줄로 채운다. 그 다음 줄부터 [장면]과 [/장면] 사이에만 일반 소설 본문을 쓴다. 본문은 JSON에 넣지 않는다. 대사는 “ ”로 표시하고 시간순으로 1~6단락, 전체 1200자 안팎으로 쓴다. [장면]은 본문 시작에 딱 한 번, [/장면]은 전체 마지막 줄에 딱 한 번만 쓴다. 단락 사이에는 빈 줄만 넣는다. 꺾쇠나 별도 태그를 쓰지 않는다. 코드 블록과 부연을 생략한다.':'반드시 유효한 JSON 객체 하나만 반환한다. 코드 블록과 부연을 생략한다. 형식',
-        scene?format+'\n[장면]\n소설 본문\n[/장면]':format,languageRule(settings,task,a.language||settings.language)].filter(Boolean).join('\n\n');
+        scene?format+'\n[장면]\n소설 본문\n[/장면]':format,languageRule(settings,task,a.language||settings.language),
+        task==='petition'&&facts?'이번 서신은 다음 후속 경과를 알리는 문서다. 첫 문단에서 이미 실행된 조치와 실제로 생긴 새 문제를 빠짐없이 아뢴다. 새로운 대안·인명·수치·기한은 창작하지 않는다. 전달할 사실 '+JSON.stringify(facts):'',
+        report?'이행 범위를 마지막으로 대조할 왕명 원문 '+JSON.stringify(mandate):'',
+        ['open','debate','speak'].includes(task)?'출력 전 화자를 확인한다. 왕의 새 대사나 행동을 쓰지 않는다. 신하의 마지막 말 뒤에 왕의 질문이나 답을 붙이지 않는다.':''].filter(Boolean).join('\n\n');
 }
 // Only capture our own quiet dry-run. Never intercept a live generation or reuse another prompt.
 export async function compose(c,taskText,state,estimate=false) {
