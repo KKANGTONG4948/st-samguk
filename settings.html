@@ -5,8 +5,9 @@
 <div class="sg-state" title="규약은 현재 채팅의 QR에서 변경합니다."></div>
 <div class="sg-tabs" role="tablist" aria-label="삼국시대 설정">
 <button role="tab" id="sgk-t0" aria-controls="sgk-p0" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h5m4 0h7M4 17h9m4 0h3"/><circle cx="11" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>기본</button>
-<button type="button" role="tab" id="sgk-injection-tab" aria-controls="sgk-injections" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 14h5l1 2h4l1-2h5M12 7v5m-3-3 3 3 3-3"/></svg>주입 관리</button>
+<button type="button" role="tab" id="sgk-injection-tab" aria-controls="sgk-injections" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 14h5l1 2h4l1-2h5M12 7v5m-3-3 3 3 3-3"/></svg><span>주입<span class="sgk-long"> 관리</span></span></button>
 <button role="tab" id="sgk-t1" aria-controls="sgk-p1" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h5"/></svg>프롬프트</button>
+<button type="button" role="tab" id="sgk-t3" aria-controls="sgk-p3" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 5h13M8 2v3m4 0Q10 14 3 17M5 9l6 6m2 6 4-11 5 11m-7-4h5"/></svg><span>언어<span class="sgk-long">·번역</span></span></button>
 <button role="tab" id="sgk-t2" aria-controls="sgk-p2" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4l.5 2.2 2 .9 2-.9 2.3 3.7-1.7 1.7v2.8l1.7 1.7-2.3 3.7-2-.9-2 .9L14 21h-4l-.5-2.2-2-.9-2 .9-2.3-3.7 1.7-1.7v-2.8L3.2 8.9l2.3-3.7 2 .9 2-.9z"/><circle cx="12" cy="12" r="3.3"/></svg>고급</button>
 </div>
 <section role="tabpanel" class="sgk-panel" id="sgk-p0" aria-labelledby="sgk-t0">
@@ -29,11 +30,32 @@
 <textarea class="text_pole" aria-label="프롬프트 본문" spellcheck="false" required></textarea>
 <div class="sgk-actions"><button type="button" class="menu_button">이 항목 저장</button><button type="button" class="menu_button" id="sgk-reset">기본값으로</button><span role="status" class="sgk-note">저장됨</span></div>
 </section>
+<section hidden role="tabpanel" class="sgk-panel" id="sgk-p3" aria-labelledby="sgk-t3">
+<div class="sgk-bar"><h2>언어·번역</h2><button type="button" class="sgk-help" aria-expanded="false" aria-label="언어·번역 도움말"></button></div>
+<p hidden class="sgk-tip">생성 언어는 현안의 첫 생성부터 유지됩니다. 번역은 화면에만 표시합니다. 본 RP에는 원문이 전달됩니다. 자동 번역은 같은 응답에 포함하거나 별도 프로필을 사용할 수 있습니다. 수동 번역과 재번역은 한 번 더 호출합니다.</p>
+<div class="sgk-pair"><label>생성 언어<select id="sgk-lang" class="text_pole"></select><input id="sgk-lang-custom" class="text_pole" hidden placeholder="직접 입력" maxlength="50"></label>
+<label>번역 언어<select id="sgk-target" class="text_pole"></select><input id="sgk-target-custom" class="text_pole" hidden placeholder="직접 입력" maxlength="50"></label></div>
+<div id="sgk-tr-options" hidden>
+<div class="sgk-pair">
+<label>번역 시점<select id="sgk-when" class="text_pole"><option value="auto">자동</option><option value="manual">수동</option></select></label>
+<label>표시 방식<select id="sgk-display" class="text_pole"><option value="replace">번역문</option><option value="both">원문과 번역문</option><option value="source">원문</option></select></label>
+</div>
+<label>번역 연결<select id="sgk-tr-profile" class="text_pole"></select></label>
+<label id="sgk-model-wrap">번역 모델<input id="sgk-model" class="text_pole" placeholder="선택한 프로필 기본 모델" maxlength="180"></label>
+<div class="sg-probe"><span role="status" id="sgk-tr-result"></span><button type="button" class="menu_button" id="sgk-tr-test">연결 테스트</button></div>
+<small id="sgk-cost"></small>
+</div>
+<div class="sgk-actions"><button type="button" class="menu_button">저장</button><span role="status" class="sgk-note">저장됨</span></div>
+</section>
 <section hidden role="tabpanel" class="sgk-panel" id="sgk-p2" aria-labelledby="sgk-t2">
 <div class="sgk-bar"><h2>생성 설정</h2><button class="sgk-help" aria-expanded="false" aria-label="생성 설정 도움말"></button></div>
 <p hidden class="sgk-tip">보조 모델이 한 번에 쓸 수 있는 길이와 추론 강도를 정해요. 본 RP의 생성 설정은 그대로 유지돼요.</p>
-<label>출력 토큰 한도<input class="text_pole" type="number" inputmode="numeric" min="512" max="8192" step="1" required value="3000"></label>
-<label>추론 강도<select class="text_pole"><option>프로필 설정</option><option>낮음</option><option>보통</option><option>높음</option></select></label>
+<label>출력 토큰 한도<input class="text_pole" type="number" inputmode="numeric" min="512" id="sgk-limit" step="1" required value="10000"></label>
+<label>추론 강도<select class="text_pole"><option>프로필 설정</option><option selected>낮음</option><option>보통</option><option>높음</option></select></label>
+<div class="sgk-bar"><h2>본 RP 주입</h2></div>
+<label>주입 깊이<input class="text_pole" id="sgk-depth" type="number" inputmode="numeric" min="0" step="1" required value="0"></label>
+<label>컨텍스트 여유분 (토큰)<input class="text_pole" id="sgk-reserve" type="number" inputmode="numeric" min="0" step="1" required value="5000"></label>
+<small>사용자 입력과 월드 인포를 위해 남겨 둘 토큰 수입니다. 0이면 추가 여유분 없이 검사합니다.</small>
 <div class="sgk-actions"><button type="button" class="menu_button">저장</button><span role="status" class="sgk-note">저장됨</span></div>
 </section>
 </div></div></div>

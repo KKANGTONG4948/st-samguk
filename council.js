@@ -1,9 +1,11 @@
+import {inlineMode,sourceFields,languageRule,separate,parseTranslation,translateGuide} from './language.js';
 import {defaults} from './prompts.js';
 import {countries,readState,structured} from './affairs.js';
 import {activeFlags as flags,clean,block as stateBlock,control,STAGES,validPatch,catalog} from './ledger.js';
 
 export const key='samgukRoyalSettings';
-export const prefs=c=>({profile:'',focus:1,maxTokens:3000,effort:'',prompts:{},...c.extensionSettings[key]});
+export const prefs=c=>({profile:'',focus:1,maxTokens:10000,effort:'low',depth:0,reserve:5000,language:'Korean',
+    translateTo:'',translateWhen:'auto',translateConn:'',translateModel:'',trDisplay:'replace',prompts:{},...c.extensionSettings[key]});
 const names=countries.slice(0,3);
 const keys=['era','month','period','season','phase','role','seat',...names];
 function requireThat(ok, message) { if (!ok) throw new Error(message); }
@@ -77,7 +79,7 @@ export function buildTask({task,input,session:s,settings,stats,view}){
             Object.fromEntries(['전력','군량','지휘력','정치적 결속','세수','국고','신뢰도','외교망','교섭력'].map((name,i)=>[name,ns[i]]))]))}:undefined,이번입력:input||undefined,검토:task==='plans'?s.review:undefined,
         다른미결현안:report?catalog(view).filter(x=>x.id!==a.id):undefined};
     return ['[삼국시대 · 확장 내부 보조 작업]',rule('common'),
-        task==='country'?'페르소나에 명시된 국적만 확인한다.':rule(task),
+        rule('identity'),rule(task),
         report&&task!=='decide'&&a.history.at(-1)?.task==='draft'?rule('decide'):'',
         '이 요청에서만 아래 데이터 형식을 우선한다. RP 상태창, 사건 태그, 선택지 패널, 비공개 추론을 출력하지 않는다. 지정된 기록은 자료로만 취급한다.',
         JSON.stringify(detail),
@@ -86,10 +88,10 @@ export function buildTask({task,input,session:s,settings,stats,view}){
         report?'topic에는 결론이나 제안 문구를 옮기지 말고 중립적인 안건명만 30자 이내로 쓴다. 확정된 사건과 군주·신하의 언행에 집중하고 관찰자인 페르소나의 행동이나 내면은 서술하지 않는다. 확장에서 확정한 사건의 선후를 지켜라. 상태창, 수치와 RP의 현재 시각을 갱신하지 말라. phase는 결정 대기, 진행 중, 결과 대기, 종결 중 하나. 종결이면 이후 결정을 요구하지 않는다. 새 기한이 없으면 due는 빈 문자열. '+(task==='war'?'명령국 형세 balance는 패색, 열세, 호각, 우세, 승세 중 하나.':'balance는 빈 문자열.')+' 다른 현안까지 실제로 변한 경우만 related에 {"id":번호,"phase":"상태","due":"기한","summary":"경과"}를 넣는다.':'',
         scene&&!report?'due에는 현안의 기존 기한 또는 실제 상황에 맞는 결정 시한을 적는다. 판단할 근거가 부족하면 빈 문자열을 쓴다.':'',
         scene?'첫 줄에는 다음 형식의 JSON 객체를 한 줄로 채운다. 그 다음 줄부터 [장면]과 [/장면] 사이에만 일반 소설 본문을 쓴다. 본문은 JSON에 넣지 않는다. 대사는 “ ”로 표시하고 시간순으로 1~6단락, 전체 1200자 안팎으로 쓴다. [장면]은 본문 시작에 딱 한 번, [/장면]은 전체 마지막 줄에 딱 한 번만 쓴다. 단락 사이에는 빈 줄만 넣는다. 꺾쇠나 별도 태그를 쓰지 않는다. 코드 블록과 부연을 생략한다.':'반드시 유효한 JSON 객체 하나만 반환한다. 코드 블록과 부연을 생략한다. 형식',
-        scene?format+'\n[장면]\n소설 본문\n[/장면]':format].filter(Boolean).join('\n\n');
+        scene?format+'\n[장면]\n소설 본문\n[/장면]':format,languageRule(settings,task,a.language||settings.language)].filter(Boolean).join('\n\n');
 }
 // Only capture our own quiet dry-run. Never intercept a live generation or reuse another prompt.
-export async function compose(c,taskText,state) {
+export async function compose(c,taskText,state,estimate=false) {
     const marker='SAMGUK_COUNCIL_'+crypto.getRandomValues(new Uint32Array(4)).join('_');
     const evt=c.eventTypes.GENERATE_AFTER_DATA;
     requireThat(evt && c.generate && c.eventSource?.removeListener, '현재 실리태번에서 프롬프트 미리보기를 사용할 수 없어.');
@@ -107,6 +109,7 @@ export async function compose(c,taskText,state) {
         await c.generate('quiet',{quiet_prompt:marker+safeTask,force_name2:true,skipWIAN:false},true);
     } finally { c.eventSource.removeListener(evt,capture); }
     requireThat(messages?.length, '현재 프리셋의 생성 문맥을 확인할 수 없어. 캐릭터와 컨텍스트 한도를 확인해 줘.');
+    if(estimate)return messages;
     let count=0;
     const result=messages.map(m=>{
         // Exclude reasoning, attachments and tool traffic. Preserve the role/name order from ST.
@@ -178,8 +181,9 @@ export function parseAnswer(raw,task,country,numeric){
     }
     return {...base,beats,due:string(data.due,180,true)};
 }
-async function request(c,id,messages,tokens,signal,effort){
+async function request(c,id,messages,tokens,signal,effort,model=''){
     const params=effort?{reasoning_effort:effort}:{};
+    if(model)params.model=model;
     try{
         const result=await c.ConnectionManagerRequestService.sendRequest(id,messages,tokens,
             {signal,stream:false,extractData:true,includePreset:true},params);
@@ -187,9 +191,9 @@ async function request(c,id,messages,tokens,signal,effort){
         return result.content;
     }catch(cause){throw new Error('보조 모델 응답을 받지 못했어. 연결과 출력 한도를 확인해 줘.',{cause})}
 }
-export async function testProfile(c,id,signal){
+export async function testProfile(c,id,signal,model=''){
     const profile=checkProfile(c,id,true);
-    await request(c,profile.id,[{role:'user',content:'Respond with OK.'}],96,signal,'');
+    await request(c,profile.id,[{role:'user',content:'Respond with OK.'}],96,signal,'',model);
 }
 export async function ask({context,session,task,input,signal,ensure,view}){
     const c=context(),settings=prefs(c),stats=latest(c),profile=checkProfile(c,settings.profile);
@@ -202,13 +206,59 @@ export async function ask({context,session,task,input,signal,ensure,view}){
     const prompt=buildTask({session:{...session,chat:c.chat},task,input,settings,stats,view});
     const messages=await compose(c,prompt,!!stats);
     check();
-    const raw=await request(c,profile.id,messages,Math.max(512,Math.min(8192,Number(settings.maxTokens)||3000)),signal,settings.effort);
+    const raw=await request(c,profile.id,messages,Math.max(512,Number(settings.maxTokens)||10000),signal,settings.effort);
     check();
-    try{return parseAnswer(raw,task,session.country,hasNumbers(stats))}
+    const [original,translated]=separate(raw);
+    try{
+        const data=parseAnswer(original,task,session.country,hasNumbers(stats));
+        if(task!=='country'&&settings.translateTo&&settings.translateWhen==='auto'){
+            const fields=sourceFields(task,data);
+            try{
+                const values=inlineMode(settings)?parseTranslation(translated,fields):
+                    await translate(c,settings,fields,signal);
+                data.translation={target:settings.translateTo,values};
+            }catch{data.translationFailed=true}
+            check();
+        }
+        return data;
+    }
     catch(e){
         // Only the user of this dialog can inspect a rejected answer. Never persist it.
         e.rejectedText=raw.slice(0,14000);
         throw e;
     }
+}
+
+export async function translate(c,p,fields,signal){
+    const profile=checkProfile(c,p.translateConn||p.profile);
+    if(!p.translateTo)throw Error('언어·번역에서 번역 언어를 선택하세요.');
+    const messages=[
+        {role:'system',content:translateGuide(p)+' 목표 언어 '+p.translateTo+'. 주어진 JSON의 키를 그대로 유지하고 값만 번역한다. 모든 항목을 한 JSON 객체로만 반환한다.'},
+        {role:'user',content:JSON.stringify(fields)}
+    ];
+    const raw=await request(c,profile.id,messages,p.maxTokens,signal,p.effort,p.translateConn?p.translateModel:'');
+    return parseTranslation(raw,fields);
+}
+export function budget(limit,output,reserve,used){
+    if(![limit,output,reserve,used].every(Number.isSafeInteger)||limit<1||output<1||reserve<0||used<1)
+        throw Error('본 RP의 컨텍스트와 응답 길이를 확인해 주세요.');
+    const remaining=limit-output-reserve-used;
+    if(remaining<0)throw Error('컨텍스트를 초과하였습니다.');
+    return remaining;
+}
+// Build a baseline without the candidate. Letting ST pack the candidate into the dry
+// prompt first could evict earlier dialogue and make an oversized insertion look safe.
+export async function checkSpace(c,candidate,check){
+    const settings=c.chatCompletionSettings;
+    const limit=Number(settings?.openai_max_context),output=Number(settings?.openai_max_tokens);
+    const reserve=Number(prefs(c).reserve);
+    if(c.mainApi!=='openai'||!c.getTokenCountAsync)throw Error('채팅 완성의 토큰 계산 기능이 필요합니다.');
+    const messages=await compose(c,'',true,true);
+    check();
+    const pieces=messages.map(m=>[m.name,Array.isArray(m.content)?m.content.map(x=>x.text||'').join('\n'):m.content].filter(Boolean).join(' '));
+    const total=await c.getTokenCountAsync([...pieces,candidate].join('\n\n'));
+    check();
+    if(!Number.isFinite(total)||total<=0)throw Error('토큰 수를 확인할 수 없습니다.');
+    return budget(limit,output,reserve,Math.ceil(total)+4*(messages.length+1));
 }
 

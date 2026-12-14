@@ -1,3 +1,4 @@
+import {languages} from './language.js';
 import {key,prefs,testProfile,profileModel} from './council.js';
 import {fields,defaults} from './prompts.js';
 import {activeFlags,replay,passage,scope,stageInjection,signature,getStore,worldPrompt,unresolved,matter,missedFollowup,receive} from './ledger.js';
@@ -93,6 +94,32 @@ export async function mountSettings({blocked,saveHook}){
     const tabs=all('[role=tab]'),panels=all('[role=tabpanel]'),profile=$('#sgk-profile'),probe=$('#sgk-test'),status=$('#sgk-test-result');
     const focus=$('#sgk-p0 select:not(#sgk-profile)'),limit=$('#sgk-p2 input'),effort=$('#sgk-p2 select');
     const menu=$('#sgk-which'),text=$('textarea'),conf=prefs(ctx()),draft={...defaults,...conf.prompts};
+    const depth=$('#sgk-depth'),reserve=$('#sgk-reserve');
+    const trProfile=$('#sgk-tr-profile'),trProbe=$('#sgk-tr-test'),trResult=$('#sgk-tr-result'),model=$('#sgk-model');
+    const when=$('#sgk-when'),mode=$('#sgk-display');
+    when.value=conf.translateWhen;mode.value=conf.trDisplay;model.value=conf.translateModel;
+    const custom='__custom__';
+    function languageBox(selector,value,optional){
+        const select=$(selector),field=$(selector+'-custom');
+        if(optional)select.add(new Option('사용 안 함',''));
+        for(const [k,v] of Object.entries(languages))select.add(new Option(v,k));
+        select.add(new Option('직접 입력',custom));
+        select.value=Object.hasOwn(languages,value)||!value?value:custom;
+        if(select.value===custom)field.value=value;
+        const update=()=>{field.hidden=select.value!==custom};
+        update();select.onchange=()=>{update();syncLanguage()};
+        return ()=>select.value===custom?field.value.trim():select.value;
+    }
+    const language=languageBox('#sgk-lang',conf.language),target=languageBox('#sgk-target',conf.translateTo,true);
+    function syncLanguage(){
+        const separate=!!trProfile.value,auto=when.value==='auto';
+        $('#sgk-tr-options').hidden=!$('#sgk-target').value;
+        $('#sgk-model-wrap').hidden=!separate;
+        if(trProfile.options.length)trProfile.options[0].textContent=auto?'보조 모델 · 같은 응답':'보조 모델';
+        $('#sgk-cost').textContent=auto?(separate?'생성 1회 + 번역 1회':'생성과 번역을 한 번에 요청합니다.'):'번역할 때마다 1회 호출합니다.';
+        trProbe.disabled=!!checking||!(trProfile.value||profile.value);
+    }
+    let dirtyTr=false;
     let checking,options='',lastChat,lastList,dirtyProfile=false;
     function refresh(){
         const c=ctx(),flag=activeFlags(c),chat=scope(c);
@@ -108,15 +135,21 @@ export async function mountSettings({blocked,saveHook}){
         const profiles=(c.extensionSettings.connectionManager?.profiles||[]).filter(p=>p.mode!=='tc'&&profileModel(p));
         const key=JSON.stringify(profiles.map(p=>[p.id,p.name,profileModel(p)]));
         if(key!==options){
+            const selectedTr=dirtyTr?trProfile.value:prefs(c).translateConn;
+            trProfile.replaceChildren(new Option('보조 모델',''));
+            for(const p of profiles)trProfile.add(new Option(p.name,p.id));
+            if(selectedTr&&!profiles.some(p=>p.id===selectedTr))trProfile.add(new Option('연결을 확인하세요',selectedTr));
+            trProfile.value=selectedTr;
             const chosen=dirtyProfile?profile.value:prefs(c).profile;
             profile.replaceChildren(new Option('보조 프로필 선택',''));
             for(const p of profiles)profile.add(new Option(p.name,p.id));
-            profile.value=profiles.some(p=>p.id===chosen)?chosen:'';
+            if(chosen&&!profiles.some(p=>p.id===chosen))profile.add(new Option('연결을 확인하세요',chosen));
+            profile.value=chosen;
             options=key;status.textContent='';
         }
-        probe.disabled=!!checking||!profile.value;
+        probe.disabled=!!checking||!profile.value;syncLanguage();
         if(!$('#sgk-injections').hidden){
-            const revision=signature(c)+':'+getStore(c).journal.length+':'+!!(blocked()||checking);
+            const revision=signature(c)+':'+(getStore(c).journal.at(-1)?.n??0)+':'+!!(blocked()||checking);
             if(lastList!==revision){
                 renderList($('.sg-list'),$('.sg-total'),()=>blocked()||checking,refresh);
                 lastList=revision;
@@ -136,7 +169,20 @@ export async function mountSettings({blocked,saveHook}){
     });
     $('.inline-drawer-toggle').addEventListener('click',refresh);
     profile.onfocus=refresh;
-    profile.onchange=()=>{dirtyProfile=true;checking?.abort();status.textContent='';probe.disabled=!profile.value||!!checking};
+    profile.onchange=()=>{dirtyProfile=true;checking?.abort();status.textContent='';probe.disabled=!profile.value||!!checking;syncLanguage()};
+    trProfile.onchange=()=>{dirtyTr=true;checking?.abort();trResult.textContent='';syncLanguage()};
+    when.onchange=syncLanguage;
+    trProbe.onclick=async()=>{
+        const id=trProfile.value||profile.value;
+        if(!id||checking||blocked())return;
+        const check=checking=new AbortController(),timer=setTimeout(()=>check.abort(),60000);
+        trProbe.disabled=true;trResult.textContent='확인 중…';
+        try{
+            await testProfile(ctx(),id,check.signal,trProfile.value?model.value.trim():'');
+            if(!check.signal.aborted)trResult.textContent='연결 성공';
+        }catch(e){trResult.textContent=check.signal.aborted?'테스트 중단':e.message}
+        finally{clearTimeout(timer);checking=null;refresh()}
+    };
     probe.onclick=async()=>{
         if(!profile.value||checking||blocked())return;
         const id=profile.value,check=checking=new AbortController(),timer=setTimeout(()=>check.abort(),60000);
@@ -148,7 +194,7 @@ export async function mountSettings({blocked,saveHook}){
         finally{clearTimeout(timer);checking=null;probe.disabled=!profile.value}
     };
     for(const [k,v] of Object.entries(fields))menu.add(new Option(v,k));
-    focus.selectedIndex=conf.focus===3?1:0;limit.value=conf.maxTokens;
+    focus.selectedIndex=conf.focus===3?1:0;limit.value=conf.maxTokens;depth.value=conf.depth;reserve.value=conf.reserve;
     const efforts=['','low','medium','high'];
     effort.selectedIndex=Math.max(0,efforts.indexOf(conf.effort));
     function display(){
@@ -170,15 +216,23 @@ export async function mountSettings({blocked,saveHook}){
             if(panel.id==='sgk-p0'){
                 dirtyProfile=false;next.profile=profile.value;next.focus=focus.selectedIndex?3:1;
             }else if(panel.id==='sgk-p2'){
-                if(!limit.value||!limit.reportValidity()){note.textContent='512~8192';return}
+                if(![limit,depth,reserve].every(b=>b.reportValidity()&&Number.isSafeInteger(b.valueAsNumber))){note.textContent='정수 범위를 확인하세요';return}
                 next.maxTokens=Number(limit.value);next.effort=efforts[effort.selectedIndex];
+                next.depth=depth.valueAsNumber;next.reserve=reserve.valueAsNumber;
+            }else if(panel.id==='sgk-p3'){
+                if(!language()||($('#sgk-target').value&&!target())||/[{}<>\[\]]/.test(language()+target())){note.textContent='언어를 입력하세요';return}
+                dirtyTr=false;
+                Object.assign(next,{language:language(),translateTo:target(),translateConn:trProfile.value,translateWhen:when.value,
+                    translateModel:model.value.trim(),trDisplay:mode.value});
             }else{
                 if(!text.value.trim()){note.textContent='내용을 입력하세요';return}
                 const p={...next.prompts};
                 if(text.value===defaults[menu.value])delete p[menu.value];else p[menu.value]=text.value;
                 next.prompts=p;
             }
-            c.extensionSettings[key]=next;c.saveSettingsDebounced();saveHook();note.textContent='저장됨';
+            c.extensionSettings[key]=next;
+            try{c.saveSettingsDebounced();saveHook();note.textContent='저장 요청됨'}
+            catch{note.textContent='저장 요청 실패'}
         };
     }
     show(0);

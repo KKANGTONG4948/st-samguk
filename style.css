@@ -180,4 +180,36 @@ dialog.sgc-paper{
 .sgc-paper .sgc-focus{margin:.55em 0}
 .sgc-paper button:disabled{opacity:.55;cursor:wait}
 
+/* The five tabs belong to the extension drawer, which can be narrower than the viewport. */
+#sgk-content{container:sgk / inline-size;min-width:0}
+#sgk-settings .sg-tabs{display:grid;grid-template-columns:1fr 1fr 1.5fr 1.15fr 1fr;gap:1px;padding:3px}
+#sgk-settings .sg-tabs button{white-space:nowrap;min-width:0;letter-spacing:-.035em;font-size:clamp(11px,4.1cqi,14px)}
+#sgk-settings .sgk-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:6px 0}
+#sgk-settings .sgk-pair label{margin:0;min-width:0}
+#sgk-settings #sgk-content [hidden]{display:none!important}
+#sgk-settings small{display:block;opacity:.8;line-height:1.55}
+#sgk-settings .sgk-panel{min-width:0;overflow-wrap:anywhere}
+#sgk-settings label+.sgk-bar{margin:16px 0 8px}
+@container sgk (max-width:385px){
+    #sgk-settings .sgk-long{display:none}
+    #sgk-settings .sgk-panel{padding:10px}
+}
+@container sgk (min-width:386px){
+    #sgk-settings .sg-tabs{grid-template-columns:.9fr 1.3fr 1.25fr 1.35fr .9fr}
+}
+.sgc-paper .sgc-links,.sgc-paper .sgc-nav,.sgc-paper .sgc-translate{display:flex;align-items:center;justify-content:space-between;margin-top:.4em}
+.sgc-paper .sgc-nav{font-size:.9em;color:#756549;margin:.4em 0}
+.sgc-paper .sgc-translate{justify-content:flex-end;gap:.55em;font-size:.94em}
+.sgc-paper .sgc-links button,.sgc-paper .sgc-nav button{min-height:36px;box-shadow:none;background:none;border:0}
+.sgc-paper button.sgc-insert{color:#87541c}
+.sgc-paper button:disabled{opacity:.45;cursor:default}
+.sgc-paper header.sgc-with-review{padding-top:2.3em}
+.sgc-paper header .sgc-review{position:absolute;right:2.55em;top:.3em;line-height:1.4;min-height:2em;font-size:.79em}
+.sgc-paper .sgc-status:not(:empty){position:sticky;top:0;background:#fdfbf6;z-index:2;border-top:1px solid #decfae;padding:.65em 5%}
+dialog.sgc-confirm{box-sizing:border-box;width:min(335px,92vw);border:1px solid #b59a67;background:#fffefb;color:#312c22;padding:1.4em;line-height:1.8;word-break:keep-all;border-radius:4px;text-shadow:none}
+dialog.sgc-confirm p{margin:0 0 1em}
+dialog.sgc-confirm::backdrop{background:#19160f5c}
+dialog.sgc-confirm .sgc-row{display:flex;gap:.6em}
+dialog.sgc-confirm button{font:inherit;color:inherit;border:1px solid #baa376;background:transparent;min-height:42px;flex:1;cursor:pointer}
+
 

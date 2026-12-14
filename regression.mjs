@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';
+import { replay,append,worldPrompt,prepareInsert,commit,prepareDiscard,receive,stageInjection,getStore } from './ledger.js';
+import { budget,prefs,parseAnswer,ask } from './council.js';
+import { parseTranslation,renderText } from './language.js';
+const chat=()=>({chat:[{mes:'첫 장면',send_date:'640'}],chatMetadata:{script_injects:{samguk_event_contract:{value:'on'}}},extensionSettings:{},saveMetadata:async()=>{}});
+const propose=(c,title)=>append(c,{kind:'proposal',country:'백제',letter:{kind:'제안',title,due:'',event:'DOMESTIC'}}).n;
+const scene=(c,id,task,txt,report,related)=>append(c,{kind:'scene',id,country:'백제',task,name:task,beats:[txt,txt+' 끝'],report,related,due:'오늘'}).n;
+const preview=(c,id,n)=>prepareInsert(c,id,n,replay(c).version);
+const send=async(c,id,n)=>{const op=preview(c,id,n);assert.ok(op);await commit(c,op.temp)};
+const post=(c,text)=>{c.chat.push({mes:text,send_date:String(c.chat.length)});return receive(c,c.chat.length-1)};
+assert.equal(prefs(chat()).reserve,5000);
+assert.equal(prefs(chat()).maxTokens,10000);
+assert.equal(prefs(chat()).effort,'low');
+assert.equal(budget(128000,10000,5000,113000),0);
+assert.throws(()=>budget(128000,10000,5000,113001),/컨텍스트를 초과/);
+assert.equal(budget(128000,10000,0,118000),0);
+assert.throws(()=>budget(100,90,-1,5));
+for(const task of ['domestic','diplomacy','war']){
+ const c=chat(),a=propose(c,'시장'),b=propose(c,'다리'),original=worldPrompt(replay(c));
+ const x=scene(c,a,'open','군의 기록'),y=scene(c,a,'debate','비공개 설전');
+ scene(c,a,'draft','아직 전달 전');
+ const z=scene(c,a,task,'최종 장면',{phase:'종결',type:task,summary:'완료',due:'내일'},[{id:b,phase:'진행 중',due:'다음 달',summary:'연관'}]);
+ assert.equal(worldPrompt(replay(c)),original);
+ assert.equal(replay(c).cases.get(b).due,'');
+ const dry=preview(c,a,x);
+ assert.equal(dry.finish,false);assert.equal(dry.view.pending[0].steps.length,2);
+ assert(!worldPrompt(dry.view).includes('비공개'));
+ const save=c.saveMetadata;c.saveMetadata=async()=>{throw Error('disconnect')};
+ await assert.rejects(()=>commit(c,dry.temp));assert.equal(worldPrompt(replay(c)),original);
+ c.saveMetadata=save;await send(c,a,x);
+ assert(!preview(c,a,x));assert(!prepareDiscard(c,a,replay(c).version));
+ assert.equal(replay(structuredClone({chat:c.chat,chatMetadata:c.chatMetadata})).cases.get(a).stages.length,4);
+ post(c,'[SGK:SEEN|1|1]');assert.equal(replay(c).pending[0].steps.length,1);
+ await send(c,a,y);assert.deepEqual(replay(c).pending[0].steps.map(s=>s.seq),[2,3,4]);
+ await send(c,a,z);let v=replay(c);
+ assert.equal(v.cases.get(b).due,'다음 달');
+ assert.equal(v.cases.get(a).history.length,0);assert.deepEqual(v.letters.map(m=>m.id),[b]);
+ assert.equal(v.pending[0].steps.length,7);
+ assert(stageInjection(c,'hide',v.pending[0]));assert.equal(replay(c).pending.length,0);
+ assert(stageInjection(c,'restore',[...replay(c).trash.values()][0]));
+ assert(post(c,'[SGK:CASE|1|종결|-|최종 반영]\n[SGK:SEEN|1|8]'));assert.equal(replay(c).pending.length,0);
+ c.chat.at(-1).swipe_id=1;assert.equal(replay(c).pending.length,1);
+ c.chat.at(-1).swipe_id=0;assert.equal(replay(c).pending.length,0);
+}
+{
+ const c=chat(),a=propose(c,'제안'),before=worldPrompt(replay(c));
+ scene(c,a,'open','삭제할 논의');await commit(c,prepareDiscard(c,a,replay(c).version));
+ assert.equal(worldPrompt(replay(c)),before);assert(!JSON.stringify(getStore(c)).includes('삭제할 논의'));
+ assert.equal(replay(c).cases.get(a).stages.length,0);
+ const stale=scene(c,a,'debate','발언');const draft=preview(c,a,stale);
+ propose(c,'다른 현안');await assert.rejects(()=>commit(c,draft.temp));assert.equal(replay(c).pending.length,0);
+}
+assert.deepEqual(parseTranslation('{"body":"가"}',{body:'A'}),{body:'가'});
+assert.throws(()=>parseTranslation('{}',{body:'A'}));
+assert.equal(renderText('A','가','both'),'A\n\n가');
+assert.equal(renderText('A','가','source'),'A');
+assert.throws(()=>parseAnswer('{"country":"신라","text":"발언"}','draft','백제'));
+console.log('PASS manual insert/skip, deadlines, discard, model receipts, retries, swipes, token boundary, translation');
