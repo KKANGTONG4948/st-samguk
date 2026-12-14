@@ -1,6 +1,6 @@
 import {key,prefs,testProfile,profileModel} from './council.js';
 import {fields,defaults} from './prompts.js';
-import {activeFlags,replay,passage,scope,stageInjection,signature,getStore,worldPrompt,unresolved,matter} from './ledger.js';
+import {activeFlags,replay,passage,scope,stageInjection,signature,getStore,worldPrompt,unresolved,matter,missedFollowup,receive} from './ledger.js';
 const ctx=()=>SillyTavern.getContext();
 function el(tag,name,text){
     const n=document.createElement(tag);n.className=name;n.textContent=text??'';return n;
@@ -13,6 +13,22 @@ function renderList(container,total,blocking,refresh){
     }
     const view=replay(c);
     const affairs=unresolved(view),count=affairs.length;
+    const missed=!blocking()&&missedFollowup(c,view);
+    if(missed){
+        const stamp=signature(c),repair=el('button','menu_button','마지막 응답 반영');
+        repair.type='button';repair.title=missed;
+        repair.onclick=async()=>{
+            const live=ctx();
+            if(blocking()||stamp!==signature(live)||missed!==missedFollowup(live))return refresh();
+            repair.disabled=true;
+            if(!receive(live,live.chat.length-1,view))return refresh();
+            refresh();
+            try{await live.saveMetadata()}
+            catch{window.toastr?.error?.('주입 변경을 저장하지 못했어요. 연결을 확인하세요.');return}
+            window.toastr?.success?.('마지막 응답을 반영했어요.')
+        };
+        box.append(el('p','sg-empty','미반영 · '+missed),repair);
+    }
     total.textContent='미결 '+count+' · 경과 '+view.pending.length;
     if(!activeFlags(c)[0])box.append(el('p','sg-empty','책략 호출 해제 · 전달 일시정지'));
     else if(count||view.pending.length){
@@ -100,7 +116,7 @@ export async function mountSettings({blocked,saveHook}){
         }
         probe.disabled=!!checking||!profile.value;
         if(!$('#sgk-injections').hidden){
-            const revision=signature(c)+':'+getStore(c).journal.length;
+            const revision=signature(c)+':'+getStore(c).journal.length+':'+!!(blocked()||checking);
             if(lastList!==revision){
                 renderList($('.sg-list'),$('.sg-total'),()=>blocked()||checking,refresh);
                 lastList=revision;

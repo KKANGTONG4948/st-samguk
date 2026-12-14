@@ -238,6 +238,19 @@ export function parseSignals(text,view,submitted=view){
     }
     return {letter,updates,acks};
 }
+// Explicit repair of a missed follow-up on the last turn only. Never scan
+// old messages or import an unrelated new incident when opening a chat.
+export function missedFollowup(c,view=replay(c)){
+    const m=c.chat.at(-1);
+    if(!activeFlags(c)[0]||!m?.mes||m.is_user||m.is_system||m.extra?.samgukCouncil||c.groupId)return null;
+    const anchor=chain(c.chat).at(-1);
+    if(view.seen.has(c.chat.length+'@'+anchor))return null;
+    const parsed=parseSignals(m.mes,view);
+    if(parsed.letter&&!parsed.letter.id)return null;
+    if(!parsed.letter&&!parsed.updates.length&&!parsed.acks.length)return null;
+    if(getStore(c).journal.some(op=>op.at===c.chat.length&&op.anchor===anchor))return null;
+    return parsed.letter?.title||parsed.updates[0]?.summary||'경과 반영 확인';
+}
 export function receive(c,index,submitted){
     const m=c.chat[index];
     if(!activeFlags(c)[0]||!m||m.is_user||m.is_system||!m.mes||index!==c.chat.length-1)return;

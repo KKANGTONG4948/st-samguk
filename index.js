@@ -9,7 +9,7 @@ const {eventSource:bus,eventTypes:ev}=context();
 const dialog=document.createElement('dialog');
 dialog.className='sgc-paper';
 document.body.append(dialog);
-let active=null,lastNotice='',notice=null,settings,generation,currentView,session,panelId,cacheVersion=0;
+let active=null,lastNotice='',notice=null,settings,generation,waitingReply,currentView,session,panelId,cacheVersion=0;
 const enabled=()=>!!flags(context())[0]&&!context().groupId&&!!context().getCurrentChatId()&&context().characterId!=null;
 const busy=()=>!!(host.isGenerating?.()||host.is_send_press||generation);
 const usable=()=>enabled()&&panelId===signature(context());
@@ -408,7 +408,7 @@ function accept(i,submitted){
 // Slash commands such as /inject can end before a generation actually starts.
 track('GENERATION_STARTED',(type,options,dry)=>{
     if(dry||type==='quiet'||type==='impersonate')return;
-    generation=null;reset();settings?.abort();inject();
+    generation=waitingReply=null;reset();settings?.abort();inject();
 });
 track('GENERATION_AFTER_COMMANDS',(type,options,dry)=>{
     if(dry||type==='quiet'||type==='impersonate')return;
@@ -416,32 +416,52 @@ track('GENERATION_AFTER_COMMANDS',(type,options,dry)=>{
     if(!enabled())return;
     const skip=['swipe','regenerate','continue'].includes(type)&&!c.chat.at(-1)?.is_user?1:0;
     const submitted=replay(c,Math.max(0,c.chat.length-skip));
-    generation={scope:scope(c),submitted};
+    waitingReply=null;
+    generation={scope:scope(c),submitted,before:signature(c)};
     inject(worldPrompt(submitted,prefs(c).prompts.background));
 });
-track('GENERATION_STOPPED',()=>{generation=null;inject();sync()});
+// MESSAGE_RECEIVED can be deferred by other async listeners even after the UI
+// unlocks. Pair both signals with this exact reply, never with the next one.
+function finishReply(g,m){
+    const c=context();
+    if(g.scope!==scope(c)||!enabled()||!m||m!==c.chat.at(-1)||m.is_user||m.is_system)return;
+    accept(c.chat.length-1,g.submitted);
+}
+track('GENERATION_STOPPED',()=>{generation=waitingReply=null;inject();sync()});
 track('MESSAGE_RECEIVED',(i,type)=>{
-    const m=context().chat[i];
+    const c=context(),m=c.chat[i];
     if(!m||m.is_user||m.is_system||m.extra?.samgukCouncil)return;
     if(m.extra?.samguk_opening){accept(i);return}
-    if(generation&&!['quiet','command','first_message','extension','impersonate'].includes(type))generation.message=m;
+    if(['quiet','command','first_message','extension','impersonate'].includes(type))return;
+    if(generation){generation.message=m;return}
+    const g=waitingReply;
+    if(g&&m===g.target&&g.signature===signature(c)){
+        waitingReply=null;
+        finishReply(g,m);sync();
+    }
 });
 track('GENERATION_ENDED',()=>{
     const g=generation;
     inject();
     if(!g)return;
-    // ST can unlock the UI before delivering the last streamed message.
+    const c=context(),last=c.chat.at(-1);
     const aborted=host.streamingProcessor?.abortController?.signal?.aborted;
+    const endStamp=signature(c);
     setTimeout(()=>{
         if(generation!==g)return;
-        const c=context();generation=null;
-        if(!aborted&&g.scope===scope(c)&&g.message&&c.chat.at(-1)===g.message)accept(c.chat.length-1,g.submitted);
+        generation=null;
+        if(!aborted&&g.scope===scope(context())&&context().chat.at(-1)===last){
+            if(g.message)finishReply(g,g.message);
+            else if(last&&!last.is_user&&!last.is_system&&endStamp!==g.before){
+                waitingReply={...g,target:last,signature:endStamp};
+            }
+        }
         sync();
     },0);
 });
-track('CHAT_CHANGED',()=>{generation=null;inject();settings?.abort();reset();sync()});
+track('CHAT_CHANGED',()=>{generation=waitingReply=null;inject();settings?.abort();reset();sync()});
 for(const name of ['MESSAGE_EDITED','MESSAGE_DELETED','MESSAGE_SWIPED','MESSAGE_SWIPE_DELETED','MESSAGE_UPDATED']){
-    track(name,()=>{reset();sync()});
+    track(name,()=>{waitingReply=null;reset();sync()});
 }
 let timer;
 function schedule(){clearTimeout(timer);timer=setTimeout(sync,80)}
