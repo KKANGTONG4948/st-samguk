@@ -32,6 +32,8 @@ export function chain(chat){
 }
 export const signature=c=>scope(c)+':'+c.chat.length+':'+chain(c.chat).at(-1);
 export const getStore=c=>c.chatMetadata?.[META]??{journal:[]};
+// Keep unverified edits out of RP prompt construction and inbox rendering.
+const committing=new WeakMap();
 export function append(c,op,at=c.chat.length){
     const db=c.chatMetadata[META]??={journal:[]};
     const n=(db.journal.at(-1)?.n||0)+1;
@@ -73,7 +75,12 @@ function registerProposal(item,order){
 function applyTurn(item,patch,op){
     const due=deadline(patch.due,op.letter?.id===item.id?op.letter.due:'');
     if(due){item.due=due;item.rpDueOrder=op.n}
+    item.rpOrder=op.n;
     advance(item,{...patch,due},op.n);
+}
+function retire(item){
+    item.transferred=true;item.history=[];item.stages=[];item.report=null;item.translations.clear();
+    item.mail=[];item.offset=item.through;
 }
 function fillDetails(item,due,order){
     const firstDue=!item.due&&deadline(due);
@@ -84,12 +91,13 @@ function fillDetails(item,due,order){
 }
 export function replay(c,limit=c.chat.length){
     const path=chain(c.chat.slice(0,limit)), cases=new Map(),letters=[],trash=new Map(),seen=new Set();
+    const db=getStore(c),journal=committing.get(db)||db.journal;
     const live=[];
     const skipped=new Set();
-    for(const op of getStore(c).journal){
+    for(const op of journal){
         if(op.kind==='discard'&&path[op.at]===op.anchor)for(const n of op.orders)skipped.add(n);
     }
-    for(const op of getStore(c).journal){
+    for(const op of journal){
         if(path[op.at]!==op.anchor||skipped.has(op.n))continue;
         live.push(op.n);
         if(op.kind==='response'){
@@ -104,8 +112,12 @@ export function replay(c,limit=c.chat.length){
                     if(step.result&&step.order>(item.closedThrough||0)&&(!item.lastReport||item.lastReport<step.order)){
                         item.lastReport=step.order;
                         const result=step.order<item.rpDueOrder?{...step.result,due:''}:step.result;
-                        advance(item,result,op.n);
-                        if(item.world.proposal){item.world.title=result.title;item.world.proposal=false}
+                        // A receipt advances the cursor. It cannot replace later RP facts,
+                        // even when the original report had ended the matter.
+                        if(!(item.rpOrder>step.order)){
+                            advance(item,result,op.n);
+                            if(item.world.proposal){item.world.title=result.title;item.world.proposal=false}
+                        }
                         for(const patch of step.related||[]){
                             const other=cases.get(patch.id);
                             if(!other?.world||other===item||other.closedThrough>=step.order)continue;
@@ -124,10 +136,16 @@ export function replay(c,limit=c.chat.length){
                     applyTurn(item,{...update,title:item.publicTitle},op);
                     // A delayed receipt for old material cannot reopen an explicitly settled issue.
                     if(update.phase==='종결')item.closedThrough=op.n;
-                    // If RP explicitly leaves an archived matter open, keep its summary
-                    // available for a later follow-up without recreating a second history.
-                    if(item.transferred)item.resume=update.phase!=='종결';
-                    if(update.phase==='종결'||!item.steps.some(s=>s.seq<=item.through&&!s.done&&!s.hide)){
+                    // Reopen under the original id. A negative uid cannot collide with real mail.
+                    if(item.transferred&&update.phase!=='종결'){
+                        item.transferred=false;
+                        if(op.letter?.id!==item.id){
+                            const link={uid:-op.n,id:item.id,at:op.at,kind:'현안',reopened:true,
+                                title:item.world.title,event:item.event,due:item.due,body:update.summary};
+                            item.mail.push(link);letters.push(link);
+                        }
+                    }
+                    if(update.phase==='종결'||item.steps.length===item.through||!item.stages.at(-1)?.report){
                         item.phase=update.phase;item.summary=update.summary;
                     }
                     item.history.push({name:'본 RP',body:update.summary,at:op.at});
@@ -152,6 +170,7 @@ export function replay(c,limit=c.chat.length){
             }
             if(m.event)item.event=m.event;
             if(op.letter.id&&item.transferred){item.transferred=false;item.report=null;item.offset=item.steps.length}
+            item.mail=item.mail.filter(entry=>!entry.reopened);
             item.mail.push(m);letters.push(m);item.revision=op.n;
             if(m.kind==='제안'){
                 item.history.push({name:'제안',body:m.title,at:op.at});
@@ -239,8 +258,7 @@ export function replay(c,limit=c.chat.length){
             item.revision=op.n;
             if(op.finish&&stage===item.stages.at(-1)){
                 // The injection queue keeps only the RP passages and receipt ids.
-                item.transferred=true;item.resume=false;item.history=[];item.stages=[];item.report=null;item.translations.clear();
-                item.mail=[];item.offset=item.through;
+                retire(item);
             }
         }
         if(op.kind==='hideMatter'&&item?.world&&!item.mute){
@@ -264,6 +282,9 @@ export function replay(c,limit=c.chat.length){
     }
     const pending=[];
     for(const item of cases.values()){
+        // Derive cleanup from this branch only. Never discard an unsent local stage.
+        if(!item.transferred&&item.world?.phase==='종결'&&item.through>0&&
+            item.through===item.steps.length&&item.steps.every(s=>s.done||s.hide===-1))retire(item);
         const steps=item.steps.filter(s=>s.seq<=item.through&&!s.done&&!s.hide);
         if(steps.length)pending.push({id:item.id,title:item.publicTitle||item.title,country:item.country,steps});
     }
@@ -281,7 +302,21 @@ export function stageInjection(c,kind,ref){
         append(c,{kind,id:group.id,ids:group.steps.map(s=>s.id)});
     }else{
         if(!['restore','purge'].includes(kind)||!view.trash.has(ref.uid))return false;
-        append(c,{kind,uid:ref.uid});
+        const op=append(c,{kind,uid:ref.uid});
+        if(kind==='purge'){
+            const removed=view.trash.get(ref.uid),item=view.cases.get(removed.id);
+            // Drop redundant text owned only by this injection. Keep the user's
+            // active case and records required for replaying an earlier branch.
+            const ids=new Set(removed.steps?.map(s=>s.id));
+            const db=getStore(c);
+            db.journal=db.journal.map(e=>{
+                if(e.at!==op.at||e.anchor!==op.anchor)return e;
+                if(e.n===ref.uid&&e.kind==='hideMatter')return {...e,text:'삭제됨'};
+                if(!item?.transferred||e.id!==removed.id||e.kind!=='scene'||!ids.size)return e;
+                const beats=e.beats.map((s,i)=>ids.has(e.n+'-'+i)?'':s);
+                return {...e,body:undefined,beats};
+            });
+        }
     }
     return true;
 }
@@ -357,7 +392,7 @@ export function catalog(view){
         .map(({id,world:w})=>({id,안건:w.title,기한:w.due||'판단 필요',상태:w.phase,경과:w.summary||w.title}));
 }
 export function unresolved(view){
-    return [...view.cases.values()].filter(t=>t.world&&(!t.transferred||t.resume)&&!t.mute&&t.world.phase!=='종결')
+    return [...view.cases.values()].filter(t=>t.world&&!t.transferred&&!t.mute&&t.world.phase!=='종결')
         .map(t=>({id:t.id,...t.world}));
 }
 const inline=t=>String(t||'').replace(/\s+/g,' ').replaceAll('<','＜').replaceAll('>','＞').trim();
@@ -386,7 +421,7 @@ export function worldPrompt(view,guide=background){
 // Simulate the transaction against the exact visible branch before changing metadata.
 function fork(c){
     const journal=getStore(c).journal.slice();
-    return {chat:c.chat,chatMetadata:{[META]:{journal}}};
+    return {chat:c.chat,chatMetadata:{...c.chatMetadata,[META]:{journal}}};
 }
 export function prepareInsert(c,id,until,version){
     const temp=fork(c),view=replay(c),item=view.cases.get(id);
@@ -419,16 +454,71 @@ export function prepareDiscard(c,id,version){
         !(orders.includes(e.n)||(e.kind==='translation'&&e.id===id&&orders.includes(e.uid))));
     return temp;
 }
+// The first element returned by /api/chats/get is the chat header. Stop reading
+// as soon as its JSON object is complete, especially on long mobile chats.
+async function storedHeader(response){
+    if(!response.body?.getReader)return (await response.json())?.[0];
+    const reader=response.body.getReader(),decoder=new TextDecoder();
+    let header='',depth=0,quoted=false,escaped=false;
+    try{
+        while(true){
+            const {value,done}=await reader.read();
+            if(done)throw Error('저장한 채팅 정보를 찾지 못했습니다.');
+            const chunk=decoder.decode(value,{stream:true});
+            let start=depth?0:-1;
+            for(let i=0;i<chunk.length;i++){
+                const ch=chunk[i];
+                if(quoted){
+                    if(escaped)escaped=false;
+                    else if(ch==='\\')escaped=true;
+                    else if(ch==='"')quoted=false;
+                }else if(ch==='"')quoted=true;
+                else if(ch==='{'){if(depth++===0)start=i}
+                else if(ch==='}'&&--depth===0)return JSON.parse(header+chunk.slice(start,i+1));
+            }
+            if(start>=0)header+=chunk.slice(start);
+        }
+    }finally{reader.cancel().catch(()=>{})}
+}
+// SillyTavern 1.19.1 may resolve saveMetadata() with undefined even on HTTP
+// failure. Verify the exact operation in the original chat, never the active tab
+// after an await. Read only from the existing, same-origin SillyTavern server.
+export async function persist(c){
+    const db=getStore(c),index=db.journal.length-1;
+    const target=JSON.stringify(db.journal[index]);
+    const avatar_url=c.characters?.[c.characterId]?.avatar,file_name=c.getCurrentChatId?.();
+    const saved=await c.saveMetadata();
+    if(saved===true)return;
+    if(saved===false||!avatar_url||!file_name||!target||!c.getRequestHeaders||c.groupId)
+        throw Error('저장 결과를 확인할 수 없습니다.');
+    const abort=new AbortController(),timeout=setTimeout(()=>abort.abort(),15000);
+    try{
+        const res=await fetch('/api/chats/get',{method:'POST',headers:c.getRequestHeaders(),
+            cache:'no-store',signal:abort.signal,body:JSON.stringify({avatar_url,file_name})});
+        if(!res.ok)throw Error('저장된 채팅을 읽을 수 없습니다.');
+        const recorded=(await storedHeader(res))?.chat_metadata?.[META]?.journal?.[index];
+        if(!recorded||JSON.stringify(recorded)!==target)throw Error('저장 결과가 일치하지 않습니다.');
+    }finally{clearTimeout(timeout)}
+}
+export async function changeInjection(c,edit){
+    const temp=fork(c);
+    if(!edit(temp))return false;
+    await commit(c,temp);
+    return true;
+}
 export async function commit(c,temp){
     const db=getStore(c),before=db.journal;
-    if(temp.chat!==c.chat||getStore(temp).journal.at(-1)?.n!==(before.at(-1)?.n||0)+1)
+    if(committing.has(db)||temp.chat!==c.chat||getStore(temp).journal.at(-1)?.n!==(before.at(-1)?.n||0)+1)
         throw Error('기록이 바뀌었습니다. 현안을 다시 열어 주세요.');
     const next=getStore(temp).journal;
+    c.chatMetadata[META]=db;
+    committing.set(db,before);
     db.journal=next;
-    try{if(await c.saveMetadata()===false)throw Error('save')}
+    const size=next.length;
+    try{await persist(c)}
     catch{
-        if(db.journal===next)db.journal=before.concat(next.slice(next.findIndex(e=>e.n===(before.at(-1)?.n||0)+1)+1));
-        throw Error('저장에 실패했습니다. 기록을 유지했어요. 다시 시도해 주세요.');
-    }
+        if(db.journal===next)db.journal=before.concat(next.slice(size));
+        throw Error('서버 저장을 확인하지 못했습니다. 변경 전 기록을 유지했어요. 다시 시도해 주세요.');
+    }finally{committing.delete(db)}
 }
 

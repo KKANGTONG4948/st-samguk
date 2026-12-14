@@ -6,7 +6,7 @@ const ctx=()=>SillyTavern.getContext();
 function el(tag,name,text){
     const n=document.createElement(tag);n.className=name;n.textContent=text??'';return n;
 }
-function renderList(container,total,blocking,refresh){
+function renderList(container,total,blocking,refresh,transact){
     const c=ctx(),now=scope(c),box=container;
     box.replaceChildren();
     if(!c.getCurrentChatId()||c.groupId){
@@ -22,11 +22,8 @@ function renderList(container,total,blocking,refresh){
             const live=ctx();
             if(blocking()||stamp!==signature(live)||missed!==missedFollowup(live))return refresh();
             repair.disabled=true;
-            if(!receive(live,live.chat.length-1,view))return refresh();
-            refresh();
-            try{await live.saveMetadata()}
-            catch{window.toastr?.error?.('주입 변경을 저장하지 못했어요. 연결을 확인하세요.');return}
-            window.toastr?.success?.('마지막 응답을 반영했어요.')
+            if(await transact(live,temp=>receive(temp,temp.chat.length-1,view))&&stamp===signature(ctx()))
+                window.toastr?.success?.('마지막 응답을 반영했어요.');
         };
         box.append(el('p','sg-empty','미반영 · '+missed),repair);
     }
@@ -51,10 +48,8 @@ function renderList(container,total,blocking,refresh){
         b.onclick=async()=>{
             if(blocking()){window.toastr?.warning('응답이 끝난 뒤 다시 시도해 주세요.');return}
             if(now!==scope(ctx()))return refresh();
-            if(kind==='purge'&&!window.confirm('「'+g.title+'」 주입문을 영구삭제할까요?\n복원할 수 없어요. 서신과 채팅은 남아요.'))return;
-            if(!stageInjection(ctx(),kind,g))return refresh();
-            refresh();
-            try{await ctx().saveMetadata()}catch{window.toastr?.error('주입 변경을 저장하지 못했어요. 연결을 확인하세요.')}
+            if(kind==='purge'&&!window.confirm('「'+g.title+'」 주입문을 영구삭제할까요?\n이 분기에서는 복원할 수 없어요. 채팅 원문과 분기 재현용 기록은 남아요.'))return;
+            await transact(ctx(),temp=>stageInjection(temp,kind,g));
         };
         return b;
     }
@@ -80,7 +75,7 @@ function renderList(container,total,blocking,refresh){
         box.append(bin);
     }
 }
-export async function mountSettings({blocked,saveHook}){
+export async function mountSettings({blocked,saveHook,transact}){
     const path=new URL('./settings.html',import.meta.url);
     const result=await fetch(path);
     if(!result.ok)throw Error('설정 파일을 불러오지 못했습니다.');
@@ -210,7 +205,7 @@ export async function mountSettings({blocked,saveHook}){
         if(!$('#sgk-injections').hidden){
             const revision=signature(c)+':'+(getStore(c).journal.at(-1)?.n??0)+':'+!!(blocked()||checking);
             if(lastList!==revision){
-                renderList($('.sg-list'),$('.sg-total'),()=>blocked()||checking,refresh);
+                renderList($('.sg-list'),$('.sg-total'),()=>blocked()||checking,refresh,transact);
                 lastList=revision;
             }
         }else lastList=undefined;

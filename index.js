@@ -1,6 +1,6 @@
 import * as host from '../../../../script.js';
 import {sourceFields,renderText} from './language.js';
-import {prepareInsert,prepareDiscard,commit} from './ledger.js';
+import {prepareInsert,prepareDiscard,commit,persist,changeInjection} from './ledger.js';
 import {prefs,ask,latest,hasNumbers,crown,speech,checkSpace,translate} from './council.js';
 import {fields} from './prompts.js';
 import {activeFlags as flags,clean as plain,scope,signature,append,replay,worldPrompt,receive,NOTICE,EVENTS} from './ledger.js';
@@ -85,7 +85,31 @@ function route(title,sub,fn){
 }
 function save(){
     settings?.refresh();
-    context().saveMetadata().catch(()=>tell('채팅 저장에 실패했어요. 서버 연결을 확인하세요.'));
+    const c=context(),stamp=scope(c);
+    persist(c).catch(()=>{
+        if(stamp!==scope(context()))return;
+        const message='서버 저장 미확인 · 연결을 확인하고 다시 저장해 주세요.';
+        tell(message);
+        const status=dialog.querySelector('.sgc-status');
+        if(!dialog.open||!status)return;
+        const retry=btn('다시 저장',async()=>{
+            if(stamp!==scope(context())||saving||busy()||active)return;
+            retry.disabled=true;
+            try{await persist(context());if(status.isConnected)status.textContent='저장됨'}
+            catch{retry.disabled=false}
+        },'sgc-link');
+        status.append(retry);
+    });
+}
+async function transact(c,edit){
+    if(saving||busy()||active)return false;
+    const stamp=scope(c);
+    saving=true;settings?.refresh();
+    try{return await changeInjection(c,edit)}
+    catch(e){
+        if(stamp===scope(context()))window.toastr?.error(e.message);
+        return false;
+    }finally{saving=false;settings?.refresh()}
 }
 function openBox(uid=0){
     if(active||!enabled())return;
@@ -169,7 +193,7 @@ function focusPick(back){
     },'sgc-gold'));
 }
 function detail(){
-    const s=session,a=s.item,m=s.mail,letter=m.kind!=='제안';
+    const s=session,a=s.item,m=s.mail,letter=m.kind!=='제안'&&!m.reopened;
     const body=sheet(m.kind,'서신함 · #'+a.id,m.kind==='국서'?'國書':m.kind==='밀서'?'密書':m.kind==='교지'?'敎旨':letter?'上疏':'議');
     const src=letter&&m.body?sourceFields('petition',m):{title:m.title},tr=a.translations.get(m.source);
     body.append(node('h3','sgc-issue',shown(src,tr,'title')));
@@ -631,7 +655,7 @@ if(form)new MutationObserver(()=>{if(form.classList.contains('script_success'))s
 new MutationObserver(list=>{
     if(list.some(change=>[...change.addedNodes].some(n=>n.id==='toast-container'||n.classList?.contains('toast'))))schedule();
 }).observe(document.body,{childList:true});
-mountSettings({blocked:()=>active||saving||busy(),saveHook:()=>{cacheVersion++;if(session){session.review='';session.plans=null}}})
+mountSettings({blocked:()=>active||saving||busy(),transact,saveHook:()=>{cacheVersion++;if(session){session.review='';session.plans=null}}})
     .then(obj=>{settings=obj;sync()}).catch(e=>tell(e.message));
 sync();
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { replay,append,worldPrompt,prepareInsert,commit,prepareDiscard,receive,stageInjection,getStore } from './ledger.js';
 import { budget,prefs,parseAnswer,buildTask } from './council.js';
 import { parseTranslation,renderText } from './language.js';
-const chat=()=>({chat:[{mes:'첫 장면',send_date:'640'}],chatMetadata:{script_injects:{samguk_event_contract:{value:'on'}}},extensionSettings:{},saveMetadata:async()=>{}});
+const chat=()=>({chat:[{mes:'첫 장면',send_date:'640'}],chatMetadata:{script_injects:{samguk_event_contract:{value:'on'}}},extensionSettings:{},saveMetadata:async()=>true});
 const propose=(c,title)=>append(c,{kind:'proposal',country:'백제',letter:{kind:'제안',title,due:'',event:'DOMESTIC'}}).n;
 const scene=(c,id,task,txt,report,related)=>append(c,{kind:'scene',id,country:'백제',task,name:task,beats:[txt,txt+' 끝'],report,related,due:'오늘'}).n;
 const preview=(c,id,n)=>prepareInsert(c,id,n,replay(c).version);
@@ -87,3 +87,71 @@ console.log('PASS manual insert/skip, deadlines, discard, model receipts, retrie
  await send(c,id,next);assert.deepEqual(replay(c).pending[0].steps.map(t=>t.seq),[2,3,4]);
  console.log('PASS follow-up with outstanding partial receipt and newly opened stages');
 }
+
+// RP progress can arrive one or many turns before its matching acknowledgement.
+for(const phase of ['결정 대기','종결']){
+ const c=chat(),id=propose(c,'구휼');
+ const n=scene(c,id,'domestic','장부 확인',{type:'domestic',phase,summary:'발송 전',due:'오늘'});
+ await send(c,id,n);
+ post(c,'[SGK:CASE|1|결과 대기|내일|관곡 발송 후 수령증 대기]');
+ post(c,'[SGK:SEEN|1|1]');
+ post(c,'[SGK:SEEN|1|2]');
+ const v=replay(c),a=v.cases.get(id);
+ assert.equal(v.letters.length,1);
+ assert.equal(v.pending.length,0);
+ for(const record of [a,a.world]){
+   assert.deepEqual([record.phase,record.summary,record.due],['결과 대기','관곡 발송 후 수령증 대기','내일']);
+ }
+ assert(!worldPrompt(v).includes('발송 전'));
+ const follow=scene(c,id,'open','다음 군의');
+ await send(c,id,follow);
+ assert.deepEqual(replay(c).pending[0].steps.map(s=>s.seq),[3,4]);
+ post(c,'[SGK:CASE|1|종결|-|확인 완료]');
+ assert.equal(replay(c).pending.length,1);
+ post(c,'[SGK:SEEN|1|4]');
+ assert.equal(replay(c).letters.length,0);
+ assert.equal(replay(c).cases.get(id).stages.length,0);
+ c.chat.at(-1).swipe_id=1;
+ assert.equal(replay(c).pending[0].steps.length,2);
+}
+console.log('PASS delayed confirmation keeps current RP, reopen, close, swipe');
+{
+ const c=chat(),id=propose(c,'수령 확인'),x=scene(c,id,'domestic','삭제할 경과',{type:'domestic',phase:'종결',summary:'보류'});
+ await send(c,id,x);
+ assert(stageInjection(c,'hide',replay(c).pending[0]));
+ const ref=[...replay(c).trash.values()][0];
+ assert(stageInjection(c,'purge',ref));
+ assert(!stageInjection(c,'restore',ref));
+ assert(!JSON.stringify(getStore(c)).includes('삭제할 경과'));
+ assert(!worldPrompt(replay(c)));
+}
+{
+ const prose=Array.from({length:7},()=> '가'.repeat(3000)).join('\n\n');
+ const got=parseAnswer('{"country":"백제"}\n[장면]\n'+prose+'\n[/장면]','open','백제',false);
+ assert.equal(got.beats.join('\n\n'),prose);
+ assert.equal(parseAnswer(JSON.stringify({country:'백제',beats:[prose]}),'open','백제',false).beats[0],prose);
+ assert.throws(()=>parseAnswer('{"country":"백제"}\n[장면]\n'+prose,'open','백제',false));
+}
+console.log('PASS purge retired text, long responses and truncated prose rejection');
+{
+ const c=chat(),id=propose(c,'저장 확인'),x=scene(c,id,'open','문장 } { " 따옴표');
+ const before=JSON.stringify(c.chatMetadata),oldFetch=globalThis.fetch;
+ Object.assign(c,{characterId:0,characters:[{avatar:'test.png'}],getCurrentChatId:()=> 'chat',getRequestHeaders:()=>({}),saveMetadata:async()=>{}});
+ try{
+   // A swallowed save error resolves to undefined just like a successful save in 1.19.1.
+   globalThis.fetch=async()=>new Response('[{"chat_metadata":'+before+'}]');
+   await assert.rejects(()=>send(c,id,x),/저장/);
+   assert.equal(replay(c).pending.length,0);
+   assert.equal(JSON.stringify(c.chatMetadata),before);
+   globalThis.fetch=async()=>{
+     assert.equal(replay(c).pending.length,0);
+     const bytes=new TextEncoder().encode(JSON.stringify([{chat_metadata:c.chatMetadata},{mes:'ignore'}]));
+     return new Response(new ReadableStream({start(out){
+       for(let n=0;n<bytes.length;n+=5)out.enqueue(bytes.slice(n,n+5));
+       out.close();
+     }}));
+   };
+   await send(c,id,x);assert(!preview(c,id,x));assert.equal(replay(c).pending[0].steps.length,2);
+ }finally{globalThis.fetch=oldFetch}
+}
+console.log('PASS save readback rollback and retry with split UTF-8 header');

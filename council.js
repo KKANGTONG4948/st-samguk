@@ -137,6 +137,7 @@ export async function compose(c,taskText,state,estimate=false) {
 
 function string(value,limit=12000,optional=false){
     if(optional&&value==null)return '';
+    if(typeof value==='string'&&value.length>limit)throw Error('응답 항목이 '+limit+'자를 넘었어. 더 짧게 다시 요청해 줘.');
     requireThat(typeof value==='string'&&value.length<=limit&&(optional||value.trim())&&!/^\s*\/|\[SGK:|[\x00-\x08]/m.test(value),'보조 모델의 항목이 비었거나 형식이 달라. 다시 시도해 줘.');
     return value.trim();
 }
@@ -154,7 +155,7 @@ export function parseAnswer(raw,task,country,numeric){
             .replace(/\[\/장면\]\s*\[장면\]/g,'\n\n')
             .replace(/^[ \t]*>[ \t]?/gm,'')
             .replace(/<\/?(?:i|b|em|strong|p|br)\s*\/?>/gi,'\n')
-            .trim(),18000);
+            .trim(),Infinity);
         requireThat(data&&typeof data==='object'&&!Array.isArray(data),'장면 앞의 국적 정보가 불완전해.');
         requireThat(!/\[\/?장면\]/.test(prose),'장면의 시작과 끝 표시가 어긋났어.');
         requireThat(!/\{\{|\[EVENT:|[\u202a-\u202e]/i.test(prose),'장면에 호출 태그나 매크로가 섞여 있어.');
@@ -179,7 +180,9 @@ export function parseAnswer(raw,task,country,numeric){
     }
     if(task==='draft'||task==='review')return {...base,text:string(data.text)};
     requireThat(Array.isArray(data.beats)&&data.beats.length>=1&&data.beats.length<=6,'장면 본문을 온전히 받지 못했어.');
-    const beats=data.beats.map(b=>string(b));
+    // The provider's configured output budget bounds narrative prose. Preserve
+    // complete long passages; check insertion capacity separately against main RP.
+    const beats=data.beats.map(b=>string(b,Infinity));
     if(['domestic','war','diplomacy','decide'].includes(task)){
         requireThat(STAGES.includes(data.phase),'보고에 진행 상태가 없어.');
         const related=data.related??[];
