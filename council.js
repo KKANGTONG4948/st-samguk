@@ -47,7 +47,14 @@ export function checkProfile(c,id,test=false) {
 }
 
 
-export const crown=(country,s)=>country+' 왕이 말했다. “'+s.trim().replace(/^[“"]|[”"]$/g,'')+'”';
+// The speaker is rendered by the UI. Normalize only explicit, same-country dialogue labels.
+export function speech(country,raw){
+    const unquote=s=>s.replace(/^(?:“([\s\S]*)”|"([\s\S]*)")$/,(_,a,b)=>a??b).trim();
+    const value=unquote(raw.trim());
+    const match=value.match(/^(고구려|백제|신라|당나라|왜국)\s*(?:국왕|왕|여왕)(?:\s*[:：]\s*|\s*(?:이|께서|은)\s*(?:이르기를|말하기를|말했다|말하였다|명했다|명하였다|하교했다|하교하였다|이르셨다|이르렀다)(?:[.,，:：。]\s*|\s+|(?=[“"])))([\s\S]+)$/);
+    return match&&match[1]===country?unquote(match[2]):value;
+}
+export const crown=(country,s)=>country+' 왕이 말했다. “'+speech(country,s)+'”';
 export function buildTask({task,input,session:s,settings,stats,view}){
     const rule=k=>settings.prompts?.[k]?.trim()||defaults[k];
     const a=s.item,letter=s.mail;
@@ -56,7 +63,7 @@ export function buildTask({task,input,session:s,settings,stats,view}){
     const format={
         country:'{"country":"국가명"}',
         petition:'{"country":"국가명","title":"서신 제목","author":"발신인 또는 빈 문자열","body":"서신 원문","due":"결정 기한"}',
-        plans:'{"country":"국가명","plans":[{"title":"책략명","action":"왕이 할 말","conditions":"실행 조건","interests":"이해관계","failure":"실패 조건","effect":"예상 효과","fit":"국력 적합성"}]} plans는 반드시 안전책, 모험책, 승부책 순으로 3개다. action에는 왕의 말만 쓴다.',
+        plans:'{"country":"국가명","plans":[{"title":"책략명","action":"왕이 할 말","conditions":"실행 조건","interests":"이해관계","failure":"실패 조건","effect":"예상 효과","fit":"국력 적합성"}]} plans는 반드시 안전책, 모험책, 승부책 순으로 3개다. action은 왕의 직접 대사다. 화자 표기와 “백제 왕이 이르기를” 같은 서술을 생략한다.',
         review:'{"country":"국가명","text":"논의 요지, 남은 쟁점과 국력 검토"}',
         draft:'{"country":"국가명","text":"완성된 왕의 발언만, 화자와 바깥 따옴표 생략"}',
     }[task]||(report?
@@ -154,6 +161,7 @@ export function parseAnswer(raw,task,country,numeric){
         requireThat(data.plans?.length===3&&Array.isArray(data.plans),'세 가지 책략을 모두 받지 못했어.');
         const plans=data.plans.map(p=>Object.fromEntries(['title','action','conditions','interests','failure','effect','fit']
             .map(k=>[k,k==='fit'&&!numeric?'':string(p?.[k],1600)])));
+        for(const plan of plans)plan.action=string(speech(nation,plan.action),1600);
         requireThat(new Set(plans.map(p=>p.action)).size===3,'책략 세 가지가 서로 달라야 해.');
         return {...base,plans};
     }
