@@ -324,7 +324,7 @@ function record(task,data,value){
         const beats=task==='draft'?[crown(data.country,data.text)]:[...data.beats];
         if(task==='speak'||(routes[task]&&a.history.at(-1)?.task!=='draft'))beats.unshift(crown(data.country,value));
         append(c,{kind:'scene',id:a.id,name:fields[task],country:data.country,task,focus:s.ids,beats,
-            body:beats.join('\n\n'),report:data.report,related:data.related});
+            body:beats.join('\n\n'),due:data.due,report:data.report,related:data.related});
     }
     save();reloadSession();
     if(task==='petition')detail();

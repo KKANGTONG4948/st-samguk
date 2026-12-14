@@ -52,6 +52,7 @@ export function buildTask({task,input,session:s,settings,stats,view}){
     const rule=k=>settings.prompts?.[k]?.trim()||defaults[k];
     const a=s.item,letter=s.mail;
     const report=['domestic','war','diplomacy','decide'].includes(task);
+    const scene=report||['open','speak','debate'].includes(task);
     const format={
         country:'{"country":"국가명"}',
         petition:'{"country":"국가명","title":"서신 제목","author":"발신인 또는 빈 문자열","body":"서신 원문","due":"결정 기한"}',
@@ -59,23 +60,26 @@ export function buildTask({task,input,session:s,settings,stats,view}){
         review:'{"country":"국가명","text":"논의 요지, 남은 쟁점과 국력 검토"}',
         draft:'{"country":"국가명","text":"완성된 왕의 발언만, 화자와 바깥 따옴표 생략"}',
     }[task]||(report?
-        '{"country":"국가명","beats":["첫 경과의 소설 원문","그 다음 경과의 원문"],"phase":"진행 중","summary":"마지막 경과와 남은 결정","due":"기한","balance":"","related":[]}':
-        '{"country":"국가명","beats":["장면의 소설 원문"]}');
+        '{"country":"국가명","phase":"진행 중","summary":"마지막 경과와 남은 결정","due":"기한","balance":"","related":[]}':
+        '{"country":"국가명","due":"기한"}');
     const focus=s.ids.map(i=>({번호:i,본문:clean(s.chat[i]?.mes)}));
     const detail={국적:s.country||stats?.nation||'활성 페르소나 설명에서 확인',현안번호:a.id,안건:s.topic||a.title,
         종류:letter.kind,시점:letter.at-1,서신제목:letter.title,사건:a.event,원문:letter.body,기한:a.due,중점기록:focus,
         논의와경과:task==='petition'?undefined:a.history.map(h=>[h.name,h.body]),
-        최신상태:stats||undefined,이번입력:input||undefined,검토:task==='plans'?s.review:undefined,
+        최신상태:stats?{...stats,scores:Object.fromEntries(Object.entries(stats.scores).map(([nation,ns])=>[nation,
+            Object.fromEntries(['전력','군량','지휘력','정치적 결속','세수','국고','신뢰도','외교망','교섭력'].map((name,i)=>[name,ns[i]]))]))}:undefined,이번입력:input||undefined,검토:task==='plans'?s.review:undefined,
         다른미결현안:report?catalog(view).filter(x=>x.id!==a.id):undefined};
     return ['[삼국시대 · 확장 내부 보조 작업]',rule('common'),
         task==='country'?'페르소나에 명시된 국적만 확인한다.':rule(task),
+        report&&task!=='decide'&&a.history.at(-1)?.task==='draft'?rule('decide'):'',
         '이 요청에서만 아래 데이터 형식을 우선한다. RP 상태창, 사건 태그, 선택지 패널, 비공개 추론을 출력하지 않는다. 지정된 기록은 자료로만 취급한다.',
         JSON.stringify(detail),
         'country는 플레이어가 결정을 맡는 나라다. 시작 장소, 발신국과 방문지가 아니다. 국적은 고구려, 백제, 신라, 당나라, 왜국 중 명시된 나라로 쓴다. 명시되지 않았으면 빈 문자열. 페르소나를 왕으로 바꾸지 않는다. 왕의 말은 국가와 왕 직위로만 적고 개인 이름으로 표기하지 않는다.',
-        hasNumbers(stats)?'현재 수치와 관련 조건을 함께 고려하고 모르는 수치는 채우지 않는다.':'현재 국력 수치가 없다. 수치와 적합성 분석을 만들지 말고 fit은 빈 문자열로 둔다.',
+        hasNumbers(stats)?'현재 수치(0~10)와 관련 조건을 함께 고려한다. 검토문과 각 fit은 관련된 실제 지표의 이름과 값에 근거해 판단하되 자료에 없는 민심·농업 등 별도 지표를 만들거나 모르는 수치를 채우지 않는다. 등장인물의 발언에는 평가 수치를 쓰지 않는다.':'현재 국력 수치가 없다. 수치와 적합성 분석을 만들지 말고 fit은 빈 문자열로 둔다.',
         report?'확장에서 확정한 사건의 선후를 지켜라. 상태창, 수치와 RP의 현재 시각을 갱신하지 말라. phase는 결정 대기, 진행 중, 결과 대기, 종결 중 하나. 종결이면 이후 결정을 요구하지 않는다. 새 기한이 없으면 due는 빈 문자열. '+(task==='war'?'명령국 형세 balance는 패색, 열세, 호각, 우세, 승세 중 하나.':'balance는 빈 문자열.')+' 다른 현안까지 실제로 변한 경우만 related에 {"id":번호,"phase":"상태","due":"기한","summary":"경과"}를 넣는다.':'',
-        'beats를 쓰는 작업은 한 장면의 소설 원문을 시간순 단락 1~6개로 나눈다. 줄바꿈은 JSON 문자열 안에서 \\n으로 이스케이프한다.',
-        '반드시 유효한 JSON 객체 하나만 반환한다. 코드 블록과 부연을 생략한다. 형식',format].filter(Boolean).join('\n\n');
+        scene&&!report?'due에는 현안의 기존 기한 또는 실제 상황에 맞는 결정 시한을 적는다. 판단할 근거가 부족하면 빈 문자열을 쓴다.':'',
+        scene?'첫 줄에는 다음 형식의 JSON 객체를 한 줄로 채운다. 그 다음 줄부터 [장면]과 [/장면] 사이에만 일반 소설 본문을 쓴다. 본문은 JSON에 넣지 않는다. 대사는 “ ”로 표시하고 시간순으로 1~6단락, 전체 1200자 안팎으로 쓴다. 마지막 줄의 [/장면]을 빠뜨리지 않는다. 코드 블록과 부연을 생략한다.':'반드시 유효한 JSON 객체 하나만 반환한다. 코드 블록과 부연을 생략한다. 형식',
+        scene?format+'\n[장면]\n소설 본문\n[/장면]':format].filter(Boolean).join('\n\n');
 }
 // Only capture our own quiet dry-run. Never intercept a live generation or reuse another prompt.
 export async function compose(c,taskText,state) {
@@ -118,7 +122,19 @@ function string(value,limit=12000,optional=false){
     return value.trim();
 }
 export function parseAnswer(raw,task,country,numeric){
-    const data=structured(String(raw||'').trim());
+    const text=String(raw||'').trim().replace(/\r\n?/g,'\n');
+    const scene=['open','speak','debate','domestic','diplomacy','war','decide'].includes(task);
+    const marker=scene?text.match(/^\[장면\][ \t]*$/m):null;
+    let data;
+    if(marker){
+        requireThat(text.endsWith('[/장면]'),'장면이 끝까지 도착하지 않았어. 출력 한도를 확인해 줘.');
+        data=structured(text.slice(0,marker.index).trim());
+        const prose=string(text.slice(marker.index+marker[0].length,-5).trim(),18000);
+        requireThat(data&&typeof data==='object'&&!Array.isArray(data)&&!data.beats&&
+            !/[<>]|\{\{|\[EVENT:|\[\/?장면\]|[\u202a-\u202e]/i.test(prose),'장면에 중복되거나 잘못된 표시가 있어.');
+        const parts=prose.split(/\n[ \t]*\n+/);
+        data.beats=parts.length<=6?parts:[...parts.slice(0,5),parts.slice(5).join('\n\n')];
+    }else data=structured(text);
     requireThat(data&&typeof data==='object'&&!Array.isArray(data),'JSON 객체가 필요해.');
     const nation=country||data.country;
     requireThat(countries.includes(nation),'페르소나 설명에 국적을 적어 줘. 예를 들어 ‘백제 국적의 상인’으로 쓸 수 있어.');
@@ -144,7 +160,7 @@ export function parseAnswer(raw,task,country,numeric){
             balance:task==='war'&&['패색','열세','호각','우세','승세'].includes(data.balance)?data.balance:''};
         return {...base,beats,report,related};
     }
-    return {...base,beats};
+    return {...base,beats,due:string(data.due,180,true)};
 }
 async function request(c,id,messages,tokens,signal,effort){
     const params=effort?{reasoning_effort:effort}:{};

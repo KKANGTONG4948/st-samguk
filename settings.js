@@ -57,7 +57,7 @@ export async function mountSettings({blocked,saveHook}){
     const tabs=all('[role=tab]'),panels=all('[role=tabpanel]'),profile=$('#sgk-profile'),probe=$('#sgk-test'),status=$('#sgk-test-result');
     const focus=$('#sgk-p0 select:not(#sgk-profile)'),limit=$('#sgk-p2 input'),effort=$('#sgk-p2 select');
     const menu=$('#sgk-which'),text=$('textarea'),conf=prefs(ctx()),draft={...defaults,...conf.prompts};
-    let checking,options='',lastChat,lastList;
+    let checking,options='',lastChat,lastList,dirtyProfile=false;
     function refresh(){
         const c=ctx(),flag=activeFlags(c),chat=scope(c);
         if(lastChat!==chat){checking?.abort();status.textContent='';lastChat=chat}
@@ -72,7 +72,7 @@ export async function mountSettings({blocked,saveHook}){
         const profiles=(c.extensionSettings.connectionManager?.profiles||[]).filter(p=>p.mode!=='tc'&&profileModel(p));
         const key=JSON.stringify(profiles.map(p=>[p.id,p.name,profileModel(p)]));
         if(key!==options){
-            const chosen=options?profile.value:conf.profile;
+            const chosen=dirtyProfile?profile.value:prefs(c).profile;
             profile.replaceChildren(new Option('보조 프로필 선택',''));
             for(const p of profiles)profile.add(new Option(p.name,p.id));
             profile.value=profiles.some(p=>p.id===chosen)?chosen:'';
@@ -100,7 +100,7 @@ export async function mountSettings({blocked,saveHook}){
     });
     $('.inline-drawer-toggle').addEventListener('click',refresh);
     profile.onfocus=refresh;
-    profile.onchange=()=>{checking?.abort();status.textContent='';probe.disabled=!profile.value||!!checking};
+    profile.onchange=()=>{dirtyProfile=true;checking?.abort();status.textContent='';probe.disabled=!profile.value||!!checking};
     probe.onclick=async()=>{
         if(!profile.value||checking||blocked())return;
         const id=profile.value,check=checking=new AbortController(),timer=setTimeout(()=>check.abort(),60000);
@@ -132,7 +132,7 @@ export async function mountSettings({blocked,saveHook}){
             if(checking||blocked()){note.textContent='생성 후 저장하세요';return}
             const c=ctx(),next=prefs(c);
             if(panel.id==='sgk-p0'){
-                next.profile=profile.value;next.focus=focus.selectedIndex?3:1;
+                dirtyProfile=false;next.profile=profile.value;next.focus=focus.selectedIndex?3:1;
             }else if(panel.id==='sgk-p2'){
                 if(!limit.value||!limit.reportValidity()){note.textContent='512~8192';return}
                 next.maxTokens=Number(limit.value);next.effort=efforts[effort.selectedIndex];

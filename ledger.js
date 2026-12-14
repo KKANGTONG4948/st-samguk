@@ -80,6 +80,7 @@ export function replay(c,limit=c.chat.length){
         if(op.kind==='scene'&&item){
             if(op.country)item.country=op.country;
             if(op.focus)item.focus=op.focus;
+            if(!item.due&&op.due)item.due=op.due;
             if(op.report){
                 item.report=op.report;
                 item.summary=op.report.summary;item.phase=op.report.phase;
