@@ -1,13 +1,13 @@
 import {inlineMode,sourceFields,languageRule,separate,parseTranslation,translateGuide} from './language.js';
 import {defaults} from './prompts.js';
 import {countries,readState,structured} from './affairs.js';
-import {activeFlags as flags,clean,block as stateBlock,control,STAGES,validPatch,catalog} from './ledger.js';
+import {activeFlags as flags,clean,block as stateBlock,control,STAGES,validPatch,catalog,mailRates,settingsKey as key} from './ledger.js';
 
-export const key='samgukRoyalSettings';
+export {key};
 export const waitSeconds=value=>Number.isSafeInteger(value)&&value>=60&&value<=1800?value:600;
 export const prefs=c=>({profile:'',focus:1,maxTokens:10000,effort:'low',depth:0,reserve:5000,language:'Korean',
     translateTo:'',translateWhen:'auto',translateConn:'',translateModel:'',trDisplay:'replace',prompts:{},...c.extensionSettings[key],
-    waitSeconds:waitSeconds(c.extensionSettings[key]?.waitSeconds)});
+    waitSeconds:waitSeconds(c.extensionSettings[key]?.waitSeconds),mailRates:mailRates(c.extensionSettings[key]?.mailRates)});
 const names=countries.slice(0,3);
 const keys=['era','month','period','season','phase','role','seat',...names];
 function requireThat(ok, message) { if (!ok) throw new Error(message); }

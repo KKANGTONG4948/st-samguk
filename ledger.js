@@ -3,6 +3,14 @@
 export const META = 'samguk_royal_030';
 export const EVENTS = { WAR:'전쟁', DIPLOMACY:'외교', DOMESTIC:'내정', DEBATE:'설전', DUEL:'일기토', LETTER:'서신', COUNCIL:'군의', STRATEGY:'책략' };
 export const NOTICE = {상소:'상소가 올라왔습니다.', 국서:'국서가 도착했습니다.', 밀서:'밀서가 도착했습니다.', 교지:'교지가 내려졌습니다.'};
+export const settingsKey='samgukRoyalSettings';
+// Existing installations received every valid letter. Validate each kind independently.
+export function mailRates(input){
+    return Object.fromEntries(Object.keys(NOTICE).map(kind=>{
+        const n=input?.[kind];
+        return [kind,Number.isInteger(n)&&n>=0&&n<=100?n:100];
+    }));
+}
 export const STAGES = ['결정 대기','진행 중','결과 대기','종결'];
 // Normalize protocol punctuation only. Preserve casing, spacing and punctuation of RP prose.
 export const control = /^[ \t]*[\[［][ \t]*(?:EVENT[ \t]*[:：][ \t]*(?:WAR|DIPLOMACY|DOMESTIC|DEBATE|DUEL|LETTER|COUNCIL|STRATEGY)|SGK[ \t]*[:：][ \t]*(?:MAIL|CASE|SEEN)[ \t]*[|｜][^\]］\r\n]{1,550})[ \t]*[\]］][ \t]*$/i;
@@ -378,13 +386,20 @@ export function missedFollowup(c,view=replay(c)){
     if(getStore(c).journal.some(op=>op.at===c.chat.length&&op.anchor===anchor))return null;
     return parsed.letter?.title||parsed.updates[0]?.summary||'경과 반영 확인';
 }
-export function receive(c,index,submitted){
+export function receive(c,index,submitted,random=Math.random){
     const m=c.chat[index];
     if(!activeFlags(c)[0]||!m||m.is_user||m.is_system||!m.mes||index!==c.chat.length-1)return;
     const view=replay(c);
     if(view.seen.has((index+1)+'@'+chain(c.chat).at(-1)))return;
     const op=parseSignals(m.mes,view,submitted);
-    if(op.letter||op.updates.length||op.acks.length)return append(c,{kind:'response',...op});
+    if(!op.letter&&!op.updates.length&&!op.acks.length)return;
+    if(op.letter?.id===0){
+        const rate=mailRates(c.extensionSettings?.[settingsKey]?.mailRates)[op.letter.kind];
+        // Even an empty response marks this exact reply as seen. Keep CASE and SEEN
+        // from the same turn, but do not create a letter, case or prompt on a miss.
+        if(rate===0||(rate<100&&random()>=rate/100))delete op.letter;
+    }
+    return append(c,{kind:'response',...op});
 }
 // Auxiliary requests may see the latest reports. Main RP only sees what it has reached.
 export function catalog(view){

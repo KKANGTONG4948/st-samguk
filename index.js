@@ -577,10 +577,12 @@ function sync(){
     if(!on){existing?.remove();inject();settings?.refresh();return}
     const i=c.chat.findLastIndex(m=>!m.is_user&&!m.is_system);
     const edit=i<0?null:document.querySelector('#chat .mes[mesid="'+i+'"] .mes_buttons .mes_edit');
-    if(existing&&existing.nextElementSibling!==edit)existing.remove();
-    if(edit&&!edit.previousElementSibling?.classList.contains('sgc-order')){
-        const seal=btn('命',()=>openBox(),'sgc-order');
-        seal.title='왕명 · 서신함';seal.setAttribute('aria-label',seal.title);edit.before(seal);
+    // The atlas keeps 圖 immediately before the pencil. Leave its slot intact.
+    const anchor=edit?.previousElementSibling?.classList.contains('tm-mes-btn')?edit.previousElementSibling:edit;
+    if(!anchor)existing?.remove();
+    else if(!existing||existing.nextElementSibling!==anchor){
+        const seal=existing||btn('命',()=>openBox(),'mes_button sgc-order interactable');
+        seal.title='왕명 · 서신함';seal.setAttribute('aria-label',seal.title);anchor.before(seal);
     }
     settings?.refresh();
 }

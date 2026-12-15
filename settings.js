@@ -1,7 +1,7 @@
 import {languages} from './language.js';
 import {key,prefs,waitSeconds,testProfile,profileModel} from './council.js';
 import {fields,defaults} from './prompts.js';
-import {activeFlags,replay,passage,scope,stageInjection,signature,getStore,worldPrompt,unresolved,matter,missedFollowup,receive} from './ledger.js';
+import {activeFlags,replay,passage,scope,stageInjection,signature,getStore,worldPrompt,unresolved,matter,missedFollowup,receive,mailRates} from './ledger.js';
 const ctx=()=>SillyTavern.getContext();
 function el(tag,name,text){
     const n=document.createElement(tag);n.className=name;n.textContent=text??'';return n;
@@ -90,6 +90,34 @@ export async function mountSettings({blocked,saveHook,transact}){
     const focus=$('#sgk-p0 select:not(#sgk-profile)'),limit=$('#sgk-limit'),wait=$('#sgk-wait'),effort=$('#sgk-p2 select');
     const menu=$('#sgk-which'),text=$('textarea'),conf=prefs(ctx()),draft={...defaults,...conf.prompts};
     const depth=$('#sgk-depth'),reserve=$('#sgk-reserve');
+    // SillyTavern handles the drawer animation and icon. Keep each section independent.
+    for(const header of all('.sgk-group > .inline-drawer-toggle')){
+        header.addEventListener('click',()=>{
+            header.setAttribute('aria-expanded',String(header.querySelector('.inline-drawer-icon').classList.contains('down')));
+        });
+        header.onkeydown=e=>{
+            if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();if(!e.repeat)header.click()}
+        };
+    }
+    const rates=all('.sgk-rate').map(row=>{
+        const [range,number]=row.querySelectorAll('input');
+        const set=n=>{
+            range.value=number.value=String(n);
+            range.setAttribute('aria-valuetext',n+'%');
+        };
+        range.oninput=()=>set(range.valueAsNumber);
+        number.oninput=()=>{
+            if(!number.validity.valid)return;
+            range.value=number.value;
+            range.setAttribute('aria-valuetext',number.value+'%');
+        };
+        number.onchange=()=>{
+            if(Number.isFinite(number.valueAsNumber))set(Math.min(100,Math.max(0,Math.round(number.valueAsNumber))));
+        };
+        return {kind:row.dataset.kind,number,set};
+    });
+    function showRates(values){for(const row of rates)row.set(values[row.kind])}
+    showRates(conf.mailRates);
     const trProfile=$('#sgk-tr-profile'),trProbe=$('#sgk-tr-test'),trResult=$('#sgk-tr-result'),model=$('#sgk-model');
     const when=$('#sgk-when'),mode=$('#sgk-display');
     when.value=conf.translateWhen;mode.value=conf.trDisplay;model.value=conf.translateModel;
@@ -134,6 +162,7 @@ export async function mountSettings({blocked,saveHook,transact}){
             copy[k]=typeof val===typeof v&&(typeof v!=='number'||(Number.isSafeInteger(val)&&val>=0))?val:v;
         }
         copy.waitSeconds=waitSeconds(copy.waitSeconds);
+        copy.mailRates=mailRates(source?.mailRates);
         copy.prompts=Object.fromEntries(Object.keys(fields).filter(k=>typeof source?.prompts?.[k]==='string').map(k=>[k,source.prompts[k]]));
         return copy;
     }
@@ -232,6 +261,7 @@ export async function mountSettings({blocked,saveHook,transact}){
         dirtyProfile=dirtyTr=false;options='';status.textContent=trResult.textContent='';
         focus.selectedIndex=next.focus===3?1:0;
         limit.value=next.maxTokens;wait.value=next.waitSeconds;depth.value=next.depth;reserve.value=next.reserve;
+        showRates(next.mailRates);
         effort.selectedIndex=Math.max(0,efforts.indexOf(next.effort));
         when.value=next.translateWhen;mode.value=next.trDisplay;model.value=next.translateModel;
         for(const [id,v] of [['#sgk-lang',next.language],['#sgk-target',next.translateTo]]){
@@ -281,7 +311,7 @@ export async function mountSettings({blocked,saveHook,transact}){
     $('#sgk-reset').onclick=()=>{draft[menu.value]=defaults[menu.value];display()};
     for(const panel of panels){
         const help=panel.querySelector('.sgk-help'),tip=panel.querySelector('.sgk-tip');
-        help.onclick=()=>{tip.hidden=!tip.hidden;help.setAttribute('aria-expanded',!tip.hidden)};
+        if(help)help.onclick=()=>{tip.hidden=!tip.hidden;help.setAttribute('aria-expanded',!tip.hidden)};
         const save=panel.querySelector('.sgk-actions button');if(!save)continue;
         const note=panel.querySelector('.sgk-note');
         panel.oninput=e=>{if(e.target!==menu)note.textContent='수정 중'};
@@ -291,7 +321,15 @@ export async function mountSettings({blocked,saveHook,transact}){
             if(panel.id==='sgk-p0'){
                 dirtyProfile=false;next.profile=profile.value;next.focus=focus.selectedIndex?3:1;
             }else if(panel.id==='sgk-p2'){
-                if(![limit,depth,reserve,wait].every(b=>b.reportValidity()&&Number.isSafeInteger(b.valueAsNumber))){note.textContent='정수 범위를 확인하세요';return}
+                const invalid=[limit,wait,...rates.map(r=>r.number),depth,reserve].find(b=>!b.validity.valid||!Number.isSafeInteger(b.valueAsNumber));
+                if(invalid){
+                    const header=invalid.closest('.sgk-group').querySelector('.inline-drawer-toggle');
+                    if(header.getAttribute('aria-expanded')==='false')header.click();
+                    note.textContent='정수 범위를 확인하세요';
+                    requestAnimationFrame(()=>{invalid.focus();invalid.reportValidity()});
+                    return;
+                }
+                next.mailRates=mailRates(Object.fromEntries(rates.map(r=>[r.kind,r.number.valueAsNumber])));
                 next.maxTokens=Number(limit.value);next.waitSeconds=wait.valueAsNumber;next.effort=efforts[effort.selectedIndex];
                 next.depth=depth.valueAsNumber;next.reserve=reserve.valueAsNumber;
             }else if(panel.id==='sgk-p3'){

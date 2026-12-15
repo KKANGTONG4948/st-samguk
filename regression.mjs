@@ -18,6 +18,56 @@ for (const [configured,expected] of [[60,60],[150,150],[900,900],[1800,1800],[59
     assert.equal(prefs(c).maxTokens,30000);
 }
 assert.equal(prefs(chat()).effort,'low');
+// Only new mail is sampled. Rejecting a candidate must still commit this turn's
+// acknowledgements and must not give a duplicate event a second chance.
+{
+    const full={상소:100,국서:100,밀서:100,교지:100};
+    const settings=c=>c.extensionSettings.samgukRoyalSettings??={};
+    assert.deepEqual(prefs(chat()).mailRates,full);
+    const bad=chat();
+    settings(bad).mailRates={상소:0,국서:101,밀서:null,교지:-1};
+    assert.deepEqual(prefs(bad).mailRates,{...full,상소:0});
+    const noDraw=()=>{throw Error('unnecessary draw')};
+    for(const kind of Object.keys(full)){
+        for(const [rate,roll,deliver] of [[0,0,false],[1,0,true],[29,.29,false],[40,.39999,true],[40,.4,false],[100,1,true]]){
+            const c=chat(),msg='기록\n[EVENT:DOMESTIC]\n[SGK:MAIL|NEW|'+kind+'|새 소식|-]';
+            c.chat[0].mes=msg;
+            settings(c).mailRates={[kind]:rate};
+            let draws=0;
+            const op=receive(c,0,undefined,()=>{draws++;return roll});
+            assert.equal(draws,rate>0&&rate<100?1:0);
+            assert.equal(Boolean(op.letter),deliver);
+            assert.equal(replay(c).letters.length,Number(deliver));
+            assert.equal(replay(c).cases.size,Number(deliver));
+            assert.equal(c.chat[0].mes,msg);
+            settings(c).mailRates=full;
+            assert.equal(receive(structuredClone({...c,saveMetadata:null}),0,undefined,noDraw),undefined);
+            c.chat[0].swipe_id=1;
+            assert.equal(replay(c).cases.size,0);
+            assert.equal(receive(c,0,undefined,noDraw).letter.kind,kind);
+            c.chat[0].swipe_id=0;
+            assert.equal(replay(c).letters.length,Number(deliver));
+        }
+        const c=chat();
+        settings(c).mailRates={상소:0,교지:0,국서:0,밀서:0};
+        const id=propose(c,'제안 안건');
+        const n=scene(c,id,'open','회의');
+        await send(c,id,n);
+        const body='[EVENT:LETTER]\n[SGK:MAIL|NEW|'+kind+'|생략할 후보|-]\n[SGK:CASE|1|진행 중|내일|회의 진행]\n[SGK:SEEN|1|2]';
+        const op=post(c,body),view=replay(c);
+        assert(!op.letter);assert.equal(view.cases.size,1);
+        assert.equal(view.pending.length,0);assert.equal(view.cases.get(id).due,'내일');
+        assert(!worldPrompt(view).includes('생략할 후보'));
+        const next=post(c,'[EVENT:LETTER]\n[SGK:MAIL|1|'+kind+'|답신|-]');
+        assert.equal(next.letter.id,id);assert.equal(replay(c).letters.length,2);
+    }
+    const c=chat();
+    settings(c).mailRates={상소:0};
+    assert(!post(c,'[EVENT:WAR]').letter);
+    assert.equal(post(c,'[EVENT:LETTER]\n[SGK:MAIL|NEW|국서|별도 종류|-]').letter.kind,'국서');
+    assert.equal(post(c,'[EVENT:LETTER]\n[SGK:MAIL|NEW|오류|오류|-]'),undefined);
+    console.log('PASS four mail rates, identity, follow-ups, CASE + SEEN, legacy and user proposals');
+}
 assert.equal(budget(128000,10000,5000,113000),0);
 assert.throws(()=>budget(128000,10000,5000,113001),/컨텍스트를 초과/);
 assert.equal(budget(128000,10000,0,118000),0);
