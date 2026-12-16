@@ -201,7 +201,7 @@ export function replay(c,limit=c.chat.length){
             const mail=item.mail.find(x=>x.uid===op.uid);
             if(!mail)continue;
             const original=mail.context?.title||mail.title;
-            Object.assign(mail,op.data,{focus:op.focus,source:op.n});
+            Object.assign(mail,op.data,{source:op.n});
             if(mail.context)mail.title=original;
             if(!item.country)item.country=mail.country;
             if(mail===item.mail.at(-1)){
@@ -213,7 +213,6 @@ export function replay(c,limit=c.chat.length){
         }
         if(op.kind==='scene'&&item){
             if(op.country)item.country=op.country;
-            if(op.focus)item.focus=op.focus;
             if(!op.manual)fillDetails(item,op.report?'':op.due,op.n);
             else if(!item.due)item.due=deadline(op.due);
             if(op.report){

@@ -12,10 +12,10 @@
 </div>
 <section role="tabpanel" class="sgk-panel" id="sgk-p0" aria-labelledby="sgk-t0">
 <div class="sgk-bar"><h2>보조 모델</h2><button class="sgk-help" aria-expanded="false" aria-label="보조 모델 도움말"></button></div>
-<p hidden class="sgk-tip">규약은 현재 채팅의 QR에서 바꿀 수 있어요. 지정한 보조 프로필로 활성 프리셋과 한도 내 대화를 함께 보냅니다. 현안마다 참고할 대화를 따로 고를 수 있어요.</p>
+<p hidden class="sgk-tip">규약은 현재 채팅의 QR에서 바꿀 수 있어요. 지정한 보조 프로필로 활성 프리셋과 한도 내 대화를 함께 보냅니다. 참고할 대화는 보조 모델에 따로 강조할 AI 응답 수예요. 서신은 도착 시점부터, 직접 제안은 최근 응답부터 거슬러 셉니다.</p>
 <label>연결 프로필<select class="text_pole" id="sgk-profile"><option value="">보조 프로필 선택</option></select></label>
 <div class="sg-probe"><span role="status" aria-live="polite" id="sgk-test-result"></span><button type="button" class="menu_button" id="sgk-test" disabled title="보조 프로필에 짧은 요청을 한 번 보냅니다.">연결 테스트</button></div>
-<label>참고할 대화<select class="text_pole"><option>최근 응답 1개</option><option>최근 응답 3개</option></select></label>
+<label class="sgk-line" for="sgk-focus">참고할 대화 (개)<input class="text_pole" id="sgk-focus" type="number" inputmode="numeric" min="1" step="1" required value="1"></label>
 <div class="sgk-actions"><button type="button" class="menu_button">저장</button><span role="status" class="sgk-note">저장됨</span></div>
 </section>
 <section hidden role="tabpanel" class="sgk-panel" id="sgk-injections" aria-labelledby="sgk-injection-tab">

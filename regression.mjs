@@ -8,6 +8,34 @@ const scene=(c,id,task,txt,report,related)=>append(c,{kind:'scene',id,country:'�
 const preview=(c,id,n)=>prepareInsert(c,id,n,replay(c).version);
 const send=async(c,id,n)=>{const op=preview(c,id,n);assert.ok(op);await commit(c,op.temp)};
 const post=(c,text)=>{c.chat.push({mes:text,send_date:String(c.chat.length)});return receive(c,c.chat.length-1)};
+// The same setting drives petitions and council requests, including legacy records.
+{
+ const c=chat(),saved=c.extensionSettings.samgukRoyalSettings={};
+ const mail={kind:'상소',at:8,title:'원문',focus:[9]},item={id:1,title:'논의',history:[]};
+ c.chat=[
+  {mes:'<samguk_opening>map</samguk_opening>'},{mes:'첫 응답'},
+  {is_user:true,mes:'사용자 입력'},{mes:'둘째 응답'},{is_system:true,mes:'시스템'},
+  {mes:'[EVENT:COUNCIL]'},{mes:'셋째 응답'},{mes:'도착 시점\n[EVENT:DOMESTIC]'},
+  {mes:'나중에 온 응답'},{mes:'마지막 응답'}
+ ];
+ function rows(task='petition',letter=mail){
+  const prompt=buildTask({task,input:'',session:{item,mail:letter,chat:c.chat,ids:[9],country:'백제'},settings:prefs(c),stats:null,view:{}});
+  return JSON.parse(prompt.split('\n').find(line=>line.startsWith('{"국적"'))).중점기록.map(x=>[x.번호,x.본문]);
+ }
+ assert.equal(prefs(c).focus,1);
+ assert.deepEqual(rows(),[[7,'도착 시점']]);
+ for(const bad of [0,-1,1.5,NaN,Infinity,Number.MAX_SAFE_INTEGER+1,'abc',null]){
+  saved.focus=bad;assert.equal(prefs(c).focus,1);
+ }
+ saved.focus=3;assert.deepEqual(rows().map(x=>x[0]),[3,6,7]);
+ saved.focus=2;assert.deepEqual(rows('open').map(x=>x[0]),[6,7]);
+ saved.focus=7;assert.deepEqual(rows('plans').map(x=>x[0]),[1,3,6,7]);
+ assert.deepEqual(rows('open',{...mail,kind:'제안'}).map(x=>x[0]),[1,3,6,7,8,9]);
+ assert.deepEqual(rows('open',{...mail,at:1}),[]);
+ assert.deepEqual(rows('open',{...mail,at:0}),[]);
+ assert.deepEqual(rows('open',{...mail,at:10,kind:'국서'}).map(x=>x[0]),[1,3,6,7,8,9]);
+}
+console.log('PASS numeric reply focus, saved preferences, historical cutoffs, legacy overrides, exclusions');
 assert.equal(prefs(chat()).reserve,5000);
 assert.equal(prefs(chat()).maxTokens,10000);
 assert.equal(prefs(chat()).waitSeconds,600);

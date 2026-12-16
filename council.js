@@ -5,8 +5,10 @@ import {activeFlags as flags,clean,block as stateBlock,control,STAGES,validPatch
 
 export {key};
 export const waitSeconds=value=>Number.isSafeInteger(value)&&value>=60&&value<=1800?value:600;
-export const prefs=c=>({profile:'',focus:1,maxTokens:10000,effort:'low',depth:0,reserve:5000,language:'Korean',
+export const focusCount=value=>Number.isSafeInteger(value)&&value>0?value:1;
+export const prefs=c=>({profile:'',maxTokens:10000,effort:'low',depth:0,reserve:5000,language:'Korean',
     translateTo:'',translateWhen:'auto',translateConn:'',translateModel:'',trDisplay:'replace',prompts:{},...c.extensionSettings[key],
+    focus:focusCount(c.extensionSettings[key]?.focus),
     waitSeconds:waitSeconds(c.extensionSettings[key]?.waitSeconds),mailRates:mailRates(c.extensionSettings[key]?.mailRates)});
 const names=countries.slice(0,3);
 const keys=['era','month','period','season','phase','role','seat',...names];
@@ -59,6 +61,18 @@ export function speech(country,raw){
     return match&&match[1]===country?unquote(match[2]):value;
 }
 export const crown=(country,s)=>country+' 왕이 말했다. “'+speech(country,s)+'”';
+// A letter describes the world at delivery. Never add later replies to its focus.
+function focusedReplies(chat,mail,count){
+    const end=mail.kind==='제안'||!Number.isInteger(mail.at)?chat.length:Math.min(mail.at,chat.length);
+    const rows=[],limit=focusCount(count);
+    for(let i=end-1;i>=0&&rows.length<limit;i--){
+        const m=chat[i];
+        if(!m||m.is_user||m.is_system||!m.mes||m.mes.includes('<samguk_opening>'))continue;
+        const body=clean(m.mes);
+        if(body)rows.push({번호:i,본문:body});
+    }
+    return rows.reverse();
+}
 export function buildTask({task,input,session:s,settings,stats,view}){
     const rule=k=>settings.prompts?.[k]?.trim()||defaults[k];
     const a=s.item,letter=s.mail;
@@ -73,7 +87,7 @@ export function buildTask({task,input,session:s,settings,stats,view}){
     }[task]||(report?
         '{"country":"국가명","topic":"안건명","phase":"진행 중","summary":"마지막 경과와 남은 결정","due":"기한","balance":"","related":[]}':
         '{"country":"국가명","due":"기한"}');
-    const focus=s.ids.map(i=>({번호:i,본문:clean(s.chat[i]?.mes)}));
+    const focus=focusedReplies(s.chat,letter,settings.focus);
     const mandate=report&&input==='직전의 왕명을 이어서 집행한다.'?a.stages?.at(-1)?.body:input;
     const asOf=task==='petition'?letter.context:a.world;
     const facts=asOf?{현안:asOf.title,상태:asOf.phase,확정된경과:asOf.summary,기한:asOf.due}:null;

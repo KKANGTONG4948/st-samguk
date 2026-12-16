@@ -34,16 +34,10 @@ dialog.sgc-paper{
 .sgc-paper .sgc-body,.sgc-paper footer{padding:0 5.5%}
 .sgc-paper .sgc-text{white-space:pre-wrap;line-height:1.84;margin:1.15em 0 .2em}
 .sgc-paper .sgc-hint{margin:.6em 0;font-size:.82em;color:#68615b;line-height:1.6}
-.sgc-paper .sgc-line,.sgc-paper summary,.sgc-paper .sgc-item{display:flex;align-items:center;justify-content:space-between;min-height:3.25em;border-bottom:1px solid var(--hair);gap:.45em}
+.sgc-paper .sgc-line,.sgc-paper summary{display:flex;align-items:center;justify-content:space-between;min-height:3.25em;border-bottom:1px solid var(--hair);gap:.45em}
 .sgc-paper summary{cursor:pointer;list-style:none}
 .sgc-paper summary:after{content:"";width:.5em;height:.5em;border:solid #746a5a;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 .42em .2em;flex:none}
 .sgc-paper details[open]>summary:after{transform:rotate(225deg);margin-top:.45em}
-.sgc-paper .sgc-item details{flex:1;min-width:0}
-.sgc-paper .sgc-item summary{display:block;position:relative;padding:.6em 1.7em .6em .35em;border:0}
-.sgc-paper .sgc-item summary span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.sgc-paper .sgc-item summary:after{position:absolute;right:0;top:45%}
-.sgc-paper .sgc-item details[open] summary span{display:none}
-.sgc-paper .sgc-item .sgc-text{margin:0 0 1em}
 .sgc-paper .sgc-row{display:flex;align-items:stretch;gap:.48em}
 .sgc-paper button,.sgc-note button,.sgc-paper select,.sgc-paper textarea,.sgc-paper input{
     font:inherit;color:var(--ink);background:none;border:1px solid #655e55;border-radius:0;box-shadow:none;outline-offset:2px;
@@ -157,9 +151,6 @@ dialog.sgc-paper{
 .sgc-paper button.sgc-route span{white-space:normal}
 .sgc-paper .sgc-stamp{color:#9b4327}
 .sgc-paper .sgc-pending{font-size:.86em;color:#835e17}
-.sgc-paper .sgc-item input{width:1.4em}
-.sgc-paper .sgc-item details{min-width:0;flex:1}
-.sgc-paper .sgc-item summary span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .sgc-paper .sgc-body .sgc-issue{font-size:1.04em;margin-top:1em}
 .sgc-paper .sgc-body button.sgc-right{display:flex;margin-left:auto}
 .sgc-paper footer .sgc-row{flex-wrap:wrap}
@@ -168,7 +159,6 @@ dialog.sgc-paper{
 .sgc-paper .sgc-body .sgc-route small{max-width:100%;white-space:normal}
 
 
-.sgc-paper .sgc-focus{margin:.55em 0}
 .sgc-paper button:disabled{opacity:.55;cursor:wait}
 
 /* The five tabs belong to the extension drawer, which can be narrower than the viewport. */

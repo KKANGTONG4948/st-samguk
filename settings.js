@@ -1,5 +1,5 @@
 import {languages} from './language.js';
-import {key,prefs,waitSeconds,testProfile,profileModel} from './council.js';
+import {key,prefs,focusCount,waitSeconds,testProfile,profileModel} from './council.js';
 import {fields,defaults} from './prompts.js';
 import {activeFlags,replay,passage,scope,stageInjection,signature,getStore,worldPrompt,unresolved,matter,missedFollowup,receive,mailRates} from './ledger.js';
 const ctx=()=>SillyTavern.getContext();
@@ -87,7 +87,7 @@ export async function mountSettings({blocked,saveHook,transact}){
     host.append(root);
     const $=s=>root.querySelector(s),all=s=>[...root.querySelectorAll(s)];
     const tabs=all('[role=tab]'),panels=all('[role=tabpanel]'),profile=$('#sgk-profile'),probe=$('#sgk-test'),status=$('#sgk-test-result');
-    const focus=$('#sgk-p0 select:not(#sgk-profile)'),limit=$('#sgk-limit'),wait=$('#sgk-wait'),effort=$('#sgk-p2 select');
+    const focus=$('#sgk-focus'),limit=$('#sgk-limit'),wait=$('#sgk-wait'),effort=$('#sgk-p2 select');
     const menu=$('#sgk-which'),text=$('textarea'),conf=prefs(ctx()),draft={...defaults,...conf.prompts};
     const depth=$('#sgk-depth'),reserve=$('#sgk-reserve');
     // SillyTavern handles the drawer animation and icon. Keep each section independent.
@@ -161,6 +161,7 @@ export async function mountSettings({blocked,saveHook,transact}){
             const val=source?.[k];
             copy[k]=typeof val===typeof v&&(typeof v!=='number'||(Number.isSafeInteger(val)&&val>=0))?val:v;
         }
+        copy.focus=focusCount(copy.focus);
         copy.waitSeconds=waitSeconds(copy.waitSeconds);
         copy.mailRates=mailRates(source?.mailRates);
         copy.prompts=Object.fromEntries(Object.keys(fields).filter(k=>typeof source?.prompts?.[k]==='string').map(k=>[k,source.prompts[k]]));
@@ -259,7 +260,7 @@ export async function mountSettings({blocked,saveHook,transact}){
         const name=c.extensionSettings.connectionManager?.profiles?.find(x=>x.id===next.profile)?.name;
         if(!window.confirm(new Date(saved.time).toLocaleString()+'에 이 브라우저에 보관된 삼국시대 설정을 복원할까요?\n보조 프로필 · '+(name||'연결 확인 필요')+'\n저장한 프롬프트와 이 확장의 설정을 교체합니다.'))return;
         dirtyProfile=dirtyTr=false;options='';status.textContent=trResult.textContent='';
-        focus.selectedIndex=next.focus===3?1:0;
+        focus.value=next.focus;
         limit.value=next.maxTokens;wait.value=next.waitSeconds;depth.value=next.depth;reserve.value=next.reserve;
         showRates(next.mailRates);
         effort.selectedIndex=Math.max(0,efforts.indexOf(next.effort));
@@ -299,7 +300,7 @@ export async function mountSettings({blocked,saveHook,transact}){
         finally{clearTimeout(timer);checking=null;probe.disabled=!profile.value}
     };
     for(const [k,v] of Object.entries(fields))menu.add(new Option(v,k));
-    focus.selectedIndex=conf.focus===3?1:0;limit.value=conf.maxTokens;wait.value=conf.waitSeconds;depth.value=conf.depth;reserve.value=conf.reserve;
+    focus.value=conf.focus;limit.value=conf.maxTokens;wait.value=conf.waitSeconds;depth.value=conf.depth;reserve.value=conf.reserve;
     const efforts=['','low','medium','high'];
     effort.selectedIndex=Math.max(0,efforts.indexOf(conf.effort));
     function display(){
@@ -319,7 +320,11 @@ export async function mountSettings({blocked,saveHook,transact}){
             if(checking||blocked()){note.textContent='생성 후 저장하세요';return}
             const c=ctx(),next=prefs(c);
             if(panel.id==='sgk-p0'){
-                dirtyProfile=false;next.profile=profile.value;next.focus=focus.selectedIndex?3:1;
+                if(!focus.validity.valid||!Number.isSafeInteger(focus.valueAsNumber)){
+                    note.textContent='1 이상의 정수를 입력하세요';
+                    focus.focus();focus.reportValidity();return;
+                }
+                dirtyProfile=false;next.profile=profile.value;next.focus=focus.valueAsNumber;
             }else if(panel.id==='sgk-p2'){
                 const invalid=[limit,wait,...rates.map(r=>r.number),depth,reserve].find(b=>!b.validity.valid||!Number.isSafeInteger(b.valueAsNumber));
                 if(invalid){
