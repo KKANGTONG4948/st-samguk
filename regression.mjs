@@ -426,3 +426,181 @@ console.log('PASS current deadline for latest mail, historical dates, CASE prece
 }
 console.log('PASS editable continuity in first RP, active RP and supporting model prompts');
 
+import {ask,lineCounts} from './council.js';
+import {sourceFields} from './language.js';
+import {forecastUid} from './ledger.js';
+const lines=(n,from=1,who=['수레꾼','보리 장수'])=>Array.from({length:n},(_,i)=>({speaker:who[i%who.length],text:'발언 '+(from+i)}));
+{
+    const base={open:5,debate:4,speak:3,forecast:4};
+    assert.deepEqual(prefs(chat()).lineCounts,base);
+    for(const task of Object.keys(base)){
+        for(const good of [2,7,16])assert.deepEqual(lineCounts({[task]:good}),{...base,[task]:good});
+        for(const bad of [0,1,17,2.5,'4','',null,NaN,Infinity])assert.deepEqual(lineCounts({[task]:bad}),base);
+    }
+    // Saved settings from before 0.5.6 gain only the missing values.
+    const c=chat();
+    c.extensionSettings.samgukRoyalSettings={maxTokens:20000,focus:3,mailRates:{상소:40}};
+    assert.deepEqual(prefs(c).lineCounts,base);
+    assert.deepEqual([prefs(c).maxTokens,prefs(c).focus,prefs(c).mailRates.상소],[20000,3,40]);
+
+    const answer=n=>JSON.stringify({country:'백제',due:'내일',messages:lines(n)});
+    for(const task of Object.keys(base)){
+        assert.deepEqual(parseAnswer(answer(9),task,'백제',false,4).messages,lines(4));
+        assert.equal(parseAnswer(answer(20),task,'백제',false,16).messages.length,16);
+        assert.deepEqual(parseAnswer(answer(3),task,'백제',false,4).messages,lines(3));
+        for(const n of [0,1])assert.throws(()=>parseAnswer(answer(n),task,'백제',false,4),/두 차례/);
+        assert.throws(()=>parseAnswer(answer(17),task,'백제',false),/두 차례/);
+    }
+    assert.equal(parseAnswer(answer(9),'open','백제',false,4).beats.length,4);
+    console.log('PASS four line counts, independent defaults, longer and shorter answers');
+}
+// The whole request path with a stand-in for SillyTavern's connection service.
+function service(c,saved,reply){
+    const sent=[],heard=new Set();
+    c.mainApi='openai';
+    c.eventTypes={GENERATE_AFTER_DATA:'after'};
+    c.eventSource={on:(_,f)=>heard.add(f),removeListener:(_,f)=>heard.delete(f)};
+    c.generate=async(_,{quiet_prompt})=>{for(const f of heard)f({prompt:[{role:'user',content:'CHAT_LOG'},{role:'system',content:quiet_prompt}]},true)};
+    c.extensionSettings.connectionManager={selectedProfile:'main',profiles:['main','gen','tr'].map(id=>({id,mode:'cc',model:id+'-model'}))};
+    c.extensionSettings.samgukRoyalSettings={profile:'gen',...saved};
+    c.ConnectionManagerRequestService={validateProfile:()=>({selected:'openai'}),
+        sendRequest:async(id,messages,tokens,options,params)=>{
+            sent.push({id,params,text:messages.map(m=>m.content).join('\n')});
+            return {content:reply(id,sent.length)};
+        }};
+    return sent;
+}
+async function council(){
+    const c=chat(),id=propose(c,'장터 세금'),order='밀실 왕명 원문';
+    scene(c,id,'open','밀실 군의 발언');
+    const report=append(c,{kind:'scene',id,task:'domestic',name:'내정 집행',country:'백제',royalLine:order,notice:'두 고을의 징수를 사흘 미룬다.',
+        beats:[order,'밀실 집행 내용'],report:{type:'domestic',phase:'결과 대기',summary:'밀실 요약',due:'내일'}}).n;
+    const look=()=>{
+        const v=replay(c),item=v.cases.get(id);
+        return {v,item,stage:item.stages.find(h=>h.uid===report),session:{item,mail:item.mail[0],country:'백제',topic:item.title}};
+    };
+    const call=(task,input,talk)=>{
+        const {v,session}=look();
+        return ask({context:()=>c,session,task,input,view:v,talk,ensure(){},signal:new AbortController().signal});
+    };
+    return {c,id,report,look,call};
+}
+{
+    const counts={open:6,debate:2,speak:9,forecast:11};
+    for(const [task,n] of Object.entries(counts)){
+        const {c,call}=await council(),custom='신하 대여섯이 8개씩 말한다.';
+        const sent=service(c,{lineCounts:counts,prompts:{open:custom}},()=>JSON.stringify({country:'백제',messages:lines(2)}));
+        const data=await call(task,'물음',[]);
+        assert.equal(sent.length,1);assert.equal(sent[0].id,'gen');
+        assert(sent[0].text.includes('정확히 '+n+'개'));
+        assert(!/3~7개|4~8개/.test(sent[0].text));
+        for(const other of Object.values(counts))if(other!==n)assert(!sent[0].text.includes('정확히 '+other+'개'));
+        // A short answer is kept as it is. No copy is added and no second request is made.
+        assert.deepEqual(data.messages,lines(2));
+        if(task==='open')assert(sent[0].text.includes(custom)&&sent[0].text.includes('다른 지시에 적힌 개수와 다르면 이 개수를 따른다'));
+    }
+    const {c,look}=await council(),{v,session}=look();
+    const plans=buildTask({task:'plans',input:'',session:{...session,chat:c.chat},settings:prefs(c),stats:null,view:v});
+    assert(plans.includes('순으로 3개다')&&!/정확히 \d+개/.test(plans));
+    console.log('PASS each request carries its own count, one request per action, three plans unchanged');
+}
+// Five batches of four stay in order, keep their speakers and translate separately.
+{
+    const {c,id,report,look,call}=await council();
+    const sent=service(c,{translateTo:'English',lineCounts:{forecast:4}},(_,n)=>{
+        const part=lines(4,4*n-3);
+        return JSON.stringify({messages:part})+'\n[번역]\n'+JSON.stringify(Object.fromEntries(part.map((m,i)=>['line'+i,'Line '+m.text.slice(3)])));
+    });
+    const prior=worldPrompt(replay(c));
+    for(let k=1;k<=5;k++){
+        const {stage}=look(),talk=(stage.forecast||[]).flatMap(p=>p.messages);
+        assert.equal(talk.length,4*(k-1));
+        const data=await call('forecast',stage.notice,talk);
+        const op=append(c,{kind:'forecast',id,uid:report,messages:data.messages,...(talk.length?{more:true}:{})});
+        append(c,{kind:'translation',id,uid:forecastUid(op),...data.translation});
+        const {text}=sent.at(-1);
+        assert(text.includes('두 고을의 징수를 사흘 미룬다.')&&!text.includes('밀실')&&!text.includes('CHAT_LOG'));
+        assert.equal(text.includes('앞서 예상한 대화'),k>1);
+        for(let i=1;i<=4*(k-1);i++)assert(text.includes('"발언 '+i+'"'));
+    }
+    assert.equal(sent.length,5);
+    // Read it back from the saved chat, as a reload or a second visit would.
+    const saved=JSON.parse(JSON.stringify({chat:c.chat,chatMetadata:c.chatMetadata}));
+    const item=replay(saved).cases.get(id),{forecast}=item.stages.find(h=>h.uid===report);
+    assert.deepEqual(forecast.flatMap(p=>p.messages),lines(20));
+    assert.equal(new Set(forecast.map(p=>p.uid)).size,5);
+    const english=forecast.flatMap(p=>Object.values(item.translations.get(p.uid).values));
+    assert.deepEqual(english,lines(20).map((_,i)=>'Line '+(i+1)));
+    // Translating one batch again leaves the other four alone.
+    append(c,{kind:'translation',id,uid:forecast[2].uid,target:'English',values:{line0:'A',line1:'B',line2:'C',line3:'D'}});
+    const again=replay(c).cases.get(id).translations;
+    assert.equal(again.get(forecast[2].uid).values.line0,'A');
+    assert.equal(again.get(forecast[0].uid).values.line0,'Line 1');assert.equal(again.get(forecast[4].uid).values.line3,'Line 20');
+    // Imagined talk never becomes history, another task's material or RP text.
+    const after=replay(c),now=after.cases.get(id);
+    assert.equal(worldPrompt(after),prior);assert(!JSON.stringify([now.history,now.steps]).includes('발언 1'));
+    for(const task of ['petition','open','debate','speak','plans','review','draft','domestic'])
+        assert(!buildTask({task,input:'물음',session:{...look().session,chat:c.chat},settings:prefs(c),stats:null,view:after}).includes('발언 1'));
+    await send(c,id,report);
+    assert(worldPrompt(replay(c)).includes('밀실 집행 내용')&&!worldPrompt(replay(c)).includes('발언 1'));
+    // A swipe of the reply that followed hides only what was added after it.
+    const other=await council();
+    append(other.c,{kind:'forecast',id:other.id,uid:other.report,messages:lines(4)});
+    other.c.chat.push({mes:'다음 장면',send_date:'641',swipe_id:0});
+    append(other.c,{kind:'forecast',id:other.id,uid:other.report,messages:lines(4,5),more:true});
+    const shownLines=()=>other.look().stage.forecast.flatMap(p=>p.messages).length;
+    assert.equal(shownLines(),8);other.c.chat.at(-1).swipe_id=1;assert.equal(shownLines(),4);
+    other.c.chat.at(-1).swipe_id=0;assert.equal(shownLines(),8);
+    // Discarding the order removes its imagined talk from the saved chat as well.
+    const gone=await council(),first=append(gone.c,{kind:'forecast',id:gone.id,uid:gone.report,messages:lines(4)});
+    const next=append(gone.c,{kind:'forecast',id:gone.id,uid:gone.report,messages:lines(4,5),more:true});
+    for(const op of [first,next])append(gone.c,{kind:'translation',id:gone.id,uid:forecastUid(op),target:'English',values:{line0:'번역된 발언'}});
+    const kept=append(gone.c,{kind:'translation',id:gone.id,uid:gone.report*1000+1,target:'English',values:{title:'다른 번역'}});
+    const left=JSON.stringify(prepareDiscard(gone.c,gone.id,replay(gone.c).version).chatMetadata);
+    assert(!/발언 \d|번역된 발언/.test(left)&&left.includes('"n":'+kept.n));
+    console.log('PASS twenty lines in five batches, translations, isolation, saved chat, swipes and discard');
+}
+// Talk saved by 0.5.5 opens with its translation, and 더보기 continues below it.
+{
+    const {c,id,report,look}=await council();
+    append(c,{kind:'forecast',id,uid:report,messages:lines(6)});
+    append(c,{kind:'translation',id,uid:'forecast-'+report,target:'English',values:{line0:'Old 1',line5:'Old 6'}});
+    let {stage,item}=look();
+    assert.deepEqual(stage.forecast,[{uid:'forecast-'+report,messages:lines(6)}]);
+    const op=append(c,{kind:'forecast',id,uid:report,messages:lines(4,7),more:true});
+    append(c,{kind:'translation',id,uid:forecastUid(op),target:'English',values:{line0:'New 7'}});
+    ({stage,item}=look());
+    assert.deepEqual(stage.forecast.flatMap(p=>p.messages),lines(10));
+    assert.deepEqual(stage.forecast.map(p=>item.translations.get(p.uid).values.line0),['Old 1','New 7']);
+    console.log('PASS talk saved by earlier versions keeps its order and translation');
+}
+// With its own profile, translation is a separate request that carries only the text.
+{
+    const english=part=>JSON.stringify(Object.fromEntries(Object.keys(sourceFields('forecast',{messages:part})).map(k=>[k,'EN '+k])));
+    const reply=id=>id==='tr'?english(lines(4)):JSON.stringify({country:'백제',messages:lines(6)});
+    for(const task of ['forecast','open']){
+        const {c,call}=await council();
+        const sent=service(c,{translateTo:'English',translateConn:'tr',translateModel:'fast',lineCounts:{[task]:4}},reply);
+        const data=await call(task,'두 고을의 징수를 사흘 미룬다.',[]);
+        assert.deepEqual(sent.map(r=>r.id),['gen','tr']);
+        assert.equal(sent[0].params.model,undefined);assert.equal(sent[1].params.model,'fast');
+        assert(!sent[0].text.includes('[번역]'));
+        assert(sent[1].text.includes('발언 4')&&!sent[1].text.includes('발언 5')&&!/두 고을|밀실|CHAT_LOG/.test(sent[1].text));
+        assert.equal(data.translation.values.line3,'EN line3');assert(!data.translationFailed);
+    }
+    for(const saved of [{translateConn:''},{translateConn:'tr',translateTo:''},{translateConn:'tr',translateWhen:'manual'}]){
+        const {c,call}=await council();
+        const sent=service(c,{translateTo:'English',...saved},id=>reply(id)+(saved.translateConn===''?'\n[번역]\n'+english(lines(6)):''));
+        const data=await call('forecast','방',[]);
+        assert.deepEqual(sent.map(r=>r.id),['gen']);assert.deepEqual(data.messages,lines(4));
+        assert.deepEqual(Object.keys(data.translation?.values||{}),saved.translateConn===''?['line0','line1','line2','line3']:[]);
+        assert.equal(sent[0].text.includes('[번역]'),saved.translateConn==='');
+    }
+    // A failing translation profile never loses the generated talk.
+    const {c,call}=await council();
+    const sent=service(c,{translateTo:'English',translateConn:'tr'},id=>{if(id==='tr')throw Error('offline');return reply(id)});
+    const data=await call('forecast','방',[]);
+    assert.equal(sent.length,2);assert.deepEqual(data.messages,lines(4));assert(data.translationFailed&&!data.translation);
+    console.log('PASS separate translation profile, text only, same-response mode, failure keeps the original');
+}
+

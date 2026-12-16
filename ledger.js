@@ -58,6 +58,9 @@ export function append(c,op,at=c.chat.length){
     return event;
 }
 const routes={domestic:'내정',diplomacy:'외교',war:'전쟁'};
+// Each batch of imagined talk owns its translation, so line numbers never collide.
+// The first batch keeps the id that earlier versions saved.
+export const forecastUid=op=>'forecast-'+op.uid+(op.more?'-'+op.n:'');
 // A dash is a "keep" marker, never a replacement deadline. Also normalize saved journals.
 function deadline(...values){
     return values.find(v=>typeof v==='string'&&v.trim()&&v.trim()!=='-')?.trim()||'';
@@ -227,7 +230,7 @@ export function replay(c,limit=c.chat.length){
         }
         if(op.kind==='forecast'&&item){
             const h=item.stages.find(x=>x.uid===op.uid&&x.notice);
-            if(h)h.forecast=op.messages;
+            if(h)h.forecast=[...(op.more&&h.forecast||[]),{uid:forecastUid(op),messages:op.messages}];
         }
         if(op.kind==='scene'&&item){
             if(op.country)item.country=op.country;
@@ -483,9 +486,9 @@ export function prepareDiscard(c,id,version){
     if(view.version!==version||!item||item.through>(item.offset||0)||!item.stages.length)return;
     const orders=item.stages.map(s=>s.uid);
     const op=append(temp,{kind:'discard',id,orders});
-    const db=getStore(temp);
+    const db=getStore(temp),owner=uid=>parseInt(String(uid).replace('forecast-',''),10);
     db.journal=db.journal.filter(e=>e.at!==op.at||e.anchor!==op.anchor||
-        !(orders.includes(e.n)||(e.kind==='translation'&&e.id===id&&orders.includes(e.uid))));
+        !(orders.includes(e.n)||(['translation','forecast'].includes(e.kind)&&e.id===id&&orders.includes(owner(e.uid)))));
     return temp;
 }
 // The first element returned by /api/chats/get is the chat header. Stop reading

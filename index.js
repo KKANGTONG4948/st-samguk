@@ -2,9 +2,9 @@ import {routes,reportNames,category,mailTitle,meetingTask,thread,describe,sugges
 import * as host from '../../../../script.js';
 import {sourceFields,renderText} from './language.js';
 import {prepareInsert,prepareDiscard,commit,persist,changeInjection} from './ledger.js';
-import {prefs,ask,latest,hasNumbers,crown,speech,checkSpace,translate} from './council.js';
+import {prefs,ask,latest,hasNumbers,crown,speech,checkSpace,translate,checkProfile} from './council.js';
 import {fields,rpPrompt} from './prompts.js';
-import {activeFlags as flags,scope,signature,append,replay,receive,NOTICE,EVENTS} from './ledger.js';
+import {activeFlags as flags,scope,signature,append,replay,receive,forecastUid,NOTICE,EVENTS} from './ledger.js';
 import {mountSettings} from './settings.js';
 import {countries} from './affairs.js';
 const context=()=>SillyTavern.getContext();
@@ -44,13 +44,14 @@ function close(){
     session=null;
 }
 function dismiss(){notice?.remove();notice=null;}
+const front=()=>popup.open?popup:dialog;
 function tell(message){
-    const msg=(popup.open?popup:dialog).querySelector('.sgc-status');
+    const msg=front().querySelector('.sgc-status');
     if(msg && dialog.open)msg.textContent=message;
     else window.toastr?.warning(message);
 }
 function sheet(title,sub='삼국시대',stamp='王命'){
-    dialog.classList.remove('sgc-meeting','sgc-public');dialogBack=()=>leave(close);
+    dialog.classList.remove('sgc-meeting');dialogBack=()=>leave(close);
     currentView=node('div','sgc-body');
     const h=node('header');
     const x=btn('×',()=>leave(close),'sgc-x');x.setAttribute('aria-label','닫기');
@@ -65,7 +66,7 @@ function sheet(title,sub='삼국시대',stamp='王命'){
     return currentView;
 }
 function footer(...buttons){
-    const f=node('footer');f.append(row(...buttons));dialog.append(f);return f;
+    const f=node('footer');f.append(row(...buttons));front().append(f);return f;
 }
 function label(caption,control){
     const el=node('label','sgc-line');el.append(node('span','',caption),control);return el;
@@ -87,7 +88,7 @@ function save(){
         if(stamp!==scope(context()))return;
         const message='서버 저장 미확인 · 연결을 확인하고 다시 저장해 주세요.';
         tell(message);
-        const status=dialog.querySelector('.sgc-status');
+        const status=front().querySelector('.sgc-status');
         if(!dialog.open||!status)return;
         const retry=btn('다시 저장',async()=>{
             if(stamp!==scope(context())||saving||busy()||active)return;
@@ -320,8 +321,8 @@ function bubble(list,who,value,kind='',note=''){
     badge.setAttribute('aria-hidden','true');
     text.append(tag,node('div','sgc-said',value));line.append(badge,text);list.append(line);
 }
-function threadHeading(body){
-    const state=latest(context());
+function threadHeading(body,at){
+    const c=context(),state=latest(at==null?c:{...c,chat:c.chat.slice(0,at)});
     const date=[state?.date,session.country].filter(Boolean).join(' · ');
     body.append(node('div','sgc-ink',date));
 }
@@ -459,33 +460,70 @@ function stageView(index=session.item.stages.length-1,appendOnly=false){
     const f=footer(insert);
     if(r.type==='domestic'&&h.notice){
         const tools=node('div','sgc-meeting-tools');
-        tools.append(btn('백성들의 예상 반응 〉',()=>{
-            if(h.forecast)return forecast(index);
-            run('forecast',h.notice,data=>{
-                const c=context();
-                append(c,{kind:'forecast',id:a.id,uid:h.uid,messages:data.messages});
-                if(data.translation)append(c,{kind:'translation',id:a.id,uid:'forecast-'+h.uid,...data.translation});
-                save();reloadSession(false);forecast(index);
-            });
-        },'sgc-link'));f.prepend(tools);
+        tools.append(btn('백성들의 예상 반응 〉',()=>forecast(index),'sgc-link'));f.prepend(tools);
     }
     if(done||s.back===openBox)f.append(btn('돌아가기',detail,'sgc-link'));
 }
+// The report stays underneath, untouched. Saved talk opens without a request;
+// only the first visit and 더보기 ask the model.
 function forecast(index){
-    const s=session,h=s.item.stages[index],uid='forecast-'+h.uid;
-    const body=sheet('백성들의 예상 반응',s.country,'民聲');
-    dialog.classList.add('sgc-public');
+    if(session.item.stages[index].forecast)forecastSheet(index);
+    else askForecast(index);
+}
+function askForecast(index,add){
+    const h=session.item.stages[index],talk=(h.forecast||[]).flatMap(part=>part.messages);
+    run('forecast',h.notice,data=>{
+        const c=context(),id=session.item.id;
+        const op=append(c,{kind:'forecast',id,uid:h.uid,messages:data.messages,...(talk.length?{more:true}:{})});
+        if(data.translation)append(c,{kind:'translation',id,uid:forecastUid(op),...data.translation});
+        save();reloadSession(false);
+        add(session.item.stages[index].forecast.at(-1));
+    },{talk,begin:()=>{add??=forecastSheet(index)}});
+}
+// Returns the function that puts one more batch below the lines already on screen.
+function forecastSheet(index,place=0){
+    const h=session.item.stages[index],body=popupSheet('백성들의 예상 반응','民聲','sgc-public');
     body.append(node('div','sgc-notice',h.notice));
-    threadHeading(body);
-    const list=node('div','sgc-thread'),source=messageFields(h.forecast),tr=s.item.translations.get(uid);
-    h.forecast.forEach((m,i)=>bubble(list,m.speaker,shown(source,tr,'line'+i)));
+    threadHeading(body,h.at);
+    const list=node('div','sgc-thread');
+    list.setAttribute('role','log');list.setAttribute('aria-label','백성들의 발언');
     body.append(list);
-    translationTools(body,source,tr,uid,()=>forecast(index));
-    dialogBack=()=>stageView(index);footer(btn('돌아가기',dialogBack,'sgc-link'));
+    const draw=part=>{
+        const from=list.children.length,source=messageFields(part.messages),tr=session.item.translations.get(part.uid);
+        part.messages.forEach((m,i)=>bubble(list,m.speaker,shown(source,tr,'line'+i)));
+        translationTools(list,source,tr,part.uid,()=>forecastSheet(index,place));
+        return list.children[from];
+    };
+    const add=part=>{
+        const opening=!list.children.length,first=draw(part);
+        more.hidden=false;
+        if(held)more.focus({preventScroll:true});
+        // Read a new batch from its first line. Stay put when there is room for all of it,
+        // and keep the notice in sight on the first visit.
+        const view=body.getBoundingClientRect(),{top}=first.getBoundingClientRect();
+        const {bottom}=(opening?first:list.lastElementChild).getBoundingClientRect();
+        if(top<view.top||bottom>view.bottom)body.scrollTop+=top-view.top-14;
+    };
+    let held=false;
+    const more=btn('더보기',()=>{held=document.activeElement===more;askForecast(index,add)},'sgc-link sgc-more');
+    more.hidden=!h.forecast;
+    for(const part of h.forecast||[])draw(part);
+    const f=node('footer');f.append(more);popup.append(f);
+    if(!popup.open)popup.showModal();
+    body.scrollTop=place;
+    body.onscroll=()=>{if(body.isConnected)place=body.scrollTop};
+    return add;
 }
 function shown(source,tr,key){
     const p=prefs(context());
     return renderText(source[key],p.translateTo&&tr?.target===p.translateTo?tr.values[key]:null,p.trDisplay);
+}
+// A failed translation keeps the original. If its own connection is the reason, name it.
+function translationTrouble(){
+    const c=context(),id=prefs(c).translateConn;
+    if(!id)return '';
+    try{checkProfile(c,id);return ''}
+    catch(e){return '번역 연결 프로필 확인 · '+e.message+' '}
 }
 function translationTools(parent,source,tr,uid,back,update){
     const p=prefs(context());
@@ -502,34 +540,32 @@ function translationTools(parent,source,tr,uid,back,update){
     const bar=node('div','sgc-translate');
     bar.append(btn(valid?'재번역':'번역',async()=>{
         if(active||saving||busy()||settings?.busy()||!usable())return;
-        const s=session,ac=active=new AbortController(),stamp=JSON.stringify(p);
+        const s=session,panel=front(),ac=active=Object.assign(new AbortController(),{panel}),stamp=JSON.stringify(p);
         let expired=false;
         const timeout=setTimeout(()=>{expired=true;ac.abort()},p.waitSeconds*1000);
-        const layer=popup.open?popup:dialog;
-        const controls=[...layer.querySelectorAll('button:not(:disabled):not(.sgc-x)')];
+        const controls=[...panel.querySelectorAll('button:not(:disabled):not(.sgc-x)')];
         controls.forEach(b=>b.disabled=true);
         tell('번역 중…');
         try{
             const values=await translate(context(),p,source,ac.signal);
             if(expired)throw Error('번역 시간 초과');
-            if(active!==ac||!usable()||session!==s||!layer.open||ac.signal.aborted||busy()||stamp!==JSON.stringify(prefs(context()))||s.version!==replay(context()).version)return;
+            if(active!==ac||!usable()||session!==s||!panel.open||ac.signal.aborted||busy()||stamp!==JSON.stringify(prefs(context()))||s.version!==replay(context()).version)return;
             saveValues(values);
-        }catch{if(active===ac)tell(expired?`번역 대기 시간 ${p.waitSeconds}초를 넘겼습니다. 기존 내용을 유지합니다.`:'번역에 실패했습니다. 기존 내용을 유지합니다.')}
+        }catch{if(active===ac)tell(expired?`번역 대기 시간 ${p.waitSeconds}초를 넘겼습니다. 기존 내용을 유지합니다.`:'번역에 실패했습니다. '+translationTrouble()+'기존 내용을 유지합니다.')}
         finally{
             clearTimeout(timeout);if(active===ac)active=null;
             controls.forEach(b=>b.disabled=false);
         }
     },'sgc-link'));
     if(valid)bar.append(btn('번역 수정',()=>{
-        const inReview=parent.closest('dialog')===popup;
-        const body=inReview?node('div','sgc-body'):sheet('번역 수정',p.translateTo,'譯'),boxes={};
-        if(inReview)popup.replaceChildren(body,node('div','sgc-status'));else dialogBack=back;
+        const inPopup=parent.closest('dialog')===popup,boxes={};
+        const body=inPopup?popupSheet('번역 수정','譯',popup.classList.contains('sgc-public')?'sgc-public':''):sheet('번역 수정',p.translateTo,'譯');
+        if(!inPopup)dialogBack=back;
         for(const [key,value] of Object.entries(source)){
             const box=boxes[key]=input('번역문',tr.values[key]||'',value.length>90?5:2);
             body.append(node('p','sgc-hint',value),box);
         }
-        const bar=(...parts)=>inReview?body.append(row(...parts)):footer(...parts);
-        bar(btn('취소',back),btn('저장',()=>{
+        footer(btn('취소',back),btn('저장',()=>{
             if(!usable()||replay(context()).version!==session.version)return tell('기록이 변경되었습니다.');
             const values=Object.fromEntries(Object.entries(boxes).map(([k,b])=>[k,b.value.trim()]));
             if(Object.values(values).some(x=>!x))return tell('빈 번역문이 있습니다.');
@@ -602,25 +638,35 @@ function strategyToggle(f,meetingMode){
     }
 }
 const popup=node('dialog','sgc-paper sgc-popup');
-popup.setAttribute('aria-label','책략 검토');
 document.body.append(popup);
 popup.addEventListener('click',e=>{
-    if(e.target!==popup)return;
+    // A stray tap outside must not throw away an answer that is on its way.
+    if(e.target!==popup||active?.panel===popup)return;
     const box=popup.getBoundingClientRect();
     if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)popup.close();
 });
-popup.onclose=()=>{if(!popup.open)popup.replaceChildren()};
+popup.onclose=()=>{
+    if(popup.open)return;
+    // A request started here ends here. Its late answer must not reach another screen.
+    if(active?.panel===popup){active.abort();active=null}
+    popup.replaceChildren();
+};
+function popupSheet(title,stamp,kind=''){
+    const header=node('header'),heading=node('h2','',title),body=node('div','sgc-body'),status=node('div','sgc-status');
+    const x=btn('×',()=>popup.close(),'sgc-x');x.setAttribute('aria-label',title+' 닫기');
+    heading.append(node('span','sgc-seal',stamp));header.append(heading,x);
+    status.setAttribute('role','status');
+    popup.className='sgc-paper sgc-popup '+kind;popup.setAttribute('aria-label',title);
+    popup.replaceChildren(header,body,status);
+    return body;
+}
 function review(){
     if(!thread(session.item,session.mail).some(h=>meetingTask(h.task)))return;
     if(!session.review||session.cache!==cacheVersion)return run('review','',review);
     withPlans(reviewSheet);
 }
 function reviewSheet(){
-    const s=session,src=sourceFields('plans',s),tr=s.plansTr;
-    const header=node('header'),title=node('h2','','책략 검토');
-    const x=btn('×',()=>popup.close(),'sgc-x');x.setAttribute('aria-label','책략 검토 닫기');
-    title.append(node('span','sgc-seal','檢討'));header.append(title,x);
-    const body=node('div','sgc-body');
+    const s=session,src=sourceFields('plans',s),tr=s.plansTr,body=popupSheet('책략 검토','檢討');
     body.append(disclosure(s.topic,node('div','sgc-text',mailValue(s.mail,'body')||s.topic)));
     body.append(node('div','sgc-text',shown({text:s.review},s.reviewTr,'text')));
     const spoken=thread(s.item,s.mail).filter(h=>h.task==='speak'&&h.royalLine);
@@ -645,7 +691,6 @@ function reviewSheet(){
     const translation=node('div','sgc-review-translation');
     translationTools(translation,{text:s.review},s.reviewTr,null,reviewSheet,v=>s.reviewTr=v);
     body.append(translation);
-    popup.replaceChildren(header,body,node('div','sgc-status'));
     if(!popup.open)popup.showModal();
     body.scrollTop=0;
 }
@@ -680,7 +725,7 @@ function record(task,data,value){
         return ()=>insertStage(h,true);
     }else stageView(s.item.stages.length-1,task==='speak'||task==='debate');
 }
-async function run(task,value='',after){
+async function run(task,value='',after,options={}){
     if(active||settings?.busy())return tell('먼저 진행 중인 요청을 마쳐 주세요.');
     if(!usable()||!session)return close();
     if(busy())return tell('현재 응답이 끝난 뒤 다시 시도해 주세요.');
@@ -693,19 +738,20 @@ async function run(task,value='',after){
         if(task==='debate'&&!started)return;
         if(task==='open')beginCouncil(session,value);
     }
-    const ac=active=new AbortController(),s=session;
-    const controls=[...dialog.querySelectorAll('button:not(.sgc-x),textarea,select,input')].filter(b=>!b.disabled);
+    options.begin?.();
+    const s=session,panel=front(),ac=active=Object.assign(new AbortController(),{panel});
+    const controls=[...panel.querySelectorAll('button:not(.sgc-x),textarea,select,input')].filter(b=>!b.disabled);
     controls.forEach(b=>b.disabled=true);
     const seconds=prefs(context()).waitSeconds;
-    let expired=false,continuation;
+    let expired=false,continuation,note='';
     const timer=setTimeout(()=>{expired=true;ac.abort()},seconds*1000);
     tell((fields[task]||'국적 확인')+' 진행 중…');
     function ensure(){
-        if(!usable()||active!==ac||session!==s||ac.signal.aborted||busy()||replay(context()).version!==view.version)
+        if(!usable()||active!==ac||session!==s||!panel.open||ac.signal.aborted||busy()||replay(context()).version!==view.version)
             throw Error('대화나 기록이 바뀌어 중단했어요.');
     }
     try{
-        const data=await ask({context,session:s,task,input:value,view,ensure,signal:ac.signal});
+        const data=await ask({context,session:s,task,input:value,view,ensure,signal:ac.signal,talk:options.talk});
         ensure();
         s.country=data.country;s.cache=cacheVersion;
         if(task==='plans'||task==='review'){
@@ -713,14 +759,18 @@ async function run(task,value='',after){
             continuation=after;
         }else if(['country','draft','forecast'].includes(task))continuation=()=>after(data);
         else continuation=record(task,data,value)||after;
-        if(data.translationFailed)tell('번역을 받지 못해 원문을 표시합니다. 번역 버튼으로 다시 시도하세요.');
+        // The model decides how many lines it writes. Say so instead of asking again.
+        const wanted=data.messages&&prefs(context()).lineCounts[task];
+        if(data.messages?.length<wanted)note=`발언 ${wanted}개를 요청해 ${data.messages.length}개를 받았습니다. `;
+        if(data.translationFailed)note+='번역을 받지 못해 원문을 표시합니다. '+translationTrouble()+'번역 버튼으로 다시 시도하세요.';
+        if(note)tell(note);
     }catch(e){
-        if(ac===active){
+        if(ac===active&&panel.open){
             tell(expired?`요청 대기 시간 ${seconds}초를 넘겼습니다. 고급에서 대기 시간을 늘리거나 다시 시도하세요.`:
                 ac.signal.aborted?'요청이 중단됐어요. 다시 시도해 주세요.':e.message);
-            const parent=dialog.querySelector('.sgc-status');
+            const parent=panel.querySelector('.sgc-status');
             if(parent){
-                parent.append(btn('다시 시도',()=>run(task,value,after),'sgc-link'));
+                parent.append(btn('다시 시도',()=>run(task,value,after,options),'sgc-link'));
                 if(e.rejectedText&&!ac.signal.aborted)parent.append(disclosure('기록되지 않은 응답',node('div','sgc-text',e.rejectedText)));
                 parent.scrollIntoView?.({block:'nearest'});
             }
@@ -729,7 +779,7 @@ async function run(task,value='',after){
         clearTimeout(timer);
         if(active===ac){
             active=null;controls.forEach(b=>b.disabled=false);
-            if(continuation&&s===session&&usable()){tell('');continuation()}
+            if(continuation&&s===session&&usable()){tell(task==='forecast'?note:'');continuation()}
         }
     }
 }

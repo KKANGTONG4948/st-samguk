@@ -7,10 +7,18 @@ import {activeFlags as flags,clean,block as stateBlock,control,STAGES,validPatch
 export {key};
 export const waitSeconds=value=>Number.isSafeInteger(value)&&value>=60&&value<=1800?value:600;
 export const focusCount=value=>Number.isSafeInteger(value)&&value>0?value:1;
+// New speech bubbles asked for in one request. Source texts, the king's words and
+// lines already on screen are never counted. Validate each task independently.
+const lineDefaults={open:5,debate:4,speak:3,forecast:4};
+export const lineCounts=input=>Object.fromEntries(Object.entries(lineDefaults).map(([task,fallback])=>{
+    const n=input?.[task];
+    return [task,Number.isSafeInteger(n)&&n>=2&&n<=16?n:fallback];
+}));
 export const prefs=c=>({profile:'',maxTokens:10000,effort:'low',depth:0,reserve:5000,language:'Korean',
     translateTo:'',translateWhen:'auto',translateConn:'',translateModel:'',trDisplay:'replace',prompts:{},...c.extensionSettings[key],
     focus:focusCount(c.extensionSettings[key]?.focus),
-    waitSeconds:waitSeconds(c.extensionSettings[key]?.waitSeconds),mailRates:mailRates(c.extensionSettings[key]?.mailRates)});
+    waitSeconds:waitSeconds(c.extensionSettings[key]?.waitSeconds),mailRates:mailRates(c.extensionSettings[key]?.mailRates),
+    lineCounts:lineCounts(c.extensionSettings[key]?.lineCounts)});
 const keys=['era','month','period','season','phase','role','seat'];
 function requireThat(ok, message) { if (!ok) throw new Error(message); }
 export function validState(block) {
@@ -75,14 +83,22 @@ function focusedReplies(chat,mail,count){
     }
     return rows.reverse();
 }
-export function buildTask({task,input,session:s,settings,stats,view}){
+export function buildTask({task,input,session:s,settings,stats,view,talk=[]}){
     const rule=k=>settings.prompts?.[k]?.trim()||defaults[k];
     const a=s.item,letter=s.mail;
     const report=['domestic','war','diplomacy','decide'].includes(task);
     const meeting=meetingTask(task);
-    if(task==='forecast')return [rule('forecast'),'이것은 가상의 대화 예측이며 세계의 기록에 넣지 않는다. 자료는 아래 공개문뿐이다.',
-        '공개문 '+JSON.stringify(input),'JSON 객체 하나만 반환한다. {"messages":[{"speaker":"이름","text":"발언"}]} 4~8개 발언.',
-        languageRule(settings,task,a.language||settings.language)].join('\n');
+    const count=lineCounts(settings.lineCounts)[task];
+    const amount='정확히 '+count+'개 담는다. messages의 한 항목이 1개다. 같은 사람이 여러 번 말해도 되며 그때마다 하나로 센다. 다른 지시에 적힌 개수와 다르면 이 개수를 따른다.';
+    // Only the posted notice and this report's own imagined talk may leave the chat.
+    if(task==='forecast')return [rule('forecast'),
+        '이것은 가상의 대화 예측이며 세계의 기록에 넣지 않는다. 자료는 아래 공개문'+(talk.length?'과 앞서 예상한 대화':'')+'뿐이다.',
+        '공개문 '+JSON.stringify(input),
+        talk.length?'앞서 예상한 대화 '+JSON.stringify(talk):'',
+        talk.length?'마지막 발언에 바로 이어지는 새 발언만 쓴다. 앞선 발언을 다시 출력하거나 같은 말을 되풀이하지 않는다. 이미 나온 사람은 같은 이름으로 쓰고 새 사람이 끼어들어도 된다.':'',
+        'JSON 객체 하나만 반환한다. {"messages":[{"speaker":"이름","text":"발언"}]} messages에는 새 발언을 시간순으로 '+amount,
+        languageRule(settings,task,a.language||settings.language),
+        talk.length&&inlineMode(settings)?'번역도 이번에 새로 쓴 발언만 line0부터 센다.':''].filter(Boolean).join('\n');
     const format={
         country:'{"country":"국가명"}',
         petition:'{"country":"국가명","title":"서신 제목","author":"발신인 또는 빈 문자열","body":"서신 원문","due":"결정 기한","domain":"domestic"} domain은 실제 현안 분야를 나타내는 값으로 내정 domestic, 외교 diplomacy, 전쟁 war 중 하나다.',
@@ -118,14 +134,14 @@ export function buildTask({task,input,session:s,settings,stats,view}){
         hasNumbers(stats)&&['plans','review'].includes(task)?rule('fit'):'',
         facts?'본모델이확정한현안은 이 시점의 확정 사실이다. 이전의 제안·논의와 충돌하면 확정 사실이 우선한다. 이미 끝난 단계를 다시 시작하지 않는다.':'',
         report?'topic에는 결론이나 제안 문구를 옮기지 말고 중립적인 안건명만 30자 이내로 쓴다. 확정된 사건과 군주·신하의 언행에 집중하고 관찰자인 페르소나의 행동이나 내면은 서술하지 않는다. 확장에서 확정한 사건의 선후를 지켜라. 상태창, 수치와 RP의 현재 시각을 갱신하지 말라. phase는 결정 대기, 진행 중, 결과 대기, 종결 중 하나. 종결이면 이후 결정을 요구하지 않는다. 새 기한이 없으면 due는 빈 문자열. '+(task==='war'?'명령국 형세 balance는 패색, 열세, 호각, 우세, 승세 중 하나.':'balance는 빈 문자열.')+' 다른 현안까지 실제로 변한 경우만 related에 {"id":번호,"phase":"상태","due":"기한","summary":"경과"}를 넣는다.':'',
-        meeting?'지정된 형식은 문체 지시보다 우선한다. messages에 시간순으로 신하의 짧은 발언 3~7개를 담는다. speaker는 동일 인물마다 같은 이름으로, text는 말한 내용 한두 문장만. 소설 지문, 행동, 괄호, 화자 중복, 왕·플레이어의 발언을 넣지 않는다. due는 기존 기한 또는 근거가 있는 시한이며 모르면 빈 문자열이다.':'',
+        meeting?'지정된 형식은 문체 지시보다 우선한다. messages에는 신하의 짧은 새 발언을 시간순으로 '+amount+' speaker는 동일 인물마다 같은 이름으로, text는 말한 내용 한두 문장만. 소설 지문, 행동, 괄호, 화자 중복, 왕·플레이어의 발언을 넣지 않는다. due는 기존 기한 또는 근거가 있는 시한이며 모르면 빈 문자열이다.':'',
         task==='domestic'?'공표가 실제로 이뤄진 경우에만 notice에 백성에게 공개된 사실을 담은 짧은 방을 쓴다. 비공개 조치나 계류 중인 안은 빈 문자열이다. 백성의 반응은 쓰지 않는다.':'',
         task==='draft'?'왕이 선택한 책략의 구체적인 내용부터 본인의 생각으로 밝힌다. 결정이나 집행을 선언하지 않는다. 한국어에서는 정책 내용을 평서문으로 먼저 말하고 마지막 질문은 “'+invitation+'” 한 번으로 끝낸다.':'',
         report?'첫 줄은 다음 형식의 JSON 한 줄이다. 다음 줄부터 [장면]과 [/장면] 사이에 실제로 집행한 내용을 한두 단락의 간결한 보고문으로만 쓴다. 왕의 발언은 반복하지 않는다.':'반드시 유효한 JSON 객체 하나만 반환한다. 코드 블록이나 부연을 생략한다.',
         report?format+'\n[장면]\n집행 내용\n[/장면]':format,languageRule(settings,task,a.language||settings.language),
         task==='petition'&&facts?'이번 서신은 다음 후속 경과를 알리는 문서다. 첫 문단에서 이미 실행된 조치와 실제로 생긴 새 문제를 빠짐없이 아뢴다. 새로운 대안·인명·수치·기한은 창작하지 않는다. 전달할 사실 '+JSON.stringify(facts):'',
         report?'이행 범위를 마지막으로 대조할 왕명 원문 '+JSON.stringify(mandate):'',
-        ['open','debate','speak'].includes(task)?'출력 전 화자를 확인한다. 왕의 새 대사나 행동을 쓰지 않는다. 신하의 마지막 말 뒤에 왕의 질문이나 답을 붙이지 않는다.':''].filter(Boolean).join('\n\n');
+        meeting?'출력 전 화자와 새 발언 '+count+'개를 확인한다. 왕의 새 대사나 행동을 쓰지 않는다. 신하의 마지막 말 뒤에 왕의 질문이나 답을 붙이지 않는다.':''].filter(Boolean).join('\n\n');
 }
 // Only capture our own quiet dry-run. Never intercept a live generation or reuse another prompt.
 export async function compose(c,taskText,state,estimate=false) {
@@ -169,7 +185,7 @@ function string(value,limit=12000,optional=false){
     requireThat(typeof value==='string'&&value.length<=limit&&(optional||value.trim())&&!/^\s*\/|\[SGK:|[\x00-\x08]/m.test(value),'보조 모델의 항목이 비었거나 형식이 달라. 다시 시도해 줘.');
     return value.trim();
 }
-export function parseAnswer(raw,task,country,numeric){
+export function parseAnswer(raw,task,country,numeric,count){
     const text=String(raw||'').trim().replace(/\r\n?/g,'\n');
     const scene=['open','speak','debate','domestic','diplomacy','war','decide'].includes(task);
     const marker=scene?text.match(/^\[장면\][ \t]*$/m):null;
@@ -198,8 +214,11 @@ export function parseAnswer(raw,task,country,numeric){
     const base={country:nation};
     if(task==='country')return base;
     if(task==='forecast'||(meetingTask(task)&&data.messages!=null)){
-        requireThat(Array.isArray(data.messages)&&data.messages.length>=2&&data.messages.length<=16,'두 차례 이상의 발언이 담긴 대화가 필요합니다.');
-        const messages=data.messages.map(m=>{
+        // Keep the configured number from the start of a longer answer. A shorter one is
+        // shown as received. Never pad it with copies or spend another request on it.
+        const lines=Array.isArray(data.messages)&&count?data.messages.slice(0,count):data.messages;
+        requireThat(Array.isArray(lines)&&lines.length>=2&&lines.length<=16,'두 차례 이상의 발언이 담긴 대화가 필요합니다.');
+        const messages=lines.map(m=>{
             const speaker=string(m?.speaker,48),text=string(m?.text,900);
             requireThat(!/[:：\n\r]/.test(speaker)&&!/^(?:(?:고구려|백제|신라|당나라|왜국)\s*)?(?:왕|왕상|국왕|여왕|군주|전하|폐하|임금|황제|나레이션|서술자|플레이어|user|king|queen|narrator)$/i.test(speaker),'허용되지 않은 화자가 있습니다.');
             return {speaker,text};
@@ -244,7 +263,7 @@ export async function testProfile(c,id,signal,model=''){
     const profile=checkProfile(c,id,true);
     await request(c,profile.id,[{role:'user',content:'Respond with OK.'}],96,signal,'',model);
 }
-export async function ask({context,session,task,input,signal,ensure,view}){
+export async function ask({context,session,task,input,signal,ensure,view,talk}){
     const c=context(),settings=prefs(c),stats=latest(c),profile=checkProfile(c,settings.profile);
     const snapshot=JSON.stringify([settings,profile]);
     function check(){
@@ -252,14 +271,14 @@ export async function ask({context,session,task,input,signal,ensure,view}){
         const now=context();
         requireThat(!signal.aborted&&JSON.stringify([prefs(now),checkProfile(now,prefs(now).profile)])===snapshot,'설정이 바뀌어 중단했어.');
     }
-    const prompt=buildTask({session:{...session,chat:c.chat},task,input,settings,stats,view});
+    const prompt=buildTask({session:{...session,chat:c.chat},task,input,settings,stats,view,talk});
     const messages=task==='forecast'?[{role:'user',content:prompt}]:await compose(c,prompt,!!stats);
     check();
     const raw=await request(c,profile.id,messages,Math.max(512,Number(settings.maxTokens)||10000),signal,settings.effort);
     check();
     const [original,translated]=separate(raw);
     try{
-        const data=parseAnswer(original,task,session.country,hasNumbers(stats));
+        const data=parseAnswer(original,task,session.country,hasNumbers(stats),settings.lineCounts[task]);
         if(meetingTask(task))requireThat(data.messages,'신하들의 대화 형식이 맞지 않습니다. 다시 시도해 주세요.');
         if(task!=='country'&&settings.translateTo&&settings.translateWhen==='auto'){
             const fields=sourceFields(task,data);

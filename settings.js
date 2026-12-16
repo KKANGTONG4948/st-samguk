@@ -1,5 +1,5 @@
 import {languages} from './language.js';
-import {key,prefs,focusCount,waitSeconds,testProfile,profileModel} from './council.js';
+import {key,prefs,focusCount,waitSeconds,lineCounts,testProfile,profileModel} from './council.js';
 import {fields,defaults,rpPrompt} from './prompts.js';
 import {activeFlags,replay,passage,scope,stageInjection,signature,getStore,unresolved,matter,missedFollowup,receive,mailRates} from './ledger.js';
 const ctx=()=>SillyTavern.getContext();
@@ -118,6 +118,14 @@ export async function mountSettings({blocked,saveHook,transact}){
     });
     function showRates(values){for(const row of rates)row.set(values[row.kind])}
     showRates(conf.mailRates);
+    const counts=all('.sgk-count input'),whole=box=>box.validity.valid&&Number.isSafeInteger(box.valueAsNumber);
+    function checkCounts(){
+        for(const box of counts)box.setAttribute('aria-invalid',String(!whole(box)));
+        $('#sgk-count-hint').hidden=counts.every(whole);
+    }
+    function showCounts(values){for(const box of counts)box.value=values[box.dataset.task];checkCounts()}
+    for(const box of counts)box.oninput=checkCounts;
+    showCounts(conf.lineCounts);
     const trProfile=$('#sgk-tr-profile'),trProbe=$('#sgk-tr-test'),trResult=$('#sgk-tr-result'),model=$('#sgk-model');
     const when=$('#sgk-when'),mode=$('#sgk-display');
     when.value=conf.translateWhen;mode.value=conf.trDisplay;model.value=conf.translateModel;
@@ -135,12 +143,11 @@ export async function mountSettings({blocked,saveHook,transact}){
     }
     const language=languageBox('#sgk-lang',conf.language),target=languageBox('#sgk-target',conf.translateTo,true);
     function syncLanguage(){
-        const separate=!!trProfile.value,auto=when.value==='auto';
-        $('#sgk-tr-options').hidden=!$('#sgk-target').value;
-        $('#sgk-model-wrap').hidden=!separate;
-        if(trProfile.options.length)trProfile.options[0].textContent=auto?'보조 모델 · 같은 응답':'보조 모델';
-        $('#sgk-cost').textContent=auto?(separate?'생성 1회 + 번역 1회':'생성과 번역을 한 번에 요청합니다.'):'번역할 때마다 1회 호출합니다.';
-        trProbe.disabled=!!checking||!(trProfile.value||profile.value);
+        const separate=!!trProfile.value,auto=when.value==='auto',on=!!$('#sgk-target').value;
+        $('#sgk-tr-options').hidden=!on;$('#sgk-tr-off').hidden=on;
+        $('#sgk-tr-own').hidden=!separate;
+        $('#sgk-cost').textContent=(auto?(separate?'생성 1회 + 번역 1회로 나누어 요청합니다.':'생성과 번역을 한 번에 요청합니다.'):'번역할 때마다 1회 호출합니다.')+' 번역 연결은 기본에서 고릅니다.';
+        trProbe.disabled=!!checking||!separate;
     }
     // saveSettingsDebounced schedules an application-wide write. Mark only the
     // matching panel after ST confirms success, never after a click alone.
@@ -164,6 +171,7 @@ export async function mountSettings({blocked,saveHook,transact}){
         copy.focus=focusCount(copy.focus);
         copy.waitSeconds=waitSeconds(copy.waitSeconds);
         copy.mailRates=mailRates(source?.mailRates);
+        copy.lineCounts=lineCounts(source?.lineCounts);
         copy.prompts=Object.fromEntries(Object.keys(fields).filter(k=>typeof source?.prompts?.[k]==='string').map(k=>[k,source.prompts[k]]));
         return copy;
     }
@@ -221,7 +229,7 @@ export async function mountSettings({blocked,saveHook,transact}){
         const key=JSON.stringify(profiles.map(p=>[p.id,p.name,profileModel(p)]));
         if(key!==options){
             const selectedTr=dirtyTr?trProfile.value:prefs(c).translateConn;
-            trProfile.replaceChildren(new Option('보조 모델',''));
+            trProfile.replaceChildren(new Option('생성 프로필과 동일',''));
             for(const p of profiles)trProfile.add(new Option(p.name,p.id));
             if(selectedTr&&!profiles.some(p=>p.id===selectedTr))trProfile.add(new Option('연결을 확인하세요',selectedTr));
             trProfile.value=selectedTr;
@@ -262,7 +270,7 @@ export async function mountSettings({blocked,saveHook,transact}){
         dirtyProfile=dirtyTr=false;options='';status.textContent=trResult.textContent='';
         focus.value=next.focus;
         limit.value=next.maxTokens;wait.value=next.waitSeconds;depth.value=next.depth;reserve.value=next.reserve;
-        showRates(next.mailRates);
+        showRates(next.mailRates);showCounts(next.lineCounts);
         effort.selectedIndex=Math.max(0,efforts.indexOf(next.effort));
         when.value=next.translateWhen;mode.value=next.trDisplay;model.value=next.translateModel;
         for(const [id,v] of [['#sgk-lang',next.language],['#sgk-target',next.translateTo]]){
@@ -279,12 +287,12 @@ export async function mountSettings({blocked,saveHook,transact}){
     trProfile.onchange=()=>{dirtyTr=true;checking?.abort();trResult.textContent='';syncLanguage()};
     when.onchange=syncLanguage;
     trProbe.onclick=async()=>{
-        const id=trProfile.value||profile.value;
+        const id=trProfile.value;
         if(!id||checking||blocked())return;
         const check=checking=new AbortController(),timer=setTimeout(()=>check.abort(),60000);
         trProbe.disabled=true;trResult.textContent='확인 중…';
         try{
-            await testProfile(ctx(),id,check.signal,trProfile.value?model.value.trim():'');
+            await testProfile(ctx(),id,check.signal,model.value.trim());
             if(!check.signal.aborted)trResult.textContent='연결 성공';
         }catch(e){trResult.textContent=check.signal.aborted?'테스트 중단':e.message}
         finally{clearTimeout(timer);checking=null;refresh()}
@@ -324,24 +332,24 @@ export async function mountSettings({blocked,saveHook,transact}){
                     note.textContent='1 이상의 정수를 입력하세요';
                     focus.focus();focus.reportValidity();return;
                 }
-                dirtyProfile=false;next.profile=profile.value;next.focus=focus.valueAsNumber;
+                dirtyProfile=dirtyTr=false;next.profile=profile.value;next.focus=focus.valueAsNumber;
+                next.translateConn=trProfile.value;next.translateModel=model.value.trim();
             }else if(panel.id==='sgk-p2'){
-                const invalid=[limit,wait,...rates.map(r=>r.number),depth,reserve].find(b=>!b.validity.valid||!Number.isSafeInteger(b.valueAsNumber));
+                const invalid=[limit,wait,...counts,...rates.map(r=>r.number),depth,reserve].find(b=>!whole(b));
                 if(invalid){
                     const header=invalid.closest('.sgk-group').querySelector('.inline-drawer-toggle');
                     if(header.getAttribute('aria-expanded')==='false')header.click();
-                    note.textContent='정수 범위를 확인하세요';
+                    note.textContent=counts.includes(invalid)?'발언 수를 확인하세요':'정수 범위를 확인하세요';
                     requestAnimationFrame(()=>{invalid.focus();invalid.reportValidity()});
                     return;
                 }
                 next.mailRates=mailRates(Object.fromEntries(rates.map(r=>[r.kind,r.number.valueAsNumber])));
+                next.lineCounts=lineCounts(Object.fromEntries(counts.map(b=>[b.dataset.task,b.valueAsNumber])));
                 next.maxTokens=Number(limit.value);next.waitSeconds=wait.valueAsNumber;next.effort=efforts[effort.selectedIndex];
                 next.depth=depth.valueAsNumber;next.reserve=reserve.valueAsNumber;
             }else if(panel.id==='sgk-p3'){
                 if(!language()||($('#sgk-target').value&&!target())||/[{}<>\[\]]/.test(language()+target())){note.textContent='언어를 입력하세요';return}
-                dirtyTr=false;
-                Object.assign(next,{language:language(),translateTo:target(),translateConn:trProfile.value,translateWhen:when.value,
-                    translateModel:model.value.trim(),trDisplay:mode.value});
+                Object.assign(next,{language:language(),translateTo:target(),translateWhen:when.value,trDisplay:mode.value});
             }else{
                 if(!text.value.trim()){note.textContent='내용을 입력하세요';return}
                 const p={...next.prompts};
