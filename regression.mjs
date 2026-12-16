@@ -291,3 +291,85 @@ for(const [event,kind] of [['WAR','전황 보고'],['DIPLOMACY','외교 보고']
 }
 console.log('PASS non-domestic orders, no public notice, correct follow-up routes');
 
+import {defaults,rpPrompt} from './prompts.js';
+const nextMail=(event='DOMESTIC',kind='상소',due='내일')=>
+    '[EVENT:'+event+']\n[SGK:MAIL|1|'+kind+'|새 판단 요청|'+due+']';
+async function executed(type='domestic',phase='결과 대기',royal=false){
+    const c=chat();
+    const id=royal?append(c,{kind:'proposal',country:'백제',letter:{kind:'제안',title:'안건',body:'아뢰라',royal:true,type,event:type.toUpperCase()}}).n:
+        post(c,'[EVENT:'+type.toUpperCase()+']\n[SGK:MAIL|NEW|상소|이전 안건|오늘]').n;
+    const n=scene(c,id,type,'왕명 원문',{type,phase,summary:'기존 결정',due:'이전 기한'});
+    await send(c,id,n);
+    return c;
+}
+// The next decision can precede a partial, late, or missing receipt of the old order.
+for(const royal of [false,true])for(const seen of [0,1,2]){
+    const c=await executed('domestic','종결',royal);
+    post(c,nextMail()+(seen?'\n[SGK:SEEN|1|'+seen+']':''));
+    const check=()=>{
+        const v=replay(c),a=v.cases.get(1),m=v.letters.at(-1);
+        assert.equal(m.followType,'domestic');assert.equal(m.context.phase,'결정 대기');
+        assert.equal(a.phase,'결정 대기');assert.equal(a.world.phase,a.phase);
+        assert.equal(a.world.title,m.title);assert.equal(a.due,'내일');
+        assert(!describe(a,m).locked);assert.equal(a.through,2);
+        assert.equal(v.letters.length,1);assert.equal(thread(a,m).length,0);
+        return v.pending[0]?.steps.length||0;
+    };
+    assert.equal(check(),2-seen);
+    c.chat.at(-1).swipe_id=1;assert.equal(replay(c).letters.length,0);
+    delete c.chat.at(-1).swipe_id;assert.equal(check(),2-seen);
+    if(seen<2){post(c,'[SGK:SEEN|1|2]');assert.equal(check(),0)}
+}
+{
+    const c=await executed('domestic','종결');
+    post(c,nextMail()+'\n[SGK:CASE|1|종결|-|최종 확인]');
+    const v=replay(c),a=v.cases.get(1);
+    assert.equal(a.phase,'종결');assert(describe(a,a.mail.at(-1)).locked);
+    assert.equal(v.pending[0].steps.length,2);
+}
+console.log('PASS closed order reopens without CASE or SEEN, partial and late receipts, explicit closure');
+
+const domains={domestic:'내정 보고',diplomacy:'외교 보고',war:'전황 보고'};
+for(const from of Object.keys(domains))for(const to of Object.keys(domains)){
+    for(const seen of [false,true]){
+        const c=await executed(from);
+        post(c,nextMail(to.toUpperCase(),to==='diplomacy'?'국서':'상소')+(seen?'\n[SGK:SEEN|1|2]':''));
+        const v=replay(c),a=v.cases.get(1),m=v.letters.at(-1);
+        assert.equal(category(m),to);assert.equal(m.type,to);assert.equal(mailTitle(m),domains[to]);
+        assert.equal(category(a.mail[0]),from);assert.equal(describe(a,m).solo,to==='domestic');
+        assert.equal(m.previous,'왕명 원문');assert.equal(a.stages[0].task,from);
+    }
+}
+console.log('PASS all nine follow-up route pairs with and without SEEN, previous order intact');
+
+{
+    const c=chat();
+    post(c,'[EVENT:DOMESTIC]\n[SGK:MAIL|NEW|상소|조사|내일]');
+    append(c,{kind:'read',uid:1,id:1,data:{body:'기한 원문',due:'내일',country:'백제'}});
+    post(c,'[SGK:CASE|1|진행 중|다음 달|연장]');
+    let a=replay(c).cases.get(1);
+    assert.equal(describe(a,a.mail[0]).due,'다음 달');assert.equal(a.world.due,'다음 달');
+    post(c,nextMail('DOMESTIC','상소','잘못된 기한')+'\n[SGK:CASE|1|진행 중|모레|추가 질의]');
+    a=replay(c).cases.get(1);
+    assert.equal(describe(a,a.mail[0]).due,'내일');assert.equal(a.mail.at(-1).due,'모레');
+    assert.equal(a.mail.at(-1).context.due,'모레');assert.equal(a.world.due,'모레');
+    post(c,'[SGK:CASE|1|결정 대기|사흘 뒤|다시 연장]');
+    post(c,'[SGK:CASE|1|결정 대기|-|기한 유지]');
+    a=replay(c).cases.get(1);
+    assert.equal(describe(a,a.mail.at(-1)).due,'사흘 뒤');assert.equal(a.mail.at(-1).context.due,'모레');
+    assert(worldPrompt(replay(c)).includes('기한 사흘 뒤'));
+}
+console.log('PASS current deadline for latest mail, historical dates, CASE precedence and dash');
+{
+    const c=chat(),empty=replay(c);
+    assert.equal(worldPrompt(empty),'');assert.equal(rpPrompt(empty),defaults.continuity);
+    const id=post(c,'보리밭 피해\n[EVENT:DOMESTIC]\n[SGK:MAIL|NEW|상소|보리밭 조사|내일]').n;
+    const v=replay(c),custom={continuity:'기존 곡물명을 유지한다.',background:'장면 밖의 경과'};
+    const main=rpPrompt(v,custom);
+    assert(main.includes(custom.continuity)&&main.includes(custom.background)&&main.includes('보리밭 조사'));
+    const prompt=buildTask({session:{item:v.cases.get(id),mail:v.letters[0],chat:c.chat,country:'백제'},
+        task:'petition',input:'',settings:{...prefs(c),prompts:custom},stats:null,view:v});
+    assert(prompt.includes('보리밭 피해')&&prompt.includes(custom.continuity));
+}
+console.log('PASS editable continuity in first RP, active RP and supporting model prompts');
+

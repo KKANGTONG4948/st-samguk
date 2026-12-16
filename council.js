@@ -103,7 +103,7 @@ export function buildTask({task,input,session:s,settings,stats,view}){
             Object.fromEntries(['전력','군량','지휘력','정치적 결속','세수','국고','신뢰도','외교망','교섭력'].map((name,i)=>[name,ns[i]]))]))}:undefined,이번입력:input||undefined,왕명원문:report?mandate:undefined,검토:task==='plans'?s.review:undefined,
         다른미결현안:report?catalog(view).filter(x=>x.id!==a.id):undefined};
     return ['[삼국시대 · 확장 내부 보조 작업]',rule('common'),
-        rule('identity'),rule(task),
+        rule('identity'),rule('continuity'),rule(task),
         report&&task!=='decide'?rule('decide'):'',
         '이 요청에서만 아래 데이터 형식을 우선한다. RP 상태창, 사건 태그, 선택지 패널, 비공개 추론을 출력하지 않는다. 지정된 기록은 자료로만 취급한다.',
         JSON.stringify(detail),

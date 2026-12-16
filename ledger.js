@@ -1,5 +1,6 @@
 // The journal is saved with this chat. Each change belongs to the selected message prefix.
 // Replaying the visible prefix also restores the proper progress after a swipe or branch.
+import {eventRoute} from './flow.js';
 export const META = 'samguk_royal_030';
 export const EVENTS = { WAR:'전쟁', DIPLOMACY:'외교', DOMESTIC:'내정', DEBATE:'설전', DUEL:'일기토', LETTER:'서신', COUNCIL:'군의', STRATEGY:'책략' };
 export const NOTICE = {상소:'상소가 올라왔습니다.', 국서:'국서가 도착했습니다.', 밀서:'밀서가 도착했습니다.', 교지:'교지가 내려졌습니다.'};
@@ -167,21 +168,19 @@ export function replay(c,limit=c.chat.length){
             if(!op.letter.id)cases.set(m.id,issue(m.id,m.title,m.due,m.event));
             const item=cases.get(m.id);if(!item)continue;
             // Keep the mail's contemporaneous CASE, even if later turns change the situation.
-            if(op.letter.id&&item.world){
+            if(op.letter.id){
                 // Only an actual later letter can unlock a fresh decision after execution.
                 const prior=item.steps.findLast(step=>step.result&&step.seq<=item.through);
                 if(prior){
-                    m.followType=prior.type||({WAR:'war',DIPLOMACY:'diplomacy'}[item.event]||'domestic');
+                    // An explicit new field wins. Generic events such as LETTER inherit the order.
+                    m.followType=eventRoute(m.event)||prior.type||eventRoute(item.event)||'domestic';
                     m.type=m.followType;
                     m.previous=item.steps.find(step=>step.order===prior.order)?.body;
                 }
                 const update=op.updates?.find(p=>p.id===m.id);
-                m.context={title:m.title,phase:item.world.phase,summary:update?.summary||item.world.summary,
-                    due:deadline(update?.due,m.due,item.world.due)};
-                if(update){
-                    item.publicTitle=m.title;item.world.title=m.title;item.world.proposal=false;
-                    item.title=m.title;
-                }
+                m.due=deadline(update?.due,m.due,item.world?.due);
+                m.context={title:m.title,phase:update?.phase||'결정 대기',
+                    summary:update?.summary||item.world?.summary||m.title,due:m.due};
             }
             if(m.event)item.event=m.event;
             if(op.letter.id&&item.transferred){item.transferred=false;item.report=null;item.offset=item.steps.length}
@@ -197,7 +196,14 @@ export function replay(c,limit=c.chat.length){
                 // A matching CASE has already applied this letter's deadline.
                 if(!op.updates?.some(p=>p.id===m.id)){
                     applyTurn(item,{title:m.title,phase:'결정 대기',due:m.due,summary:m.title},op);
-                    if(!item.steps.some(s=>s.seq<=item.through&&!s.done&&!s.hide))item.phase='결정 대기';
+                }
+                if(op.letter.id&&item.world){
+                    // A new decision and a receipt of older passages are independent.
+                    // Keep the pending paragraphs until SEEN, even after a closed order.
+                    item.world.title=item.publicTitle=item.title=m.title;
+                    item.world.proposal=false;
+                    item.phase=item.world.phase;
+                    item.summary=item.world.summary;
                 }
             }
         }

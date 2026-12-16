@@ -2,8 +2,9 @@
 export const routes={domestic:'내정',war:'전쟁',diplomacy:'외교'};
 export const reportNames={domestic:'내정 보고',war:'전황 보고',diplomacy:'외교 보고'};
 export const meetingTask=t=>['open','debate','speak'].includes(t);
+export const eventRoute=event=>({WAR:'war',DIPLOMACY:'diplomacy',DOMESTIC:'domestic'}[event]);
 export function category(m){
-    return m.type||({WAR:'war',DIPLOMACY:'diplomacy',DOMESTIC:'domestic'}[m.event])||m.domain||(m.kind==='국서'?'diplomacy':'domestic');
+    return eventRoute(m.event)||m.type||m.domain||(m.kind==='국서'?'diplomacy':'domestic');
 }
 export function mailTitle(m){
     return m.royal?'왕명':m.followType?reportNames[m.followType]:m.kind;
@@ -18,7 +19,9 @@ export function describe(a,m){
     const newest=a.mail.at(-1)?.uid===m.uid;
     const awaiting=!!tail?.report&&tail.end>a.through;
     const locked=!newest||!!tail?.report||a.world?.phase==='종결'||a.phase==='종결';
-    return {records,tail,newest,awaiting,locked,solo:!!m.royal||m.followType==='domestic'};
+    // Only the latest letter follows the live case. Earlier letters keep their original date.
+    const due=newest?a.due:m.due;
+    return {records,tail,newest,awaiting,locked,due,solo:!!m.royal||m.followType==='domestic'};
 }
 export function suggestion(current,prior,draft){
     const base=prior?.value===current?prior.base:current;

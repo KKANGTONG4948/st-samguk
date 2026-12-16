@@ -1,7 +1,7 @@
 import {languages} from './language.js';
 import {key,prefs,focusCount,waitSeconds,testProfile,profileModel} from './council.js';
-import {fields,defaults} from './prompts.js';
-import {activeFlags,replay,passage,scope,stageInjection,signature,getStore,worldPrompt,unresolved,matter,missedFollowup,receive,mailRates} from './ledger.js';
+import {fields,defaults,rpPrompt} from './prompts.js';
+import {activeFlags,replay,passage,scope,stageInjection,signature,getStore,unresolved,matter,missedFollowup,receive,mailRates} from './ledger.js';
 const ctx=()=>SillyTavern.getContext();
 function el(tag,name,text){
     const n=document.createElement(tag);n.className=name;n.textContent=text??'';return n;
@@ -29,12 +29,12 @@ function renderList(container,total,blocking,refresh,transact){
     }
     total.textContent='미결 '+count+' · 경과 '+view.pending.length;
     if(!activeFlags(c)[0])box.append(el('p','sg-empty','책략 호출 해제 · 전달 일시정지'));
-    else if(count||view.pending.length){
+    else{
         const preview=el('details','sg-record');
         preview.append(el('summary','','본 RP 주입문 미리보기'));
         preview.ontoggle=()=>{
             if(!preview.open||now!==scope(ctx()))return;
-            const text=worldPrompt(replay(ctx()),prefs(ctx()).prompts.background);
+            const text=rpPrompt(replay(ctx()),prefs(ctx()).prompts);
             const body=preview.querySelector('p')||el('p','sgc-log');
             body.textContent=text;
             preview.append(body);

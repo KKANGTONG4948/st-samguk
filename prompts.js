@@ -1,14 +1,22 @@
-import { background } from './ledger.js';
+import { background, worldPrompt } from './ledger.js';
 // 편집 가능한 본문만 모은다. 형식, 상태 동기화와 호출 표식은 별도로 관리한다.
 export const fields = {
     identity:'페르소나 보호', fit:'국력 적합성 판단', language:'생성 언어', translation:'번역', country:'국적 확인',
     common: '공통 문체와 배경', open: '군의', debate: '회의 지속', speak: '왕의 발언',
     review: '책략 검토', plans: '책략 세 가지', draft: '의견 제시', forecast:'백성들의 예상 반응', decide: '군의 재결',
     domestic:'내정 집행', diplomacy:'외교 교섭', war:'전쟁 경과', petition:'서신 작성', background:'본 RP 배경 전달',
+    continuity:'사실관계 유지',
 };
+
+// Called only with the event contract enabled. The very first turn has no ledger yet.
+export function rpPrompt(view,prompts={}){
+    const rule=prompts.continuity?.trim()||defaults.continuity;
+    return [rule,worldPrompt(view,prompts.background)].filter(Boolean).join('\n\n');
+}
 
 export const defaults = {
     background,
+    continuity:'사용자가 명시한 작물·물품명, 인명, 지명, 수량과 단위를 정확히 유지한다. 비슷한 다른 것으로 바꾸지 않는다. 사용자의 정정이나 실제 사건으로 달라진 내용만 갱신한다.',
     country:'활성 페르소나 설명에서 명시한 국적만 확인한다. 현재 체류지나 여행 목적지로 국적을 추정하지 않는다.',
     fit:'비용과 지출 여력에는 국고·세수, 귀족 및 지방 세력과의 공조에는 정치적 결속을 참고한다. 전력과 지휘력은 군사 영역에서, 신뢰도·외교망·교섭력은 대외 관계에서만 사용한다. 주민의 순응이나 일반 행정 능력을 군사 수치로 환산하지 않는다. 비용을 교섭력이나 군량으로 설명하지 않는다. 직접 관련된 지표 한두 개만 고르고 금액이 없으면 비용을 얼마까지 감당할지 단정하지 않는다. 관련 지표가 없으면 근거가 부족하다고 밝힌다.',
     identity:'군주와 페르소나의 행위 주체를 구별한다. 국적만으로 페르소나를 군주나 군의 참석자로 만들지 않는다. 페르소나가 실제 군주인 경우에도 사용자가 지정한 왕의 말과 결정만 확정한다. 명시적으로 이미 일어난 일 외에는 페르소나의 대사·행동·표정·감정·인지·평가를 지어내거나 참관 장면을 만들지 않는다. 안건을 제안한 사용자를 이야기 속 발신인으로 간주하지 않는다.',

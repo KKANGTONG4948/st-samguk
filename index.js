@@ -3,8 +3,8 @@ import * as host from '../../../../script.js';
 import {sourceFields,renderText} from './language.js';
 import {prepareInsert,prepareDiscard,commit,persist,changeInjection} from './ledger.js';
 import {prefs,ask,latest,hasNumbers,crown,speech,checkSpace,translate} from './council.js';
-import {fields} from './prompts.js';
-import {activeFlags as flags,scope,signature,append,replay,worldPrompt,receive,NOTICE,EVENTS} from './ledger.js';
+import {fields,rpPrompt} from './prompts.js';
+import {activeFlags as flags,scope,signature,append,replay,receive,NOTICE,EVENTS} from './ledger.js';
 import {mountSettings} from './settings.js';
 import {countries} from './affairs.js';
 const context=()=>SillyTavern.getContext();
@@ -133,10 +133,10 @@ function openBox(uid){
     const body=sheet('서신함','삼국시대','書');
     if(!view.letters.length)body.append(node('p','sgc-hint','아직 도착한 서신이 없습니다.'));
     for(const m of [...view.letters].reverse()){
-        const a=view.cases.get(m.id),{awaiting,tail,newest}=describe(a,m);
+        const a=view.cases.get(m.id),{awaiting,tail,newest,due}=describe(a,m);
         const title=mailTitle(m)+'　'+m.title;
         const phase=awaiting?'집행 완료 · 삽입 대기':tail?.report?'삽입됨':!newest?'이전 서신':a.phase;
-        const link=route(title,[m.royal?routes[category(m)]:'',phase,!tail?.report&&m.due].filter(Boolean).join(' · '),()=>selectMail(m.uid,openBox));
+        const link=route(title,[m.royal?routes[category(m)]:'',phase,!tail?.report&&due].filter(Boolean).join(' · '),()=>selectMail(m.uid,openBox));
         if(!awaiting&&(!newest||a.phase==='종결'))link.classList.add('sgc-past');
         body.append(link);
     }
@@ -195,7 +195,7 @@ function mailValue(m,key){
 }
 function detail(){
     const s=session,a=s.item,m=s.mail,letter=m.kind!=='제안'&&!m.reopened;
-    const {newest,locked,tail,solo,records}=describe(a,m);
+    const {newest,locked,tail,solo,records,due}=describe(a,m);
     const stamp=m.royal?'王命':m.followType?{domestic:'內報',war:'戰報',diplomacy:'外報'}[m.followType]:
         ({국서:'國書',밀서:'密書',교지:'敎旨',상소:'上疏'}[m.kind]||'議');
     const body=sheet(mailTitle(m),[s.country,m.royal?routes[category(m)]:'서신함'].filter(Boolean).join(' · '),stamp);
@@ -222,7 +222,7 @@ function detail(){
         if(m.body&&m.context&&newest&&!tail)(prior||body).append(btn('후속 서신 다시 작성',()=>run('petition'),'sgc-link'));
     }
     if(!newest)body.append(route('최근 서신 · '+a.mail.at(-1).title,mailTitle(a.mail.at(-1)),()=>selectMail(a.mail.at(-1).uid,openBox)));
-    if(!m.royal||tail)body.append(node('p','sgc-hint',[tail?.report?(tail.end>a.through?'집행 완료 · 삽입 대기':'삽입됨'):newest?a.phase:'이전 서신',newest?a.due:m.due].filter(Boolean).join(' · ')));
+    if(!m.royal||tail)body.append(node('p','sgc-hint',[tail?.report?(tail.end>a.through?'집행 완료 · 삽입 대기':'삽입됨'):newest?a.phase:'이전 서신',due].filter(Boolean).join(' · ')));
     if(tail?.report||locked&&records.length){
         body.append(btn('진행 기록  〉',()=>stageView(a.stages.indexOf(tail)),'sgc-link'));
     }
@@ -286,7 +286,7 @@ async function insertStage(stage,auto=false){
     controls.forEach(b=>b.disabled=true);
     try{
         tell('컨텍스트 확인 중…');
-        await checkSpace(c,worldPrompt(candidate.view,prefs(c).prompts.background),check);
+        await checkSpace(c,rpPrompt(candidate.view,prefs(c).prompts),check);
         check();saving=true;
         await commit(c,candidate.temp);
         if(!usable()||session!==s)return;
@@ -739,7 +739,7 @@ track('GENERATION_AFTER_COMMANDS',(type,options,dry)=>{
     const submitted=replay(c,Math.max(0,c.chat.length-skip));
     waitingReply=null;
     generation={scope:scope(c),submitted,before:signature(c)};
-    inject(worldPrompt(submitted,prefs(c).prompts.background));
+    inject(rpPrompt(submitted,prefs(c).prompts));
 });
 // MESSAGE_RECEIVED can be deferred by other async listeners even after the UI
 // unlocks. Pair both signals with this exact reply, never with the next one.
