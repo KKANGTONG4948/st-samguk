@@ -178,7 +178,6 @@ function detail(){
     if(newest.uid!==m.uid)body.append(route('최근 서신 · '+newest.title,newest.kind,()=>selectMail(newest.uid,true)));
     body.append(node('h4','','현재 경과 · '+a.phase),node('p','sgc-hint','기한　'+(a.due||'판단 전')));
     if(a.summary)body.append(node('div','sgc-text',a.summary));
-    showHistory(body);
     const tail=a.stages.at(-1);
     if(tail)body.append(btn('진행 기록 · '+a.stages.length+'단계  〉',()=>stageView(),'sgc-link'));
     if(a.phase==='종결'||newest.uid!==m.uid||letter&&!m.body){
@@ -190,14 +189,6 @@ function detail(){
     toolbar(detail);
     const f=footer(btn('군의',callCouncil),btn('책략',()=>plans(detail),'sgc-gold'),btn('직접 작성',()=>write(detail)));
     bottom(f,'서신함',inbox,tail);
-}
-function showHistory(body,until){
-    const all=session.item.history;
-    const list=until?all.slice(0,all.findIndex(x=>x.uid===until)+1):all;
-    if(!list.length)return;
-    const log=node('div','sgc-log');
-    for(const h of list)log.append(node('h4','',h.name),node('div','',shown(h,session.item.translations.get(h.uid),'body')));
-    body.append(disclosure('전체 기록 · '+list.length,log));
 }
 function callCouncil(){
     const body=sheet('군의 소집',session.item.title,'軍議');
@@ -292,7 +283,6 @@ function stageView(index=session.item.stages.length-1){
     body.append(node('div','sgc-text',shown(orig,tr,'body')));
     if(r)body.append(node('p','sgc-hint',shown(orig,tr,'summary')));
     translationTools(body,orig,tr,h.uid,back);
-    showHistory(body,h.uid);
     let f;
     if(!last||r?.phase==='종결'||a.world?.phase==='종결'){
         f=footer();

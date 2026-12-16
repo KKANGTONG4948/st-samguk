@@ -146,7 +146,6 @@ dialog.sgc-paper{
 .sgc-paper .sgc-body .sgc-row button{min-width:5em}
 .sgc-paper .sgc-row>*{min-width:0}
 .sgc-paper :is(h2,h3,h4,summary,button,small){overflow-wrap:anywhere}
-.sgc-paper .sgc-log{white-space:pre-wrap;line-height:1.82;padding:.5em 0;max-height:45dvh;overflow-y:auto}
 .sgc-paper .sgc-banner{display:flex;justify-content:space-between;align-items:center;gap:5px;padding-top:.55em;color:#735733}
 .sgc-paper button.sgc-route span{white-space:normal}
 .sgc-paper .sgc-stamp{color:#9b4327}
