@@ -5,7 +5,7 @@ export const eventsKR={WAR:'전쟁',DIPLOMACY:'외교',DOMESTIC:'내정',DEBATE:
 export function readState(s) {
     const data=Object.fromEntries(Array.from(s.matchAll(/^◆([^:\r\n]+):([^\r\n]*)/gm),m=>[m[1],m[2].trim()]));
     const scores={};
-    for (const name of countries.slice(0,3)) if(data[name]){
+    for (const name of countries) if(data[name]){
         scores[name]=data[name].split(/[,|]/).map(v=>/^(?:[0-9]|10)$/.test(v.trim())?Number(v):null);
     }
     return {nation:data.nation||'',role:data.role||'',seat:data.seat?.split('→').map(x=>x.trim())||[],date:[data.era,data.month,data.period].filter(Boolean).join(' '),scores};

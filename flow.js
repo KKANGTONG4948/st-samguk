@@ -2,6 +2,16 @@
 export const routes={domestic:'내정',war:'전쟁',diplomacy:'외교'};
 export const reportNames={domestic:'내정 보고',war:'전황 보고',diplomacy:'외교 보고'};
 export const meetingTask=t=>['open','debate','speak'].includes(t);
+export const summons='이 안건을 논의해 보시오.';
+export const invitation='난 이렇게 생각하는데 경들은 어떻소?';
+export const openingLine=m=>m.royal?m.body.trim():summons;
+export function invitationText(text,lang){
+    const raw=text.trim();
+    if(!raw||!['Korean','한국어','ko','ko-KR'].includes(lang))return raw;
+    let policy=raw;
+    while(policy.endsWith(invitation))policy=policy.slice(0,-invitation.length).trim();
+    return policy?policy+'\n'+invitation:'';
+}
 export const eventRoute=event=>({WAR:'war',DIPLOMACY:'diplomacy',DOMESTIC:'domestic'}[event]);
 export function category(m){
     return eventRoute(m.event)||m.type||m.domain||(m.kind==='국서'?'diplomacy':'domestic');

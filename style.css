@@ -267,6 +267,9 @@ dialog.sgc-meeting[open],dialog.sgc-public[open]{height:min(94dvh,920px)}
 .sgc-king{flex-direction:row-reverse;text-align:right}
 .sgc-king .sgc-said{background:#f8f1e5;border-radius:13px 0 13px 13px}
 .sgc-brief .sgc-said{background:#fffcf5;border-color:#dccbab}
+.sgc-meeting:has(.sgc-awaiting) .sgc-ink{height:2.1em;margin-bottom:.15em}
+.sgc-meeting:has(.sgc-awaiting) .sgc-ink:before{opacity:.32}
+.sgc-meeting .sgc-brief+.sgc-king{margin-top:.3em}
 .sgc-break{display:flex;justify-content:flex-end}
 .sgc-break:last-child,.sgc-break:empty{display:none}
 .sgc-break .sgc-link{font-size:.75em;min-height:32px}

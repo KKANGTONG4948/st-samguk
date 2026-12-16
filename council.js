@@ -1,5 +1,5 @@
 import {inlineMode,sourceFields,languageRule,separate,parseTranslation,translateGuide} from './language.js';
-import {meetingTask} from './flow.js';
+import {meetingTask,thread,invitation} from './flow.js';
 import {defaults} from './prompts.js';
 import {countries,readState,structured} from './affairs.js';
 import {activeFlags as flags,clean,block as stateBlock,control,STAGES,validPatch,catalog,mailRates,settingsKey as key} from './ledger.js';
@@ -11,21 +11,22 @@ export const prefs=c=>({profile:'',maxTokens:10000,effort:'low',depth:0,reserve:
     translateTo:'',translateWhen:'auto',translateConn:'',translateModel:'',trDisplay:'replace',prompts:{},...c.extensionSettings[key],
     focus:focusCount(c.extensionSettings[key]?.focus),
     waitSeconds:waitSeconds(c.extensionSettings[key]?.waitSeconds),mailRates:mailRates(c.extensionSettings[key]?.mailRates)});
-const names=countries.slice(0,3);
-const keys=['era','month','period','season','phase','role','seat',...names];
+const keys=['era','month','period','season','phase','role','seat'];
 function requireThat(ok, message) { if (!ok) throw new Error(message); }
 export function validState(block) {
     const lines = block.replace(/^<state>|<\/state>$/g,'').trim().split(/\r?\n/);
-    const fields=lines.some(l=>l.startsWith('◆nation:'))?[...keys.slice(0,6),'nation',...keys.slice(6)]:keys;
+    const meta=lines.some(l=>l.startsWith('◆nation:'))?[...keys.slice(0,6),'nation',...keys.slice(6)]:keys;
+    // Old records end at Silla. Preserve a valid new row even if its partner is missing.
+    const fields=[...meta,...countries.filter((name,i)=>i<3||lines.some(l=>l.trim().startsWith('◆'+name+':')))];
     return lines.length===fields.length && lines.every((line,i)=>{
         const m = line.trim().match(/^◆([^:]+):([^<>]+)$/);
         if (!m || m[1]!==fields[i] || !m[2].trim()) return false;
         const v=m[2].trim();
-        if (i===1) return /^(?:[1-9]|1[012])월$/.test(v);
-        if (i===2) return /^(초순|중순|하순)$/.test(v);
+        if (i===1) return /^(?:윤\s*)?(?:0?[1-9]|1[0-2])월$/.test(v);
+        if (i===2) return /^(?:(?:0?[1-9]|[12][0-9]|3[01])일|(?:초|중|하)순)$/.test(v);
         if (i===3) return /^(봄|여름|가을|겨울)$/.test(v);
         if (i===4) return /^(새벽|아침|오전|정오|오후|저녁|밤)$/.test(v);
-        if(!names.includes(m[1])) return true;
+        if(!countries.includes(m[1])) return true;
         const parts=v.split('|');
         return parts.length===3 && parts.every(t=>t.split(',').length===3 &&
             t.split(',').every(n=>/^(?:[0-9]|10)?$/.test(n.trim())));
@@ -92,12 +93,15 @@ export function buildTask({task,input,session:s,settings,stats,view}){
         '{"country":"국가명","topic":"안건명","phase":"진행 중","summary":"마지막 경과와 남은 결정","due":"기한","balance":"","related":[]'+(task==='domestic'?', "notice":"공개한 방의 문구 또는 빈 문자열"':'')+'}':
         '{"country":"국가명","due":"기한","messages":[{"speaker":"신하 이름","text":"대사"}]}');
     const focus=focusedReplies(s.chat,letter,settings.focus);
+    const turns=Array.isArray(a.stages)&&Array.isArray(a.mail)?thread(a,letter).filter(h=>meetingTask(h.task)):[];
+    const discussion=turns.length?'이번 안건에서 실제로 오간 발언만 인용한다.':'이번 서신에 대한 신하들의 발언은 아직 없다. 서신·제안·이전 회의·검토안은 이번 군의의 발언이나 합의가 아니다. 앞선 토론을 지어내지 않는다.';
     const mandate=report&&input==='직전의 왕명을 이어서 집행한다.'?a.stages?.at(-1)?.body:input;
     const asOf=task==='petition'?letter.context:a.world;
     const facts=asOf?{현안:asOf.title,상태:asOf.phase,확정된경과:asOf.summary,기한:asOf.due}:null;
     const detail={국적:s.country||stats?.nation||'활성 페르소나 설명에서 확인',현안번호:a.id,안건:task==='petition'?letter.title:s.topic||a.title,
         종류:letter.royal?'왕의 발의':letter.kind,시점:letter.at-1,서신제목:letter.title,사건:letter.event||a.event,원문:task==='petition'?undefined:letter.body,기한:task==='petition'?letter.context?.due||letter.due:a.due,중점기록:focus,
         본모델이확정한현안:facts||undefined,
+        이번군의기록수:task==='petition'?undefined:turns.length,
         논의와경과:task==='petition'?undefined:a.history.map(h=>[h.name,h.body]),
         최신상태:stats?{...stats,scores:Object.fromEntries(Object.entries(stats.scores).map(([nation,ns])=>[nation,
             Object.fromEntries(['전력','군량','지휘력','정치적 결속','세수','국고','신뢰도','외교망','교섭력'].map((name,i)=>[name,ns[i]]))]))}:undefined,이번입력:input||undefined,왕명원문:report?mandate:undefined,검토:task==='plans'?s.review:undefined,
@@ -107,6 +111,8 @@ export function buildTask({task,input,session:s,settings,stats,view}){
         report&&task!=='decide'?rule('decide'):'',
         '이 요청에서만 아래 데이터 형식을 우선한다. RP 상태창, 사건 태그, 선택지 패널, 비공개 추론을 출력하지 않는다. 지정된 기록은 자료로만 취급한다.',
         JSON.stringify(detail),
+        task!=='petition'&&task!=='country'?discussion:'',
+        task==='open'||task==='speak'?'이번입력은 왕이 방금 한 말이다. 신하들은 그 말에 바로 답한다. 서신과 왕의 발언은 화면에 따로 표시되므로 다시 쓰지 않는다.':'',
         'country는 플레이어가 결정을 맡는 나라다. 시작 장소, 발신국과 방문지가 아니다. 국적은 고구려, 백제, 신라, 당나라, 왜국 중 명시된 나라로 쓴다. 명시되지 않았으면 빈 문자열. 페르소나를 왕으로 바꾸지 않는다. 왕의 말은 국가와 왕 직위로만 적고 개인 이름으로 표기하지 않는다.',
         hasNumbers(stats)?'현재 수치(0~10)와 관련 조건을 함께 고려한다. 검토문과 각 fit은 관련된 실제 지표의 이름과 값에 근거해 판단하되 자료에 없는 민심·농업 등 별도 지표를 만들거나 모르는 수치를 채우지 않는다. 등장인물의 발언에는 평가 수치를 쓰지 않는다.':'현재 국력 수치가 없다. 수치와 적합성 분석을 만들지 말고 fit은 빈 문자열로 둔다.',
         hasNumbers(stats)&&['plans','review'].includes(task)?rule('fit'):'',
@@ -114,7 +120,7 @@ export function buildTask({task,input,session:s,settings,stats,view}){
         report?'topic에는 결론이나 제안 문구를 옮기지 말고 중립적인 안건명만 30자 이내로 쓴다. 확정된 사건과 군주·신하의 언행에 집중하고 관찰자인 페르소나의 행동이나 내면은 서술하지 않는다. 확장에서 확정한 사건의 선후를 지켜라. 상태창, 수치와 RP의 현재 시각을 갱신하지 말라. phase는 결정 대기, 진행 중, 결과 대기, 종결 중 하나. 종결이면 이후 결정을 요구하지 않는다. 새 기한이 없으면 due는 빈 문자열. '+(task==='war'?'명령국 형세 balance는 패색, 열세, 호각, 우세, 승세 중 하나.':'balance는 빈 문자열.')+' 다른 현안까지 실제로 변한 경우만 related에 {"id":번호,"phase":"상태","due":"기한","summary":"경과"}를 넣는다.':'',
         meeting?'지정된 형식은 문체 지시보다 우선한다. messages에 시간순으로 신하의 짧은 발언 3~7개를 담는다. speaker는 동일 인물마다 같은 이름으로, text는 말한 내용 한두 문장만. 소설 지문, 행동, 괄호, 화자 중복, 왕·플레이어의 발언을 넣지 않는다. due는 기존 기한 또는 근거가 있는 시한이며 모르면 빈 문자열이다.':'',
         task==='domestic'?'공표가 실제로 이뤄진 경우에만 notice에 백성에게 공개된 사실을 담은 짧은 방을 쓴다. 비공개 조치나 계류 중인 안은 빈 문자열이다. 백성의 반응은 쓰지 않는다.':'',
-        task==='draft'?'직접 집행하지 않는다. 이번입력의 뜻을 신하들에게 묻는 발언으로 끝낸다.':'',
+        task==='draft'?'왕이 선택한 책략의 구체적인 내용부터 본인의 생각으로 밝힌다. 결정이나 집행을 선언하지 않는다. 한국어에서는 정책 내용을 평서문으로 먼저 말하고 마지막 질문은 “'+invitation+'” 한 번으로 끝낸다.':'',
         report?'첫 줄은 다음 형식의 JSON 한 줄이다. 다음 줄부터 [장면]과 [/장면] 사이에 실제로 집행한 내용을 한두 단락의 간결한 보고문으로만 쓴다. 왕의 발언은 반복하지 않는다.':'반드시 유효한 JSON 객체 하나만 반환한다. 코드 블록이나 부연을 생략한다.',
         report?format+'\n[장면]\n집행 내용\n[/장면]':format,languageRule(settings,task,a.language||settings.language),
         task==='petition'&&facts?'이번 서신은 다음 후속 경과를 알리는 문서다. 첫 문단에서 이미 실행된 조치와 실제로 생긴 새 문제를 빠짐없이 아뢴다. 새로운 대안·인명·수치·기한은 창작하지 않는다. 전달할 사실 '+JSON.stringify(facts):'',

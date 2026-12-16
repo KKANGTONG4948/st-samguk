@@ -1,13 +1,66 @@
 import assert from 'node:assert/strict';
 import { replay,append,worldPrompt,prepareInsert,commit,prepareDiscard,receive,stageInjection,getStore } from './ledger.js';
-import { budget,prefs,parseAnswer,buildTask } from './council.js';
+import { budget,prefs,parseAnswer,buildTask,latest } from './council.js';
 import { parseTranslation,renderText } from './language.js';
+import { openingLine,invitationText } from './flow.js';
+{
+ const statement='먼저 사흘 치를 풀고 장부는 그사이 맞추겠소.';
+ const question='난 이렇게 생각하는데 경들은 어떻소?';
+ assert.equal(openingLine({kind:'상소',body:'상소 원문'}),'이 안건을 논의해 보시오.');
+ assert.equal(openingLine({royal:true,body:statement}),statement);
+ assert.equal(invitationText(statement,'Korean'),statement+'\n'+question);
+ assert.equal(invitationText(statement+question+' '+question,'한국어'),statement+'\n'+question);
+ assert.equal(invitationText(question,'ko'),'');
+ assert.equal(invitationText('What do you think?','English'),'What do you think?');
+}
 const chat=()=>({chat:[{mes:'첫 장면',send_date:'640'}],chatMetadata:{script_injects:{samguk_event_contract:{value:'on'}}},extensionSettings:{},saveMetadata:async()=>true});
 const propose=(c,title)=>append(c,{kind:'proposal',country:'백제',letter:{kind:'제안',title,due:'',event:'DOMESTIC'}}).n;
 const scene=(c,id,task,txt,report,related)=>append(c,{kind:'scene',id,country:'백제',task,name:task,beats:[txt,txt+' 끝'],report,related,due:'오늘'}).n;
 const preview=(c,id,n)=>prepareInsert(c,id,n,replay(c).version);
 const send=async(c,id,n)=>{const op=preview(c,id,n);assert.ok(op);await commit(c,op.temp)};
 const post=(c,text)=>{c.chat.push({mes:text,send_date:String(c.chat.length)});return receive(c,c.chat.length-1)};
+{
+ const c=chat();
+ c.chatMetadata.script_injects.samguk_state_contract={value:'on'};
+ function read(day,month='5월'){
+  c.chat[0].mes=['<state>','◆era:영류왕 23년(640년)','◆month:'+month,'◆period:'+day,'◆season:여름','◆phase:아침','◆role:상인','◆nation:고구려','◆seat:고구려 → 평양성 → 시전','◆고구려:9,7,8|6,8,7|5,4,6','◆백제:8,7,7|8,8,7|7,8,7','◆신라:6,7,8|7,6,6|8,8,8','</state>'].join('\n');
+  return latest(c);
+ }
+ for(const d of [...Array.from({length:31},(_,i)=>(i+1)+'일'),'01일','초순','중순','하순']){
+  const state=read(d);assert.equal(state.date,'영류왕 23년(640년) 5월 '+d);assert.equal(state.nation,'고구려');assert.equal(state.scores.고구려[1],7);
+ }
+ assert.equal(read('12일','윤5월').date,'영류왕 23년(640년) 윤5월 12일');
+ const legacy=c.chat[0].mes;
+ const tang='◆당나라:10,9,8|7,6,5|4,3,2',wa='◆왜국:1,2,3|4,5,6|7,8,9';
+ function withRows(...rows){
+  c.chat[0].mes=legacy.replace('◆nation:고구려','◆nation:왜국').replace('</state>',[...rows,'</state>'].join('\n'));
+  return latest(c);
+ }
+ const stats=withRows(tang,wa);
+ assert.equal(stats.nation,'왜국');
+ assert.deepEqual(Object.keys(stats.scores),['고구려','백제','신라','당나라','왜국']);
+ assert.deepEqual(stats.scores.당나라,[10,9,8,7,6,5,4,3,2]);
+ assert.deepEqual(stats.scores.왜국,[1,2,3,4,5,6,7,8,9]);
+ const mail={kind:'상소',at:1,title:'현안'},item={id:1,title:'현안',history:[],stages:[]};
+ for(const task of ['petition','open','plans','review','domestic','war','diplomacy']){
+  const prompt=buildTask({task,input:'논의하시오.',session:{item,mail,chat:c.chat,country:'왜국'},settings:prefs(c),stats,view:replay(c)});
+  const row=JSON.parse(prompt.split('\n').find(l=>l.startsWith('{"국적"')));
+  assert.equal(row.국적,'왜국');
+  for(const [name,scores] of Object.entries(stats.scores))assert.deepEqual(Object.values(row.최신상태.scores[name]),scores);
+ }
+ assert.equal(withRows().scores.왜국,undefined);
+ assert.equal(withRows(wa).scores.당나라,undefined);
+ assert.equal(withRows(tang).scores.당나라[0],10);
+ assert.equal(withRows(tang,wa.replace('1,2,3','0,,3')).scores.왜국[1],null);
+ for(const bad of [[wa,tang],[tang,tang],[tang,wa.replace('1,2,3','11,2,3')]])assert.equal(withRows(...bad),null);
+ withRows(tang,wa);
+ delete c.chatMetadata.script_injects.samguk_state_contract;
+ assert.equal(latest(c),null);
+ c.chatMetadata.script_injects.samguk_state_contract={value:'on'};
+ console.log('PASS five nations, all 45 scores across seven tasks, missing and invalid data, legacy and state-off');
+ for(const d of ['','0일','32일','-1일','1.5일','순','15'])assert.equal(read(d),null);
+}
+console.log('PASS exact days, legacy periods and invalid day rejection');
 // The same setting drives petitions and council requests, including legacy records.
 {
  const c=chat(),saved=c.extensionSettings.samgukRoyalSettings={};
