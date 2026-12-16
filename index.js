@@ -1,3 +1,4 @@
+import {routes,reportNames,category,mailTitle,meetingTask,thread,describe,suggestion,linesOf,messageFields} from './flow.js';
 import * as host from '../../../../script.js';
 import {sourceFields,renderText} from './language.js';
 import {prepareInsert,prepareDiscard,commit,persist,changeInjection} from './ledger.js';
@@ -32,7 +33,9 @@ function input(label,val,rows=3){
     x.placeholder=label;return x;
 }
 function row(...parts){const r=node('div','sgc-row');r.append(...parts);return r;}
+let dialogBack;
 function close(){
+    if(popup.open)popup.close();
     document.querySelector('dialog.sgc-confirm')?.close();
     active?.abort();
     active=null;
@@ -42,11 +45,12 @@ function close(){
 }
 function dismiss(){notice?.remove();notice=null;}
 function tell(message){
-    const msg=dialog.querySelector('.sgc-status');
+    const msg=(popup.open?popup:dialog).querySelector('.sgc-status');
     if(msg && dialog.open)msg.textContent=message;
     else window.toastr?.warning(message);
 }
 function sheet(title,sub='삼국시대',stamp='王命'){
+    dialog.classList.remove('sgc-meeting','sgc-public');dialogBack=()=>leave(close);
     currentView=node('div','sgc-body');
     const h=node('header');
     const x=btn('×',()=>leave(close),'sgc-x');x.setAttribute('aria-label','닫기');
@@ -66,19 +70,12 @@ function footer(...buttons){
 function label(caption,control){
     const el=node('label','sgc-line');el.append(node('span','',caption),control);return el;
 }
-function choose(values,value){
-    const el=node('select');
-    for(const [k,s] of values)el.add(new Option(s,k));
-    el.value=value;
-    if(el.selectedIndex<0)el.selectedIndex=0;
-    return el;
-}
 function disclosure(text,content){
     const d=node('details'); d.append(node('summary','',text),content);return d;
 }
 
 
-dialog.addEventListener('cancel',e=>{e.preventDefault();leave(close)});
+dialog.addEventListener('cancel',e=>{e.preventDefault();if(active)leave(close);else if(!saving)dialogBack()});
 function route(title,sub,fn){
     const b=btn('',fn,'sgc-route');
     b.append(node('span','',title),node('small','',sub));return b;
@@ -111,99 +108,141 @@ async function transact(c,edit){
         return false;
     }finally{saving=false;settings?.refresh()}
 }
-function openBox(uid=0){
+function home(){
+    if(active||!enabled())return;
+    panelId=signature(context());dismiss();session=null;
+    const nation=latest(context())?.nation;
+    const body=sheet(countries.includes(nation)?nation+' 조정':'조정','삼국시대','朝廷');
+    body.append(route('서신함','書函',()=>openBox()),route('왕명 집행','王命',ordersView));
+    dialogBack=close;
+}
+function ordersView(){
+    if(!usable())return close();
+    session=null;
+    const body=sheet('왕명 집행','삼국시대','命');
+    for(const [key,name] of Object.entries(routes)){
+        body.append(route(name,{domestic:'內政',war:'戰爭',diplomacy:'外交'}[key],()=>propose(key)));
+    }
+    headerTool('돌아가기',home);dialogBack=home;
+}
+function openBox(uid){
     if(active||!enabled())return;
     dismiss();panelId=signature(context());session=null;
     const view=replay(context());
-    if(uid&&view.letters.some(m=>m.uid===uid))return selectMail(uid,true);
-    const count=[...view.cases.values()].filter(i=>!i.transferred&&i.phase!=='종결').length;
-    const body=sheet('서신함','삼국시대','王命');
-    body.append(node('div','sgc-banner','미결 '+count+'건'));
+    if(uid&&view.letters.some(m=>m.uid===uid))return selectMail(uid,close);
+    const body=sheet('서신함','삼국시대','書');
     if(!view.letters.length)body.append(node('p','sgc-hint','아직 도착한 서신이 없습니다.'));
     for(const m of [...view.letters].reverse()){
-        const item=view.cases.get(m.id);
-        const title=m.kind+'　'+m.title;
-        const sub='#'+m.id+' · '+item.phase+' · '+(item.due||'기한 미확인');
-        const link=route(title,sub,()=>selectMail(m.uid,true));
-        if(item.phase==='종결')link.classList.add('sgc-past');
+        const a=view.cases.get(m.id),{awaiting,tail,newest}=describe(a,m);
+        const title=mailTitle(m)+'　'+m.title;
+        const phase=awaiting?'집행 완료 · 삽입 대기':tail?.report?'삽입됨':!newest?'이전 서신':a.phase;
+        const link=route(title,[m.royal?routes[category(m)]:'',phase,!tail?.report&&m.due].filter(Boolean).join(' · '),()=>selectMail(m.uid,openBox));
+        if(!awaiting&&(!newest||a.phase==='종결'))link.classList.add('sgc-past');
         body.append(link);
     }
-    footer(btn('제안',propose,'sgc-gold'));
+    footer(btn('돌아가기',home),btn('제안',()=>propose(),'sgc-gold'));
+    dialogBack=home;
 }
-function propose(){
-    const body=sheet('제안','국정 안건','議'),field=input('무엇을 논의하시겠습니까?','',5);
-    body.append(field,node('p','sgc-hint','제안하면 본 RP에 미결 현안으로 전달됩니다.'));
-    footer(btn('취소',()=>openBox()),btn('제안하기',()=>{
+function propose(type){
+    const royal=!!type,back=royal?ordersView:openBox;
+    const body=sheet(royal?routes[type]:'제안',royal?'왕명 집행':'국정 안건',royal?'命':'議');
+    const field=input(royal?'왕의 발언':'제안할 내용','',5);
+    field.maxLength=1200;
+    body.append(field);
+    if(!royal)body.append(node('p','sgc-hint','제안하면 본 RP에 미결 현안으로 전달됩니다.'));
+    dialogBack=back;
+    footer(btn('돌아가기',back),btn(royal?'명령 하달':'제안하기',()=>{
         if(!usable())return close();
-        if(!field.value.trim()||unsafe(field.value))return tell('안건을 일반 문장으로 적어 주세요.');
-        const c=context(),nation=latest(c)?.nation;
-        const op=append(c,{kind:'proposal',country:countries.includes(nation)?nation:'',letter:{id:0,kind:'제안',title:field.value.trim(),event:'DOMESTIC',due:''}});
-        save();selectMail(op.n,false);
+        const value=field.value.trim(),c=context(),nation=latest(c)?.nation;
+        if(!value||unsafe(value))return tell('일반 문장으로 적어 주세요.');
+        const event=(type||'domestic').toUpperCase();
+        const title=royal&&value.length>32?value.slice(0,31)+'…':value;
+        const letter={id:0,kind:'제안',title,event,due:'',...(royal?{royal,type,body:value}:{})};
+        const submit=country=>{
+            const op=append(c,{kind:'proposal',country,letter});
+            save();selectMail(op.n,back);
+        };
+        if(countries.includes(nation))return submit(nation);
+        if(!royal)return submit('');
+        // Resolve nationality before creating a private royal motion, with no state prompt required.
+        session={item:{id:0,title,history:[],stages:[]},mail:letter,topic:title,country:'',version:replay(c).version};
+        run('country','',data=>submit(data.country));
     },'sgc-gold'));
 }
-function selectMail(uid,open){
+function selectMail(uid,back){
     if(!usable())return close();
     const view=replay(context()),mail=view.letters.find(x=>x.uid===uid);
     if(!mail)return openBox();
-    const item=view.cases.get(mail.id),state=latest(context()),country=countries.includes(state?.nation)?state.nation:item.country||'';
-    session={item,mail,country,topic:item.title,cache:cacheVersion,plans:null,review:'',version:view.version};
+    const item=view.cases.get(mail.id),state=latest(context()),country=item.country||(countries.includes(state?.nation)?state.nation:'');
+    session={item,mail,country,topic:mail.title,cache:cacheVersion,plans:null,review:'',version:view.version,back,unsent:''};
+    const {awaiting,tail}=describe(item,mail);
+    if(awaiting)return stageView(item.stages.indexOf(tail));
     detail();
-    if(open&&mail.kind!=='제안'&&!mail.body)run('petition');
+    if(mail.kind!=='제안'&&!mail.body&&!mail.reopened)run('petition');
 }
-function reloadSession(){
+function reloadSession(invalidate=true){
     const view=replay(context()),s=session;
-    s.mail=view.letters.find(m=>m.uid===s.mail.uid);s.item=view.cases.get(s.mail.id);s.topic=s.item.title;
-    s.version=view.version;s.review='';s.plans=null;s.plansTr=null;s.reviewTr=null;s.cache=cacheVersion;
+    s.mail=view.letters.find(m=>m.uid===s.mail.uid);s.item=view.cases.get(s.mail.id);s.topic=s.mail.title;
+    s.version=view.version;
+    if(invalidate){s.review='';s.plans=null;s.plansTr=null;s.reviewTr=null;s.cache=cacheVersion}
+}
+function headerTool(label,fn){
+    const h=dialog.querySelector('header');
+    h.classList.add('sgc-with-review');h.append(btn(label,fn,'sgc-link sgc-review'));
+}
+function mailValue(m,key){
+    return shown(m,session.item.translations.get(m.source),key);
 }
 function detail(){
     const s=session,a=s.item,m=s.mail,letter=m.kind!=='제안'&&!m.reopened;
-    const body=sheet(m.kind,'서신함 · #'+a.id,m.kind==='국서'?'國書':m.kind==='밀서'?'密書':m.kind==='교지'?'敎旨':letter?'上疏':'議');
+    const {newest,locked,tail,solo,records}=describe(a,m);
+    const stamp=m.royal?'王命':m.followType?{domestic:'內報',war:'戰報',diplomacy:'外報'}[m.followType]:
+        ({국서:'國書',밀서:'密書',교지:'敎旨',상소:'上疏'}[m.kind]||'議');
+    const body=sheet(mailTitle(m),[s.country,m.royal?routes[category(m)]:'서신함'].filter(Boolean).join(' · '),stamp);
     const src=letter&&m.body?sourceFields('petition',m):{title:m.title},tr=a.translations.get(m.source);
-    body.append(node('h3','sgc-issue',shown(src,tr,'title')));
-    if(!letter&&!a.world&&!a.through){
+    const back=()=>leave(s.back);
+    dialogBack=back;
+    headerTool('서신함',()=>leave(openBox));
+    if(m.royal){
+        body.append(node('p','sgc-sender',s.country+' 왕이 말했다.'),node('div','sgc-text sgc-edict','“'+m.body+'”'));
+    }else body.append(node('h3','sgc-issue',shown(src,tr,'title')));
+    if(!m.royal&&m.kind==='제안'&&!a.world&&!a.through){
         body.append(node('p','sgc-hint','구버전 제안 · 현재 본 RP에 전달되지 않습니다.'),btn('미결 현안으로 등록',()=>{
             if(!usable()||busy()||active||replay(context()).version!==s.version)return tell('응답이 끝난 뒤 서신함에서 다시 열어 주세요.');
-            append(context(),{kind:'registerProposal',id:a.id});
-            save();reloadSession();detail();
+            append(context(),{kind:'registerProposal',id:a.id});save();reloadSession();detail();
         },'sgc-link'));
     }
-    if(letter){
-        if(m.body)body.append(node('div','sgc-text',shown(src,tr,'body')));
+    if(letter||m.reopened){
+        if(m.body)body.append(node('div','sgc-text',mailValue(m,'body')));
         else body.append(btn('서신 펼치기',()=>run('petition'),'sgc-gold'));
-        if(m.author)body.append(node('p','sgc-sender',shown(src,tr,'author')));
-        if(m.body)translationTools(body,src,tr,m.source,detail);
-        if(m.body&&m.context&&a.mail.at(-1)===m)body.append(btn('후속 서신 다시 작성',()=>run('petition'),'sgc-link'));
+        if(m.author)body.append(node('p','sgc-sender',mailValue(m,'author')));
+        if(m.body&&letter)translationTools(body,src,tr,m.source,detail);
+        const prior=m.previous?disclosure('앞서 내린 왕명',node('div','sgc-text',m.previous)):null;
+        if(prior)body.append(prior);
+        if(m.body&&m.context&&newest&&!tail)(prior||body).append(btn('후속 서신 다시 작성',()=>run('petition'),'sgc-link'));
     }
-    const newest=a.mail.at(-1);
-    if(newest.uid!==m.uid)body.append(route('최근 서신 · '+newest.title,newest.kind,()=>selectMail(newest.uid,true)));
-    body.append(node('h4','','현재 경과 · '+a.phase),node('p','sgc-hint','기한　'+(a.due||'판단 전')));
-    if(a.summary)body.append(node('div','sgc-text',a.summary));
-    const tail=a.stages.at(-1);
-    if(tail)body.append(btn('진행 기록 · '+a.stages.length+'단계  〉',()=>stageView(),'sgc-link'));
-    if(a.phase==='종결'||newest.uid!==m.uid||letter&&!m.body){
-        bottom(footer(),'서신함',inbox,newest.uid===m.uid?tail:null);
-        return;
+    if(!newest)body.append(route('최근 서신 · '+a.mail.at(-1).title,mailTitle(a.mail.at(-1)),()=>selectMail(a.mail.at(-1).uid,openBox)));
+    if(!m.royal||tail)body.append(node('p','sgc-hint',[tail?.report?(tail.end>a.through?'집행 완료 · 삽입 대기':'삽입됨'):newest?a.phase:'이전 서신',newest?a.due:m.due].filter(Boolean).join(' · ')));
+    if(tail?.report||locked&&records.length){
+        body.append(btn('진행 기록  〉',()=>stageView(a.stages.indexOf(tail)),'sgc-link'));
     }
-    if(tail?.task==='draft')body.append(btn('왕명 집행  〉',()=>stageView(),'sgc-link'));
-    else body.append(btn('명령 내리기  〉',()=>ordersView(),'sgc-link'));
-    toolbar(detail);
-    const f=footer(btn('군의',callCouncil),btn('책략',()=>plans(detail),'sgc-gold'),btn('직접 작성',()=>write(detail)));
-    bottom(f,'서신함',inbox,tail);
+    if(locked||letter&&!m.body){bottom(footer(),'돌아가기',back,!tail?.report?tail:null);return}
+    if(tail?.task==='draft')body.append(btn('기존 왕명 보기  〉',()=>stageView(a.stages.indexOf(tail)),'sgc-link'));
+    const f=footer(btn('군의',callCouncil,solo?'sgc-gold':''));
+    if(!solo)strategyToggle(f,false);
+    bottom(f,'돌아가기',back,tail);
 }
-function callCouncil(){
-    const body=sheet('군의 소집',session.item.title,'軍議');
-    const agenda=input('논의할 안건을 적어 주세요.',session.agenda??session.topic,4);
-    agenda.oninput=()=>{session.agenda=agenda.value};
-    body.append(node('h4','','논의할 안건'),agenda);
-    footer(btn('돌아가기',detail),btn('소집하기',()=>{
-        session.topic=agenda.value.trim()||session.item.title;
-        run('open');
-    },'sgc-gold'));
+function callCouncil(after){
+    const s=session,{tail,locked}=describe(s.item,s.mail);
+    if(locked)return;
+    if(tail&&meetingTask(tail.task)){
+        stageView(s.item.stages.indexOf(tail));after?.();
+    }else run('open','',after);
 }
 function leave(next){
     const a=session?.item;
     if(saving)return;
-    if(!usable()||!a?.stages.length||a.through>(a.offset||0))return next();
+    if(!usable()||!a?.stages.length||a.through>(a.offset||0)||a.stages.at(-1).report||session.mail.uid!==a.mail.at(-1)?.uid)return next();
     // A late completion must not add a new stage under the discard confirmation.
     if(active){active.abort();active=null;detail()}
     const ask=node('dialog','sgc-confirm');
@@ -224,12 +263,6 @@ function leave(next){
     ask.append(row(yes,no));document.body.append(ask);
     ask.onclose=()=>ask.remove();ask.showModal();no.focus();
 }
-function inbox(){leave(()=>openBox())}
-function toolbar(back){
-    const h=dialog.querySelector('header');
-    h.classList.add('sgc-with-review');
-    h.append(btn('ⓘ 책략 검토',()=>review(back),'sgc-link sgc-review'));
-}
 function bottom(f,caption,back,stage){
     const links=node('div','sgc-links');
     links.append(btn(caption,back,'sgc-link'));
@@ -240,7 +273,7 @@ function bottom(f,caption,back,stage){
     }
     f.append(links);
 }
-async function insertStage(stage){
+async function insertStage(stage,auto=false){
     if(!usable()||!session||active||saving||busy()||settings?.busy())return;
     const s=session,c=context(),stamp=JSON.stringify(prefs(c)),ac=active=new AbortController();
     const candidate=prepareInsert(c,s.item.id,stage.uid,s.version);
@@ -258,48 +291,161 @@ async function insertStage(stage){
         await commit(c,candidate.temp);
         if(!usable()||session!==s)return;
         active=null;settings?.refresh();
-        if(candidate.finish)openBox();
+        if(candidate.finish||stage.report){
+            close();window.toastr?.success('주입 관리에 반영했습니다.');return;
+        }
         else{
             reloadSession();
-            stageView(session.item.stages.findIndex(h=>h.uid===stage.uid));
+            if(stage.mailUid&&stage.mailUid!==session.mail.uid)detail();else stageView();
         }
         tell('주입 관리에 반영했습니다.');
-    }catch(e){if(active===ac)tell(e.message)}
+     }catch(e){
+        if(active===ac){
+            if(auto&&session===s&&usable())stageView();
+            tell(e.message);
+        }
+    }
     finally{saving=false;if(active===ac)active=null;controls.forEach(b=>b.disabled=false)}
 }
-function stageView(index=session.item.stages.length-1){
-    const a=session.item,h=a.stages[index];
-    if(!h)return detail();
-    const last=index===a.stages.length-1,r=h.report,order=h.task==='draft';
-    const back=()=>stageView(index);
-    const title=r?routes[r.type][0]+(r.phase==='종결'?' 결과':' 보고'):order?'왕명':h.task==='open'?'군의':h.name;
-    const body=sheet(title,a.title,r?'報':order?'命':'軍議');
-    const nav=node('div','sgc-nav');
-    const previous=btn('〈 이전',()=>stageView(index-1),'sgc-link'),next=btn('다음 〉',()=>stageView(index+1),'sgc-link');
-    previous.disabled=!index;next.disabled=last;
-    nav.append(previous,node('span','',(index+1)+' / '+a.stages.length+' 단계'),next);body.append(nav);
-    if(r)body.append(node('h4','',r.phase+(r.balance?' · '+r.balance:'')));
-    const orig={body:h.body,...(r?{summary:r.summary}:{})},tr=a.translations.get(h.uid);
-    body.append(node('div','sgc-text',shown(orig,tr,'body')));
-    if(r)body.append(node('p','sgc-hint',shown(orig,tr,'summary')));
-    translationTools(body,orig,tr,h.uid,back);
-    let f;
-    if(!last||r?.phase==='종결'||a.world?.phase==='종결'){
-        f=footer();
-    }else{
-        toolbar(back);
-        if(order)f=footer(btn('집행과 보고',()=>ordersView(true),'sgc-gold'));
-        else if(r)f=footer(btn('군의',callCouncil),btn('책략',()=>plans(back)),btn('명령 내리기',()=>order(r.type)));
-        else f=footer(btn('설전',()=>run('debate')),btn('책략',()=>plans(back),'sgc-gold'),btn('왕의 발언',()=>write(back,true)));
+function bubble(list,who,value,kind='',note=''){
+    const line=node('div','sgc-bubble '+kind),text=node('div'),tag=node('b','',who);
+    if(!kind){
+        const names=list._names??=new Map();
+        if(!names.has(who))names.set(who,names.size%5);
+        line.classList.add('sgc-color'+names.get(who));
     }
-    bottom(f,'현안으로',detail,h);
+    if(note)tag.append(node('small','',note));
+    const badge=node('span','sgc-badge',kind==='sgc-king'?'王':kind==='sgc-brief'?'報':Array.from(who)[0]);
+    badge.setAttribute('aria-hidden','true');
+    text.append(tag,node('div','sgc-said',value));line.append(badge,text);list.append(line);
 }
-function put(action){
-    if(!usable()||!session)return close();
-    if(!session.country)return run('country',action);
-    if(busy()||saving||active||replay(context()).version!==session.version)return tell('현안이 변경됐거나 처리 중입니다.');
-    if(unsafe(action)||!action.trim()||!speech(session.country,action))return tell('일반 문장으로 적어 주세요.');
-    record('draft',{country:session.country,text:action,manual:true},'');
+function threadHeading(body){
+    const state=latest(context());
+    const date=[state?.date,session.country].filter(Boolean).join(' · ');
+    body.append(node('div','sgc-ink',date));
+}
+function addExchange(parent,h,back){
+    const tr=session.item.translations.get(h.uid);
+    if(h.speakers){
+        const lines=linesOf(h),source=messageFields(lines.filter(m=>!m.king));
+        let i=0;
+        for(const line of lines)bubble(parent,line.speaker,line.king?line.text:shown(source,tr,'line'+i++),line.king?'sgc-king':'');
+        translationTools(parent,source,tr,h.uid,back);
+    }else{
+        const src={body:h.body};
+        parent.append(node('div','sgc-text',shown(src,tr,'body')));
+        translationTools(parent,src,tr,h.uid,back);
+    }
+    // Previously approved cumulative insertion still works at any earlier stopping point.
+    const mark=node('div','sgc-break');
+    if(h.end>session.item.through)mark.append(btn('여기까지 삽입',()=>insertStage(h),'sgc-link'));
+    parent.append(mark);
+}
+function meeting(h,appendOnly=false){
+    const s=session,a=s.item,m=s.mail;
+    const {records,locked,tail}=describe(a,m);
+    const last=h===tail;
+    const index=a.stages.indexOf(h);
+    const old=appendOnly&&dialog.querySelector('.sgc-thread');
+    let body,list,offset;
+    if(old){
+        body=currentView;list=old;offset=list.children.length;
+        dialog.querySelector('footer')?.remove();tell('');
+    }else{
+        body=sheet('군의',s.country,'軍議');
+        dialog.classList.add('sgc-meeting');
+        dialogBack=detail;
+        const arrow=btn('〈',detail,'sgc-link sgc-back');arrow.setAttribute('aria-label','현안으로 돌아가기');
+        dialog.querySelector('header').prepend(arrow);
+        headerTool('ⓘ 책략 검토',review);
+        threadHeading(body);
+        list=node('div','sgc-thread');list.setAttribute('role','log');list.setAttribute('aria-label','군의 발언');
+        body.append(list);
+        if(m.followType==='domestic')bubble(list,'내정 보고',mailValue(m,'body'),'sgc-brief',mailValue(m,'author'));
+        else if(m.royal&&!records[0]?.royalLine)bubble(list,s.country+' 왕',m.body,'sgc-king');
+    }
+    for(const part of old?[h]:records.slice(0,records.indexOf(h)+1)){
+        if(meetingTask(part.task))addExchange(list,part,()=>stageView(index));
+    }
+    if(locked||!last){
+        const f=footer();
+        if(tail?.report)f.firstChild.append(btn('집행 기록 〉',()=>stageView(a.stages.indexOf(tail)),'sgc-link'));
+        bottom(f,'현안으로',detail,h);
+    }else{
+        const f=footer(),bar=f.firstChild;
+        const tools=node('div','sgc-meeting-tools');
+        tools.append(btn('회의 지속 〉',()=>run('debate'),'sgc-link'));
+        f.prepend(tools);
+        bar.classList.add('sgc-speech');
+        const field=input('왕의 발언 입력',s.unsent,1);
+        field.maxLength=2000;
+        const send=btn('전송',()=>{
+            if(field.value.trim())run('speak',field.value.trim());
+        },'sgc-red');
+        field.oninput=()=>{
+            s.unsent=field.value;
+            send.disabled=!field.value.trim();
+            field.style.height='auto';field.style.height=Math.max(44,field.scrollHeight+2)+'px';
+        };
+        field.onkeydown=e=>{if(!e.isComposing&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();send.click()}};
+        bar.append(field,send);field.oninput();
+        strategyToggle(f,true);
+        bottom(f,'현안으로',detail,h);
+    }
+    if(old&&list.children[offset]){
+        body.scrollTop+=list.children[offset].getBoundingClientRect().top-body.getBoundingClientRect().top-24;
+    }else if(s.scroll&&last)body.scrollTop=s.scroll;
+    body.onscroll=()=>{if(body.isConnected)s.scroll=body.scrollTop};
+}
+function stageView(index=session.item.stages.length-1,appendOnly=false){
+    const s=session,a=s.item,h=a.stages[index];
+    if(!h)return detail();
+    if(meetingTask(h.task))return meeting(h,appendOnly);
+    const back=()=>stageView(index),r=h.report,done=h.end<=a.through;
+    const body=sheet(r?(reportNames[r.type]||'집행 기록'):'왕명',s.mail.title,r?'報':'命');
+    dialogBack=detail;
+    const src={body:h.body,...(r?{summary:r.summary}:{})},tr=a.translations.get(h.uid);
+    if(r&&h.royalLine){
+        src.body=h.beats.slice(1).join('\n\n');
+        body.append(node('h4','',h.country+' 왕의 명'),node('div','sgc-text','“'+h.royalLine+'”'),node('h4','','집행 내용'));
+    }
+    body.append(node('div','sgc-text',shown(src,tr,'body')));
+    if(r&&!h.royalLine)body.append(node('p','sgc-hint',shown(src,tr,'summary')));
+    translationTools(body,src,tr,h.uid,back);
+    const prev=describe(a,s.mail).records.findLast(x=>x.uid<h.uid&&meetingTask(x.task));
+    if(prev)body.append(btn('군의 기록 〉',()=>stageView(a.stages.indexOf(prev)),'sgc-link'));
+    if(!r){
+        const f=footer();
+        if(h===a.stages.at(-1)&&!describe(a,s.mail).locked)f.firstChild.append(btn('집행',()=>run(category(s.mail),'직전의 왕명을 이어서 집행한다.'),'sgc-gold'));
+        bottom(f,'현안으로',detail,h);return;
+    }
+    const insert=btn(done?'삽입됨':'삽입',()=>insertStage(h),'sgc-gold');insert.disabled=done;
+    const f=footer(insert);
+    if(r.type==='domestic'&&h.notice){
+        const tools=node('div','sgc-meeting-tools');
+        tools.append(btn('백성들의 예상 반응 〉',()=>{
+            if(h.forecast)return forecast(index);
+            run('forecast',h.notice,data=>{
+                const c=context();
+                append(c,{kind:'forecast',id:a.id,uid:h.uid,messages:data.messages});
+                if(data.translation)append(c,{kind:'translation',id:a.id,uid:'forecast-'+h.uid,...data.translation});
+                save();reloadSession(false);forecast(index);
+            });
+        },'sgc-link'));f.prepend(tools);
+    }
+    if(done||s.back===openBox)f.append(btn('돌아가기',detail,'sgc-link'));
+}
+function forecast(index){
+    const s=session,h=s.item.stages[index],uid='forecast-'+h.uid;
+    const body=sheet('백성들의 예상 반응',s.country,'民聲');
+    dialog.classList.add('sgc-public');
+    body.append(node('div','sgc-notice',h.notice));
+    threadHeading(body);
+    const list=node('div','sgc-thread'),source=messageFields(h.forecast),tr=s.item.translations.get(uid);
+    h.forecast.forEach((m,i)=>bubble(list,m.speaker,shown(source,tr,'line'+i)));
+    body.append(list);
+    translationTools(body,source,tr,uid,()=>forecast(index));
+    dialogBack=()=>stageView(index);footer(btn('돌아가기',dialogBack,'sgc-link'));
 }
 function shown(source,tr,key){
     const p=prefs(context());
@@ -313,7 +459,7 @@ function translationTools(parent,source,tr,uid,back,update){
         if(update)update({target:p.translateTo,values});
         else{
             append(context(),{kind:'translation',id:session.item.id,uid,target:p.translateTo,values});
-            save();reloadSession();
+            save();reloadSession(false);
         }
         back();
     };
@@ -323,13 +469,14 @@ function translationTools(parent,source,tr,uid,back,update){
         const s=session,ac=active=new AbortController(),stamp=JSON.stringify(p);
         let expired=false;
         const timeout=setTimeout(()=>{expired=true;ac.abort()},p.waitSeconds*1000);
-        const controls=[...dialog.querySelectorAll('button:not(:disabled):not(.sgc-x)')];
+        const layer=popup.open?popup:dialog;
+        const controls=[...layer.querySelectorAll('button:not(:disabled):not(.sgc-x)')];
         controls.forEach(b=>b.disabled=true);
         tell('번역 중…');
         try{
             const values=await translate(context(),p,source,ac.signal);
             if(expired)throw Error('번역 시간 초과');
-            if(active!==ac||!usable()||session!==s||ac.signal.aborted||busy()||stamp!==JSON.stringify(prefs(context()))||s.version!==replay(context()).version)return;
+            if(active!==ac||!usable()||session!==s||!layer.open||ac.signal.aborted||busy()||stamp!==JSON.stringify(prefs(context()))||s.version!==replay(context()).version)return;
             saveValues(values);
         }catch{if(active===ac)tell(expired?`번역 대기 시간 ${p.waitSeconds}초를 넘겼습니다. 기존 내용을 유지합니다.`:'번역에 실패했습니다. 기존 내용을 유지합니다.')}
         finally{
@@ -338,12 +485,15 @@ function translationTools(parent,source,tr,uid,back,update){
         }
     },'sgc-link'));
     if(valid)bar.append(btn('번역 수정',()=>{
-        const body=sheet('번역 수정',p.translateTo,'譯'),boxes={};
+        const inReview=parent.closest('dialog')===popup;
+        const body=inReview?node('div','sgc-body'):sheet('번역 수정',p.translateTo,'譯'),boxes={};
+        if(inReview)popup.replaceChildren(body,node('div','sgc-status'));else dialogBack=back;
         for(const [key,value] of Object.entries(source)){
             const box=boxes[key]=input('번역문',tr.values[key]||'',value.length>90?5:2);
             body.append(node('p','sgc-hint',value),box);
         }
-        footer(btn('취소',back),btn('저장',()=>{
+        const bar=(...parts)=>inReview?body.append(row(...parts)):footer(...parts);
+        bar(btn('취소',back),btn('저장',()=>{
             if(!usable()||replay(context()).version!==session.version)return tell('기록이 변경되었습니다.');
             const values=Object.fromEntries(Object.entries(boxes).map(([k,b])=>[k,b.value.trim()]));
             if(Object.values(values).some(x=>!x))return tell('빈 번역문이 있습니다.');
@@ -352,36 +502,90 @@ function translationTools(parent,source,tr,uid,back,update){
     },'sgc-link'));
     parent.append(bar);
 }
-function write(back,speech=false){
-    const body=sheet(speech?'왕의 발언':'직접 작성',session.topic);
-    const x=input(speech?'신하들에게 건넬 말':'왕이 내릴 명을 적어 주세요.','',5);body.append(x);
-    footer(btn('돌아가기',back),btn(speech?'발언하기':'왕명 기록',()=>{
-        const v=x.value.trim();if(!v||unsafe(v))return tell('일반 문장으로 적어 주세요.');
-        if(speech)run('speak',v);else put(v);
-    },'sgc-gold'));
+const levels=['안전책 安','모험책 險','승부책 危'];
+function withPlans(done){
+    if(!session.plans||session.cache!==cacheVersion)return run('plans','',done);
+    done();
 }
-function plans(back){
-    if(!session.plans||session.cache!==cacheVersion)return run('plans','',()=>plans(back));
-    const body=sheet('책략',session.topic,'策略');
-    const src=sourceFields('plans',session),tr=session.plansTr;
-    translationTools(body,src,tr,null,()=>plans(back),v=>session.plansTr=v);
-    session.plans.forEach((p,i)=>{
-        const value=k=>shown(src,tr,i+'.'+k);
-        const card=node('section'),details=node('div','sgc-analysis');
-        const headings={conditions:'실행 조건',interests:'이해관계',failure:'실패 조건',effect:'예상 효과',fit:'현재 국력과의 적합성'};
-        for(const [k,title] of Object.entries(headings))if(k!=='fit'||p.fit)details.append(node('h4','',title),node('div','',value(k)));
-        card.append(disclosure(['안전책 安','모험책 險','승부책 危'][i]+'  ·  '+value('title'),details),
-            btn(value('action'),()=>put(p.action),'sgc-action'),row(btn('선택',()=>put(p.action)),btn('대필',()=>run('draft',p.action),'sgc-gold')));
-        body.append(card);
+function strategyToggle(f,meetingMode){
+    const toggle=btn('책략',()=>{
+        if(!panel.hidden){hide();return}
+        withPlans(draw);
+    },meetingMode?'sgc-red':'sgc-gold');
+    toggle.setAttribute('aria-expanded','false');
+    f.querySelector('.sgc-row').append(toggle);
+    const panel=node('div','sgc-strategies');panel.hidden=true;
+    f.append(panel);
+    function hide(){
+        panel.hidden=true;toggle.setAttribute('aria-expanded','false');panel.replaceChildren();
+    }
+    function draw(){
+        if(!panel.isConnected)return;
+        toggle.setAttribute('aria-expanded','true');
+        panel.hidden=false;panel.replaceChildren();
+        const s=session,src=sourceFields('plans',s),tr=s.plansTr;
+        s.plans.forEach((p,i)=>{
+            const pick=btn('',()=>{
+                const opening=choices.hidden;
+                for(const other of panel.querySelectorAll('.sgc-pick')){
+                    other.setAttribute('aria-expanded','false');other.nextElementSibling.hidden=true;
+                }
+                if(opening){
+                    choices.hidden=false;pick.setAttribute('aria-expanded','true');
+                    choices.scrollIntoView({block:'nearest'});
+                }
+            },'sgc-pick');
+            pick.append(node('span','',levels[i]),node('span','',shown(src,tr,i+'.title')));
+            pick.setAttribute('aria-expanded','false');
+            const choices=row(btn('의견 제시',()=>run('draft',p.action,data=>{
+                const text=speech(s.country,shown({text:data.text},data.translation,'text'));
+                const next=suggestion(s.unsent,s.opinion,text);
+                if(!text||next.value.length>2000)return tell('발언을 넣을 자리가 부족합니다. 입력한 내용을 줄여 주세요.');
+                s.unsent=next.value;s.opinion=next;hide();
+                const fill=()=>{
+                    const field=dialog.querySelector('.sgc-speech textarea');
+                    if(field){field.value=s.unsent;field.oninput();field.focus();field.scrollTop=field.scrollHeight}
+                };
+                if(meetingMode)fill();else callCouncil(fill);
+            })),btn('집행',()=>run(category(s.mail),p.action),'sgc-gold'));
+            choices.hidden=true;panel.append(pick,choices);
+        });
+        translationTools(panel,src,tr,null,()=>{if(panel.isConnected)draw();else returnToPlans()},v=>s.plansTr=v);
+    }
+    function returnToPlans(){
+        if(meetingMode)stageView();else detail();
+        dialog.querySelector('[aria-expanded="false"].sgc-red,footer [aria-expanded="false"].sgc-gold')?.click();
+    }
+}
+const popup=node('dialog','sgc-paper sgc-popup');
+popup.setAttribute('aria-label','책략 검토');
+document.body.append(popup);
+popup.addEventListener('click',e=>{
+    if(e.target!==popup)return;
+    const box=popup.getBoundingClientRect();
+    if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)popup.close();
+});
+popup.onclose=()=>{if(!popup.open)popup.replaceChildren()};
+function review(){
+    if(!session.review||session.cache!==cacheVersion)return run('review','',review);
+    withPlans(reviewSheet);
+}
+function reviewSheet(){
+    const s=session,src=sourceFields('plans',s),tr=s.plansTr;
+    const header=node('header'),title=node('h2','','책략 검토');
+    const x=btn('×',()=>popup.close(),'sgc-x');x.setAttribute('aria-label','책략 검토 닫기');
+    title.append(node('span','sgc-seal','檢討'));header.append(title,x);
+    const body=node('div','sgc-body');
+    body.append(disclosure(s.topic,node('div','sgc-text',mailValue(s.mail,'body')||s.topic)));
+    body.append(node('div','sgc-text',shown({text:s.review},s.reviewTr,'text')));
+    const spoken=thread(s.item,s.mail).filter(h=>h.task==='speak'&&h.royalLine);
+    for(const h of spoken)body.append(node('blockquote','sgc-quote','“'+h.royalLine+'”'));
+    const headings={action:'왕명',conditions:'실행 조건',interests:'이해관계',failure:'실패 조건',effect:'예상 효과',fit:'현재 국력과의 적합성'};
+    s.plans.forEach((p,i)=>{
+        const value=k=>shown(src,tr,i+'.'+k),details=node('div','sgc-analysis');
+        for(const [k,label] of Object.entries(headings))if(k!=='fit'||p.fit)details.append(node('h4','',label),node('div','',value(k)));
+        body.append(disclosure(levels[i]+'  ·  '+value('title'),details));
     });
-    footer(btn('돌아가기',back),btn('직접 작성',()=>write(()=>plans(back))));
-}
-function review(back){
-    if(!session.review||session.cache!==cacheVersion)return run('review','',()=>review(back));
-    const body=sheet('책략 검토',session.topic,'檢討');
-    const src={text:session.review},tr=session.reviewTr;
-    body.append(node('div','sgc-text',shown(src,tr,'text')));
-    translationTools(body,src,tr,null,()=>review(back),v=>session.reviewTr=v);
     const current=latest(context());
     if(hasNumbers(current)){
         const box=node('div','sgc-analysis');
@@ -393,37 +597,18 @@ function review(back){
         }
         body.append(disclosure('현재 국력',box));
     }
-    footer(btn('돌아가기',back),btn('책략',()=>plans(back),'sgc-gold'));
-}
-
-const routes={domestic:['내정','집행','결정','보류','철회'],diplomacy:['외교','사신 파견','요구','양보','수락','거절'],war:['전쟁','출병 명령','공격','방어','휴전','퇴각']};
-function ordersView(issued=false){
-    const body=sheet('왕명 집행',session.topic,'命');
-    const current=session.item.report?.type;
-    for(const [k,[title,...actions]] of Object.entries(routes)){
-        body.append(route(title,actions.join(' · '),()=>issued?run(k,'직전의 왕명을 이어서 집행한다.'):order(k)));
-    }
-    if(current)body.prepend(node('p','sgc-hint','이전 보고 · '+routes[current][0]));
-    footer(btn('돌아가기',issued?()=>stageView():detail));
-}
-function order(type){
-    const [title,...actions]=routes[type],body=sheet(title,session.topic,'命');
-    const x=input('구체적인 명령을 적어 주세요.','',4);
-    const action=choose(['직접 명령',...actions].map(x=>[x,x]),'직접 명령');
-    body.append(label('명령',action));
-    const target=choose([['','현안에 따름'],...countries.filter(n=>n!==session.country).map(n=>[n,n])],'');
-    if(type!=='domestic')body.append(label('상대국',target));
-    body.append(node('h4','','왕의 명'),x);
-    footer(btn('돌아가기',()=>ordersView()),btn('명령 내리기',()=>{
-        if(!x.value.trim()&&action.selectedIndex===0)return tell('구체적인 명령을 적어 주세요.');
-        run(type,[target.value,action.selectedIndex?action.value:'',x.value.trim()].filter(Boolean).join(' · '));
-    },'sgc-gold'));
+    const translation=node('div','sgc-review-translation');
+    translationTools(translation,{text:s.review},s.reviewTr,null,reviewSheet,v=>s.reviewTr=v);
+    body.append(translation);
+    popup.replaceChildren(header,body,node('div','sgc-status'));
+    if(!popup.open)popup.showModal();
+    body.scrollTop=0;
 }
 const unsafe=s=>/\{\{|<\/?(?:script|state)\b|\[(?:SGK|EVENT):|^\s*\//im.test(s);
 function record(task,data,value){
     const s=session,a=s.item,c=context();
     const language=a.language||prefs(c).language;
-    let ref,tr=data.translation;
+    let ref;
     if(task==='petition'){
         const {translation,translationFailed,...letter}=data;
         if(s.mail.context){
@@ -432,21 +617,23 @@ function record(task,data,value){
         }
         ref=append(c,{kind:'read',id:a.id,uid:s.mail.uid,data:letter,language});
     }else{
-        const beats=task==='draft'?[crown(data.country,data.text)]:[...data.beats];
-        const prefix=task==='speak'||(routes[task]&&value!=='직전의 왕명을 이어서 집행한다.');
-        if(prefix)beats.unshift(crown(data.country,value));
-        if(tr){
-            const values={...tr.values};
-            if(task==='draft'){values.body=crown(data.country,values.text);delete values.text}
-            if(prefix)values.body=beats[0]+'\n\n'+values.body;
-            tr={...tr,values};
-        }
-        ref=append(c,{kind:'scene',id:a.id,name:task==='draft'?'왕명':fields[task],country:data.country,task,language,
-            beats,due:data.due,report:data.report,related:data.related});
+        const beats=[...data.beats],speakers=data.messages?.map(m=>m.speaker);
+        const royalLine=task==='open'&&s.mail.royal?s.mail.body:
+            task==='speak'||(routes[task]&&value!=='직전의 왕명을 이어서 집행한다.')?value:'';
+        if(royalLine){beats.unshift(crown(data.country,royalLine));speakers?.unshift(data.country+' 왕')}
+        if(task==='speak'){s.unsent='';s.opinion=null}
+        ref=append(c,{kind:'scene',id:a.id,mailUid:s.mail.uid,name:fields[task],country:data.country,task,language,
+            beats,speakers,royalLine,notice:data.notice,due:data.due,report:data.report,related:data.related});
     }
-    if(tr)append(c,{kind:'translation',id:a.id,uid:ref.n,...tr});
+    if(data.translation)append(c,{kind:'translation',id:a.id,uid:ref.n,...data.translation});
     save();reloadSession();
-    if(task==='petition')detail();else stageView();
+    if(task==='petition')detail();
+    else if(task==='war'||task==='diplomacy'){
+        // Keep a pending report for manual retry if the context or persistence check fails.
+        const h=s.item.stages.at(-1);
+        sheet('삽입',s.mail.title,'命');dialogBack=detail;
+        return ()=>insertStage(h,true);
+    }else stageView(s.item.stages.length-1,task==='speak'||task==='debate');
 }
 async function run(task,value='',after){
     if(active||settings?.busy())return tell('먼저 진행 중인 요청을 마쳐 주세요.');
@@ -459,7 +646,7 @@ async function run(task,value='',after){
     const controls=[...dialog.querySelectorAll('button:not(.sgc-x),textarea,select,input')].filter(b=>!b.disabled);
     controls.forEach(b=>b.disabled=true);
     const seconds=prefs(context()).waitSeconds;
-    let expired=false;
+    let expired=false,continuation;
     const timer=setTimeout(()=>{expired=true;ac.abort()},seconds*1000);
     tell((fields[task]||'국적 확인')+' 진행 중…');
     function ensure(){
@@ -470,10 +657,11 @@ async function run(task,value='',after){
         const data=await ask({context,session:s,task,input:value,view,ensure,signal:ac.signal});
         ensure();
         s.country=data.country;s.cache=cacheVersion;
-        if(task==='country')record('draft',{country:data.country,text:value,manual:true},'');
-        else if(task==='plans'||task==='review'){
-            s[task]=task==='plans'?data.plans:data.text;s[task+'Tr']=data.translation;after();
-        }else record(task,data,value);
+        if(task==='plans'||task==='review'){
+            s[task]=task==='plans'?data.plans:data.text;s[task+'Tr']=data.translation;
+            continuation=after;
+        }else if(['country','draft','forecast'].includes(task))continuation=()=>after(data);
+        else continuation=record(task,data,value)||after;
         if(data.translationFailed)tell('번역을 받지 못해 원문을 표시합니다. 번역 버튼으로 다시 시도하세요.');
     }catch(e){
         if(ac===active){
@@ -488,7 +676,10 @@ async function run(task,value='',after){
         }
     }finally{
         clearTimeout(timer);
-        if(active===ac){active=null;controls.forEach(b=>b.disabled=false)}
+        if(active===ac){
+            active=null;controls.forEach(b=>b.disabled=false);
+            if(continuation&&s===session&&usable()){tell('');continuation()}
+        }
     }
 }
 function notify(op){
@@ -496,14 +687,13 @@ function notify(op){
     const id=signature(context());
     if(lastNotice===id)return;
     lastNotice=id;dismiss();
-    const m=op.letter;
+    const m=replay(context()).letters.find(x=>x.uid===op.n);
+    if(!m)return;
     notice=node('div','sgc-note');notice.setAttribute('role','status');
-    const show=btn('',()=>{if(id===signature(context()))openBox(op.n);else dismiss()});
-    const label=node('span','',NOTICE[m.kind]);
-    label.append(node('small','',m.title+'　·　펼쳐 보기  〉'));
-    show.append(node('span','sgc-knot'),label);
-    const x=btn('×',dismiss);x.setAttribute('aria-label','알림 닫기');
-    notice.append(show,x);document.body.append(notice);
+    const panel=node('div','sgc-notice-text');
+    const show=btn('펼쳐보기 〉',()=>{if(id===signature(context()))openBox(op.n);else dismiss()});
+    panel.append(node('span','',m.followType?mailTitle(m)+'가 올라왔습니다.':NOTICE[m.kind]),node('small','',m.title),row(show,btn('미루기',dismiss)));
+    notice.append(node('span','sgc-knot'),panel);document.body.append(notice);
 }
 const insertion='samguk_royal_progress';
 function inject(text=''){
@@ -526,7 +716,7 @@ function sync(){
     const anchor=edit?.previousElementSibling?.classList.contains('tm-mes-btn')?edit.previousElementSibling:edit;
     if(!anchor)existing?.remove();
     else if(!existing||existing.nextElementSibling!==anchor){
-        const seal=existing||btn('命',()=>openBox(),'mes_button sgc-order interactable');
+        const seal=existing||btn('命',home,'mes_button sgc-order interactable');
         seal.title='왕명 · 서신함';seal.setAttribute('aria-label',seal.title);anchor.before(seal);
     }
     settings?.refresh();

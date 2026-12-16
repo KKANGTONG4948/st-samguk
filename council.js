@@ -1,4 +1,5 @@
 import {inlineMode,sourceFields,languageRule,separate,parseTranslation,translateGuide} from './language.js';
+import {meetingTask} from './flow.js';
 import {defaults} from './prompts.js';
 import {countries,readState,structured} from './affairs.js';
 import {activeFlags as flags,clean,block as stateBlock,control,STAGES,validPatch,catalog,mailRates,settingsKey as key} from './ledger.js';
@@ -77,22 +78,25 @@ export function buildTask({task,input,session:s,settings,stats,view}){
     const rule=k=>settings.prompts?.[k]?.trim()||defaults[k];
     const a=s.item,letter=s.mail;
     const report=['domestic','war','diplomacy','decide'].includes(task);
-    const scene=report||['open','speak','debate'].includes(task);
+    const meeting=meetingTask(task);
+    if(task==='forecast')return [rule('forecast'),'이것은 가상의 대화 예측이며 세계의 기록에 넣지 않는다. 자료는 아래 공개문뿐이다.',
+        '공개문 '+JSON.stringify(input),'JSON 객체 하나만 반환한다. {"messages":[{"speaker":"이름","text":"발언"}]} 4~8개 발언.',
+        languageRule(settings,task,a.language||settings.language)].join('\n');
     const format={
         country:'{"country":"국가명"}',
-        petition:'{"country":"국가명","title":"서신 제목","author":"발신인 또는 빈 문자열","body":"서신 원문","due":"결정 기한"}',
+        petition:'{"country":"국가명","title":"서신 제목","author":"발신인 또는 빈 문자열","body":"서신 원문","due":"결정 기한","domain":"domestic"} domain은 실제 현안 분야를 나타내는 값으로 내정 domestic, 외교 diplomacy, 전쟁 war 중 하나다.',
         plans:'{"country":"국가명","plans":[{"title":"책략명","action":"왕이 할 말","conditions":"실행 조건","interests":"이해관계","failure":"실패 조건","effect":"예상 효과","fit":"국력 적합성"}]} plans는 반드시 안전책, 모험책, 승부책 순으로 3개다. action은 왕의 직접 대사다. 화자 표기와 “백제 왕이 이르기를” 같은 서술을 생략한다.',
         review:'{"country":"국가명","text":"논의 요지, 남은 쟁점과 국력 검토"}',
         draft:'{"country":"국가명","text":"완성된 왕의 발언만, 화자와 바깥 따옴표 생략"}',
     }[task]||(report?
-        '{"country":"국가명","topic":"안건명","phase":"진행 중","summary":"마지막 경과와 남은 결정","due":"기한","balance":"","related":[]}':
-        '{"country":"국가명","due":"기한"}');
+        '{"country":"국가명","topic":"안건명","phase":"진행 중","summary":"마지막 경과와 남은 결정","due":"기한","balance":"","related":[]'+(task==='domestic'?', "notice":"공개한 방의 문구 또는 빈 문자열"':'')+'}':
+        '{"country":"국가명","due":"기한","messages":[{"speaker":"신하 이름","text":"대사"}]}');
     const focus=focusedReplies(s.chat,letter,settings.focus);
     const mandate=report&&input==='직전의 왕명을 이어서 집행한다.'?a.stages?.at(-1)?.body:input;
     const asOf=task==='petition'?letter.context:a.world;
     const facts=asOf?{현안:asOf.title,상태:asOf.phase,확정된경과:asOf.summary,기한:asOf.due}:null;
     const detail={국적:s.country||stats?.nation||'활성 페르소나 설명에서 확인',현안번호:a.id,안건:task==='petition'?letter.title:s.topic||a.title,
-        종류:letter.kind,시점:letter.at-1,서신제목:letter.title,사건:letter.event||a.event,원문:task==='petition'?undefined:letter.body,기한:task==='petition'?letter.context?.due||letter.due:a.due,중점기록:focus,
+        종류:letter.royal?'왕의 발의':letter.kind,시점:letter.at-1,서신제목:letter.title,사건:letter.event||a.event,원문:task==='petition'?undefined:letter.body,기한:task==='petition'?letter.context?.due||letter.due:a.due,중점기록:focus,
         본모델이확정한현안:facts||undefined,
         논의와경과:task==='petition'?undefined:a.history.map(h=>[h.name,h.body]),
         최신상태:stats?{...stats,scores:Object.fromEntries(Object.entries(stats.scores).map(([nation,ns])=>[nation,
@@ -108,9 +112,11 @@ export function buildTask({task,input,session:s,settings,stats,view}){
         hasNumbers(stats)&&['plans','review'].includes(task)?rule('fit'):'',
         facts?'본모델이확정한현안은 이 시점의 확정 사실이다. 이전의 제안·논의와 충돌하면 확정 사실이 우선한다. 이미 끝난 단계를 다시 시작하지 않는다.':'',
         report?'topic에는 결론이나 제안 문구를 옮기지 말고 중립적인 안건명만 30자 이내로 쓴다. 확정된 사건과 군주·신하의 언행에 집중하고 관찰자인 페르소나의 행동이나 내면은 서술하지 않는다. 확장에서 확정한 사건의 선후를 지켜라. 상태창, 수치와 RP의 현재 시각을 갱신하지 말라. phase는 결정 대기, 진행 중, 결과 대기, 종결 중 하나. 종결이면 이후 결정을 요구하지 않는다. 새 기한이 없으면 due는 빈 문자열. '+(task==='war'?'명령국 형세 balance는 패색, 열세, 호각, 우세, 승세 중 하나.':'balance는 빈 문자열.')+' 다른 현안까지 실제로 변한 경우만 related에 {"id":번호,"phase":"상태","due":"기한","summary":"경과"}를 넣는다.':'',
-        scene&&!report?'due에는 현안의 기존 기한 또는 실제 상황에 맞는 결정 시한을 적는다. 판단할 근거가 부족하면 빈 문자열을 쓴다.':'',
-        scene?'첫 줄에는 다음 형식의 JSON 객체를 한 줄로 채운다. 그 다음 줄부터 [장면]과 [/장면] 사이에만 일반 소설 본문을 쓴다. 본문은 JSON에 넣지 않는다. 대사는 “ ”로 표시하고 시간순으로 1~6단락, 전체 1200자 안팎으로 쓴다. [장면]은 본문 시작에 딱 한 번, [/장면]은 전체 마지막 줄에 딱 한 번만 쓴다. 단락 사이에는 빈 줄만 넣는다. 꺾쇠나 별도 태그를 쓰지 않는다. 코드 블록과 부연을 생략한다.':'반드시 유효한 JSON 객체 하나만 반환한다. 코드 블록과 부연을 생략한다. 형식',
-        scene?format+'\n[장면]\n소설 본문\n[/장면]':format,languageRule(settings,task,a.language||settings.language),
+        meeting?'지정된 형식은 문체 지시보다 우선한다. messages에 시간순으로 신하의 짧은 발언 3~7개를 담는다. speaker는 동일 인물마다 같은 이름으로, text는 말한 내용 한두 문장만. 소설 지문, 행동, 괄호, 화자 중복, 왕·플레이어의 발언을 넣지 않는다. due는 기존 기한 또는 근거가 있는 시한이며 모르면 빈 문자열이다.':'',
+        task==='domestic'?'공표가 실제로 이뤄진 경우에만 notice에 백성에게 공개된 사실을 담은 짧은 방을 쓴다. 비공개 조치나 계류 중인 안은 빈 문자열이다. 백성의 반응은 쓰지 않는다.':'',
+        task==='draft'?'직접 집행하지 않는다. 이번입력의 뜻을 신하들에게 묻는 발언으로 끝낸다.':'',
+        report?'첫 줄은 다음 형식의 JSON 한 줄이다. 다음 줄부터 [장면]과 [/장면] 사이에 실제로 집행한 내용을 한두 단락의 간결한 보고문으로만 쓴다. 왕의 발언은 반복하지 않는다.':'반드시 유효한 JSON 객체 하나만 반환한다. 코드 블록이나 부연을 생략한다.',
+        report?format+'\n[장면]\n집행 내용\n[/장면]':format,languageRule(settings,task,a.language||settings.language),
         task==='petition'&&facts?'이번 서신은 다음 후속 경과를 알리는 문서다. 첫 문단에서 이미 실행된 조치와 실제로 생긴 새 문제를 빠짐없이 아뢴다. 새로운 대안·인명·수치·기한은 창작하지 않는다. 전달할 사실 '+JSON.stringify(facts):'',
         report?'이행 범위를 마지막으로 대조할 왕명 원문 '+JSON.stringify(mandate):'',
         ['open','debate','speak'].includes(task)?'출력 전 화자를 확인한다. 왕의 새 대사나 행동을 쓰지 않는다. 신하의 마지막 말 뒤에 왕의 질문이나 답을 붙이지 않는다.':''].filter(Boolean).join('\n\n');
@@ -185,7 +191,16 @@ export function parseAnswer(raw,task,country,numeric){
     requireThat(!data.country||data.country===nation,'발화 국가가 국적과 달라. 다시 시도해 줘.');
     const base={country:nation};
     if(task==='country')return base;
-    if(task==='petition')return {...base,title:string(data.title,120),author:string(data.author,100,true),body:string(data.body),due:string(data.due,180)};
+    if(task==='forecast'||(meetingTask(task)&&data.messages!=null)){
+        requireThat(Array.isArray(data.messages)&&data.messages.length>=2&&data.messages.length<=16,'두 차례 이상의 발언이 담긴 대화가 필요합니다.');
+        const messages=data.messages.map(m=>{
+            const speaker=string(m?.speaker,48),text=string(m?.text,900);
+            requireThat(!/[:：\n\r]/.test(speaker)&&!/^(?:(?:고구려|백제|신라|당나라|왜국)\s*)?(?:왕|왕상|국왕|여왕|군주|전하|폐하|임금|황제|나레이션|서술자|플레이어|user|king|queen|narrator)$/i.test(speaker),'허용되지 않은 화자가 있습니다.');
+            return {speaker,text};
+        });
+        return {...base,messages,beats:messages.map(m=>m.speaker+'：'+m.text),due:string(data.due,180,true)};
+    }
+    if(task==='petition')return {...base,domain:['domestic','diplomacy','war'].includes(data.domain)?data.domain:'',title:string(data.title,120),author:string(data.author,100,true),body:string(data.body),due:string(data.due,180)};
     if(task==='plans'){
         requireThat(data.plans?.length===3&&Array.isArray(data.plans),'세 가지 책략을 모두 받지 못했어.');
         const plans=data.plans.map(p=>Object.fromEntries(['title','action','conditions','interests','failure','effect','fit']
@@ -194,7 +209,7 @@ export function parseAnswer(raw,task,country,numeric){
         requireThat(new Set(plans.map(p=>p.action)).size===3,'책략 세 가지가 서로 달라야 해.');
         return {...base,plans};
     }
-    if(task==='draft'||task==='review')return {...base,text:string(data.text)};
+    if(task==='draft'||task==='review')return {...base,text:string(data.text,task==='draft'?2000:12000)};
     requireThat(Array.isArray(data.beats)&&data.beats.length>=1&&data.beats.length<=6,'장면 본문을 온전히 받지 못했어.');
     // The provider's configured output budget bounds narrative prose. Preserve
     // complete long passages; check insertion capacity separately against main RP.
@@ -205,7 +220,7 @@ export function parseAnswer(raw,task,country,numeric){
         requireThat(Array.isArray(related)&&related.every(validPatch),'후속 현안 자료가 불완전해.');
         const report={type:task,topic:typeof data.topic==='string'?data.topic.trim().slice(0,60):'',phase:data.phase,summary:string(data.summary,320),due:string(data.due,180,true),
             balance:task==='war'&&['패색','열세','호각','우세','승세'].includes(data.balance)?data.balance:''};
-        return {...base,beats,report,related};
+        return {...base,beats,report,related,notice:task==='domestic'?string(data.notice,1800,true):''};
     }
     return {...base,beats,due:string(data.due,180,true)};
 }
@@ -232,13 +247,14 @@ export async function ask({context,session,task,input,signal,ensure,view}){
         requireThat(!signal.aborted&&JSON.stringify([prefs(now),checkProfile(now,prefs(now).profile)])===snapshot,'설정이 바뀌어 중단했어.');
     }
     const prompt=buildTask({session:{...session,chat:c.chat},task,input,settings,stats,view});
-    const messages=await compose(c,prompt,!!stats);
+    const messages=task==='forecast'?[{role:'user',content:prompt}]:await compose(c,prompt,!!stats);
     check();
     const raw=await request(c,profile.id,messages,Math.max(512,Number(settings.maxTokens)||10000),signal,settings.effort);
     check();
     const [original,translated]=separate(raw);
     try{
         const data=parseAnswer(original,task,session.country,hasNumbers(stats));
+        if(meetingTask(task))requireThat(data.messages,'신하들의 대화 형식이 맞지 않습니다. 다시 시도해 주세요.');
         if(task!=='country'&&settings.translateTo&&settings.translateWhen==='auto'){
             const fields=sourceFields(task,data);
             try{

@@ -47,7 +47,7 @@ export function append(c,op,at=c.chat.length){
     const n=(db.journal.at(-1)?.n||0)+1;
     const event={...op,n,at,anchor:chain(c.chat.slice(0,at)).at(-1)};
     // Private notes created before 0.3.3 stay private unless the user registers them.
-    if(op.kind==='proposal')event.registered=true;
+    if(op.kind==='proposal')event.registered=!op.letter.royal;
     if(op.kind==='scene'){
         event.manual=true;
         // A scene has one canonical copy. Paragraph numbers are for RP receipts only.
@@ -168,6 +168,13 @@ export function replay(c,limit=c.chat.length){
             const item=cases.get(m.id);if(!item)continue;
             // Keep the mail's contemporaneous CASE, even if later turns change the situation.
             if(op.letter.id&&item.world){
+                // Only an actual later letter can unlock a fresh decision after execution.
+                const prior=item.steps.findLast(step=>step.result&&step.seq<=item.through);
+                if(prior){
+                    m.followType=prior.type||({WAR:'war',DIPLOMACY:'diplomacy'}[item.event]||'domestic');
+                    m.type=m.followType;
+                    m.previous=item.steps.find(step=>step.order===prior.order)?.body;
+                }
                 const update=op.updates?.find(p=>p.id===m.id);
                 m.context={title:m.title,phase:item.world.phase,summary:update?.summary||item.world.summary,
                     due:deadline(update?.due,m.due,item.world.due)};
@@ -183,7 +190,8 @@ export function replay(c,limit=c.chat.length){
             if(m.kind==='제안'){
                 item.history.push({name:'제안',body:m.title,at:op.at});
                 if(op.country)item.country=op.country;
-                if(op.registered)registerProposal(item,op.n);
+                if(m.royal)item.publicTitle=m.title;
+                else if(op.registered)registerProposal(item,op.n);
             }else{
                 item.publicTitle ||= m.title;
                 // A matching CASE has already applied this letter's deadline.
@@ -211,6 +219,10 @@ export function replay(c,limit=c.chat.length){
             }
             item.revision=op.n;
         }
+        if(op.kind==='forecast'&&item){
+            const h=item.stages.find(x=>x.uid===op.uid&&x.notice);
+            if(h)h.forecast=op.messages;
+        }
         if(op.kind==='scene'&&item){
             if(op.country)item.country=op.country;
             if(!op.manual)fillDetails(item,op.report?'':op.due,op.n);
@@ -221,7 +233,8 @@ export function replay(c,limit=c.chat.length){
                 item.due=deadline(op.report.due,item.due);
             }
             const stage={uid:op.n,name:op.name,body:op.body??op.beats.join('\n\n'),at:op.at,task:op.task,report:op.report,due:item.due,phase:item.phase,country:item.country};
-            item.history.push(stage);item.stages.push(stage);
+            Object.assign(stage,{mailUid:op.mailUid,beats:op.beats,speakers:op.speakers,royalLine:op.royalLine,notice:op.notice});
+            item.history.push({name:stage.name,body:stage.body,at:stage.at});item.stages.push(stage);
             for(const [i,body] of op.beats.entries()){
                 item.steps.push({id:op.n+'-'+i,seq:item.steps.length+1,body,name:op.name,order:op.n});
             }
@@ -235,6 +248,7 @@ export function replay(c,limit=c.chat.length){
                 if(!op.manual)item.through=item.steps.length;
                 const end=item.steps.at(-1);
                 end.result={title:item.publicTitle,country:item.country,phase:item.phase,due:item.due,summary:item.summary};
+                end.type=op.task;
                 end.related=op.related;
             }
             item.revision=op.n;
@@ -449,9 +463,9 @@ export function prepareInsert(c,id,until,version){
         for(const [i,entry] of journal.entries()){
             if(entry.id!==id||entry.anchor!==op.anchor||entry.at!==op.at)continue;
             if(entry.kind==='scene'){
-                const {body,focus,language,...passage}=entry;
+                const {body,focus,language,notice,speakers,royalLine,...passage}=entry;
                 journal[i]=passage;
-            }else if(['translation','read'].includes(entry.kind)){
+            }else if(['translation','read','forecast'].includes(entry.kind)){
                 journal[i]={kind:'retired',n:entry.n,at:entry.at,anchor:entry.anchor};
             }
         }

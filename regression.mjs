@@ -240,3 +240,54 @@ console.log('PASS purge retired text, long responses and truncated prose rejecti
  }finally{globalThis.fetch=oldFetch}
 }
 console.log('PASS save readback rollback and retry with split UTF-8 header');
+
+import {category,describe,thread,linesOf,suggestion,mailTitle} from './flow.js';
+{
+ const c=chat(),motion='올해 세를 어찌하면 좋겠는가?',directive='먼저 장부를 살피라.';
+ const first=append(c,{kind:'proposal',country:'백제',letter:{kind:'제안',title:'징수',royal:true,type:'domestic',body:motion,due:'',event:'DOMESTIC'}});
+ let v=replay(c),m=v.letters[0],a=v.cases.get(first.n);
+ assert.equal(worldPrompt(v),'');assert.equal(mailTitle(m),'왕명');
+ assert(describe(a,m).solo);
+ const text=JSON.stringify({country:'백제',messages:[{speaker:'진모',text:'사흘만 미루시지요.'},{speaker:'해수',text:'장부가 먼저요.'}]});
+ const data=parseAnswer(text,'open','백제',false);
+ assert.throws(()=>parseAnswer(text.replace('진모','백제 왕'),'debate','백제',false));
+ assert.throws(()=>parseAnswer(text.replace('해수','[SGK:CASE|1]'),'speak','백제',false));
+ assert.throws(()=>parseAnswer(text.slice(0,-3),'speak','백제',false));
+ const opening=append(c,{kind:'scene',name:'군의',id:a.id,mailUid:m.uid,country:'백제',task:'open',
+    royalLine:motion,speakers:['백제 왕','진모','해수'],beats:['백제 왕이 말했다. “'+motion+'”',...data.beats]});
+ const report=append(c,{kind:'scene',name:'내정 집행',id:a.id,mailUid:m.uid,task:'domestic',country:'백제',
+    royalLine:directive,notice:'고을의 명부를 다시 살핀다.',beats:['백제 왕이 말했다. “'+directive+'”','장부를 대조했다.'],
+    report:{type:'domestic',phase:'결과 대기',summary:'대조 중',due:'내일'}});
+ append(c,{kind:'forecast',id:a.id,uid:report.n,messages:[{speaker:'길동',text:'예상 반응 전용 문장'}]});
+ v=replay(c);m=v.letters[0];a=v.cases.get(first.n);
+ assert.equal(worldPrompt(v),'');assert(describe(a,m).awaiting);assert(describe(a,m).locked);
+ assert.equal(linesOf(a.stages[0])[1].text,'사흘만 미루시지요.');
+ assert(!JSON.stringify(a.history).includes('예상 반응 전용'));
+ const isolated=buildTask({task:'forecast',input:report.notice,session:{country:'백제',mail:m,item:a,chat:c.chat},settings:prefs(c),view:v});
+ assert(isolated.includes(report.notice)&&!isolated.includes(motion)&&!isolated.includes(directive));
+ await send(c,a.id,opening.n);
+ assert(worldPrompt(replay(c)).includes(motion));assert(!worldPrompt(replay(c)).includes(directive));
+ await send(c,a.id,report.n);
+ const final=worldPrompt(replay(c));assert(final.includes(directive)&&!final.includes('예상 반응 전용'));
+ assert.equal(preview(c,a.id,report.n),null);
+ post(c,'[EVENT:LETTER]\n[SGK:MAIL|'+a.id+'|상소|누락된 집|내일]');
+ v=replay(c);m=v.letters.at(-1);a=v.cases.get(a.id);
+ assert.equal(mailTitle(m),'내정 보고');assert(m.previous.includes(directive));
+ assert.equal(thread(a,m).length,0);assert(describe(a,m).solo&&!describe(a,m).locked);
+ assert.equal(thread(a,a.mail[0]).length,2);
+ const draft=suggestion('내가 쓴 말',null,'첫 의견');assert.equal(suggestion(draft.value,draft,'다른 의견').value,'내가 쓴 말\n다른 의견');
+ console.log('PASS royal motion, separate threads, receipt boundaries, forecast isolation, private draft');
+}
+for(const [event,kind] of [['WAR','전황 보고'],['DIPLOMACY','외교 보고']]){
+ const c=chat(),type=event==='WAR'?'war':'diplomacy';
+ const first=post(c,'[EVENT:'+event+']\n[SGK:MAIL|NEW|밀서|첫 보고|내일]');
+ const id=first.n;
+ assert.equal(category(replay(c).letters[0]),type);
+ const n=scene(c,id,type,'명령',{type,phase:'진행 중',summary:'시작',due:'다음 달'});
+ await send(c,id,n);post(c,'[EVENT:LETTER]\n[SGK:MAIL|'+id+'|상소|후속|내일]');
+ const v=replay(c),m=v.letters.at(-1);
+ assert.equal(mailTitle(m),kind);assert.equal(category(m),type);assert(!describe(v.cases.get(id),m).solo);
+ assert.equal(parseAnswer(JSON.stringify({country:'백제',phase:'진행 중',summary:'시작',beats:['경과'],notice:'방'}),type,'백제').notice,'');
+}
+console.log('PASS non-domestic orders, no public notice, correct follow-up routes');
+

@@ -68,11 +68,9 @@ dialog.sgc-paper{
 .sgc-paper footer>button:last-child{float:right}
 .sgc-paper .sgc-body section{margin:1em 0}
 .sgc-note{position:fixed;z-index:9000;inset:calc(5.75em + env(safe-area-inset-top)) 0 auto;margin:auto;width:min(91vw,27em);display:flex;justify-content:space-between;padding:.35em .65em;border:1px solid #cfb987;box-shadow:0 3px 15px #29201626}
-.sgc-note button:first-child{flex:1;text-align:left;color:var(--ochre)}
-.sgc-note button:first-child{display:flex;align-items:center;gap:.8em;color:var(--ink);padding:.05em}
 .sgc-note small{display:block;color:var(--ochre);font-size:.8em}
 .sgc-note .sgc-knot{display:block;flex:none;width:2.8em;height:4.8em;background:url('./sheet.png') no-repeat -.44em -.18em/17em auto}
-.sgc-note button:last-child{border:0;width:44px}
+
 .sgc-paper .sgc-date,.sgc-paper .sgc-sender{text-align:right;color:#796442;font-size:.9em;margin:.65em 0}
 .sgc-paper .sgc-route{display:flex;flex-direction:column;align-items:start;text-align:left;width:100%;padding:.85em .2em;border:0;border-bottom:1px solid var(--hair)}
 .sgc-paper .sgc-route span{width:100%;font-size:1.09em}
@@ -215,5 +213,94 @@ dialog.sgc-confirm p{margin:0 0 1em}
 dialog.sgc-confirm::backdrop{background:#19160f5c}
 dialog.sgc-confirm .sgc-row{display:flex;gap:.6em}
 dialog.sgc-confirm button{font:inherit;color:inherit;border:1px solid #baa376;background:transparent;min-height:42px;flex:1;cursor:pointer}
+
+/* Court UI. Styles apply only to this extension's own dialogs and notices. */
+@font-face{font-family:SamgukCourt;src:url('./court.woff2') format('woff2');font-display:swap}
+dialog.sgc-paper,.sgc-note{font-family:SamgukCourt,"Noto Serif KR",Batang,serif;font-size:clamp(16px,2.1vw,18px);background:#fdfbf9;--red:#a53726}
+dialog.sgc-paper[open]{display:flex;flex-direction:column;max-height:94dvh;overflow:hidden}
+.sgc-paper .sgc-body{min-height:0;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;padding-bottom:.55em}
+.sgc-paper header,.sgc-paper footer{flex:none}
+.sgc-paper header,.sgc-paper header.sgc-with-review{padding-block:1.05em;min-height:5.4em}
+.sgc-paper header .sgc-review{top:50%;transform:translateY(-50%);right:2.5em;min-height:40px;white-space:nowrap}
+.sgc-paper header.sgc-with-review{padding-right:5.4em}
+.sgc-paper header .sgc-x{right:-.4em;top:50%;transform:translateY(-50%);padding:0;width:1.45em}
+.sgc-paper header .sgc-knot{height:5.1em}
+.sgc-paper header h2{font-size:1.38em;gap:.4em}
+.sgc-paper .sgc-body h3{font-size:1.12em}
+.sgc-paper .sgc-ridge{min-height:0;flex-shrink:4;max-height:6.2em;background:url('./ink.webp') center 58%/100% auto no-repeat;opacity:.64}
+.sgc-paper .sgc-gold{background:#fcf5e6}
+.sgc-paper .sgc-edict{font-size:1.1em;margin:1em .6em 2em}
+.sgc-paper .sgc-sender{color:#906840}
+.sgc-paper .sgc-status:not(:empty){flex:none;max-height:22dvh;overflow:auto;margin:.4em 0 0;padding:.45em 5%;font-size:.86em}
+.sgc-paper footer{padding-bottom:max(.45em,env(safe-area-inset-bottom));position:static;max-height:58dvh;overflow-y:auto}
+.sgc-paper footer:has(.sgc-strategies:not([hidden])){max-height:69dvh}
+.sgc-paper footer .sgc-links{margin-top:.12em}
+.sgc-paper .sgc-meeting-tools{display:flex;justify-content:flex-end}
+.sgc-paper .sgc-meeting-tools .sgc-link{min-height:38px;padding:.15em .1em}
+.sgc-paper .sgc-meeting-tools .sgc-link,.sgc-paper .sgc-links .sgc-link{color:#81572d;font-size:.86em}
+.sgc-paper .sgc-notice{border:1px solid #bb9e66;box-shadow:inset 0 0 0 4px #fff,inset 0 0 0 5px #e7dcc9;padding:1em;margin-top:1em;white-space:pre-wrap}
+.sgc-paper .sgc-notice:before{content:'榜';display:block;color:#99602e;font-size:1.08em;float:left;margin-right:.9em}
+.sgc-note{border:1px solid #b89a60;box-shadow:inset 0 0 0 5px #fff,inset 0 0 0 6px #d9c6a8,0 6px 24px #36241125;padding:.1em 1.25em .42em .75em;gap:.6em;align-items:flex-start;max-height:66dvh;overflow:auto}
+.sgc-notice-text{min-width:0;flex:1;padding-top:.8em}
+.sgc-note .sgc-notice-text>span{font-size:1.16em}
+.sgc-note .sgc-notice-text small{font-size:.87em;color:#80715f;line-height:1.45;margin-block:.35em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.sgc-note .sgc-row{display:flex;align-items:center;justify-content:space-between}
+.sgc-note .sgc-row button{border:none;background:none;color:#775329;width:auto;padding:0;line-height:1.45;font-size:.96em;font-weight:400;min-height:42px}
+.sgc-note .sgc-row button:first-child{color:var(--red);flex:none}
+dialog.sgc-meeting[open],dialog.sgc-public[open]{height:min(94dvh,920px)}
+.sgc-meeting .sgc-body,.sgc-public .sgc-body{flex:1}
+.sgc-meeting .sgc-ridge,.sgc-public .sgc-ridge,.sgc-meeting header :is(.sgc-knot,small),.sgc-public header :is(.sgc-knot,small),.sgc-paper [hidden]{display:none}
+.sgc-meeting header.sgc-with-review,.sgc-public header,.sgc-popup header{display:flex;align-items:center;gap:.55em;padding:.55em 6.5em .55em 0;min-height:3.35em}
+.sgc-public header,.sgc-popup header{padding-right:1.9em}
+.sgc-public header h2{font-size:clamp(17px,5.1vw,24px)}
+.sgc-meeting header .sgc-back{font-size:1.3em;text-align:left;padding:0;min-width:1.35em}
+.sgc-meeting .sgc-seal,.sgc-popup .sgc-seal,.sgc-public .sgc-seal{background:var(--red);color:white;box-shadow:0 0 0 2px var(--red);border-color:white;font-size:12px}
+.sgc-ink{height:clamp(64px,11dvh,116px);display:grid;place-items:center;isolation:isolate;position:relative;color:#775a38;font-size:.86em;text-shadow:0 0 4px #fff;margin:0 -6% .4em;text-align:center}
+.sgc-ink:before{content:'';z-index:-1;position:absolute;inset:0;background:url('./ink.webp') center 56%/100% auto no-repeat;opacity:.72;mask-image:linear-gradient(transparent,#000 18% 68%,transparent)}
+.sgc-bubble{display:flex;align-items:flex-start;gap:.72em;margin-bottom:1em;color:#875b26}
+.sgc-bubble>div{min-width:0}
+.sgc-bubble b{font-size:1.03em;font-weight:400;display:block;line-height:1.4;margin-bottom:.23em}
+.sgc-bubble b small{display:inline;color:#805d3e;margin-left:.62em;font-size:.78em;white-space:normal}
+.sgc-bubble .sgc-said{color:#231f1b;background:#fffdfa;border:1px solid #e4dfd9;box-shadow:0 2px 4px #46331014;border-radius:0 13px 13px;padding:.46em .8em;line-height:1.65;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere}
+.sgc-bubble .sgc-badge{background:#fdfbf6;display:grid;place-items:center;flex:none;width:2.15em;height:2.15em;border:1px solid #b6a382;outline:1px dotted #b6a382;outline-offset:-4px;border-radius:50%}
+.sgc-color0{color:#4a6236}.sgc-color1{color:#9d341f}.sgc-color2{color:#244c63}.sgc-color3{color:#714065}
+.sgc-king{flex-direction:row-reverse;text-align:right}
+.sgc-king .sgc-said{background:#f8f1e5;border-radius:13px 0 13px 13px}
+.sgc-brief .sgc-said{background:#fffcf5;border-color:#dccbab}
+.sgc-break{display:flex;justify-content:flex-end}
+.sgc-break:last-child,.sgc-break:empty{display:none}
+.sgc-break .sgc-link{font-size:.75em;min-height:32px}
+.sgc-meeting footer{padding-top:0;border-top:1px solid #d6c5ae}
+.sgc-speech textarea{flex:1;min-width:0;min-height:44px;resize:none;max-height:13dvh;overflow:auto;border-color:#bb9e66;background:white}
+.sgc-paper .sgc-speech button.sgc-red{flex:0 0 20%;color:white;border:1px solid var(--red);background:var(--red);box-shadow:inset 0 0 0 2px var(--red),inset 0 0 0 3px #f3d3be;min-width:3.2em}
+.sgc-paper .sgc-speech button.sgc-red:disabled{opacity:.72}
+.sgc-strategies{max-height:32dvh;overflow-y:auto;overscroll-behavior:contain;margin-top:.4em;border-top:1px solid #d7c7b0}
+.sgc-paper .sgc-pick{width:100%;display:grid;grid-template-columns:5.1em 1fr 1em;align-items:center;text-align:left;border:none;border-bottom:1px solid #e5d8c6;font-size:.93em;min-height:48px}
+.sgc-pick span:first-child{color:#825910}
+.sgc-pick:after{content:'';width:8px;height:8px;border:solid #835c33;border-width:0 1px 1px 0;transform:rotate(45deg);justify-self:end}
+.sgc-pick[aria-expanded=true]:after{transform:rotate(225deg)}
+.sgc-strategies .sgc-row{margin:.35em 0}
+dialog.sgc-popup[open]{width:min(30em,90vw);max-height:80dvh;box-shadow:0 8px 36px #382f2330}
+.sgc-popup::backdrop{background:#30271955;backdrop-filter:blur(1px)}
+.sgc-popup .sgc-body{padding-bottom:1.4em}
+.sgc-paper .sgc-quote{border-left:2px solid #c9a76b;padding:.5em .8em;margin:.6em 0;color:#73511d;white-space:pre-wrap}
+@media(max-width:520px){
+ dialog.sgc-meeting[open]{height:calc(100dvh - 18px - env(safe-area-inset-bottom));max-height:calc(100dvh - 18px)}
+ .sgc-paper .sgc-bubble{gap:.64em}
+ .sgc-paper .sgc-said{padding:.42em .66em}
+ .sgc-paper .sgc-bubble .sgc-badge{font-size:.94em}
+}
+@media(max-width:360px){
+ .sgc-paper header h2{font-size:1.23em}
+ .sgc-paper header.sgc-with-review{padding-right:4.8em}
+ .sgc-paper header .sgc-review{font-size:.76em}
+ .sgc-paper .sgc-speech button.sgc-red{flex-basis:3.2em}
+}
+@media(max-height:510px){
+ .sgc-paper .sgc-ink,.sgc-paper .sgc-ridge{display:none}
+ .sgc-paper footer:has(.sgc-strategies:not([hidden])){max-height:58dvh}
+ .sgc-paper .sgc-strategies{max-height:23dvh}
+ .sgc-meeting .sgc-meeting-tools .sgc-link{min-height:32px}
+}
 
 
