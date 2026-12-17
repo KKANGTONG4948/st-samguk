@@ -420,7 +420,7 @@ export function parseSignals(text,view,submitted=view,{sheets,home=''}={}){
         if(k==='SEEN'&&y===undefined&&/^[1-9]\d*$/.test(x)){
             const sent=submitted.pending.find(g=>g.id===id)?.steps||[];
             const current=view.pending.find(g=>g.id===id)?.steps||[];
-            if(!sent.some(s=>s.seq===Number(x)))continue;
+            // A number past the last passage means all of them. Ignoring it would send a settled matter again.
             const ids=sent.filter(s=>s.seq<=Number(x)&&current.some(n=>n.id===s.id)).map(s=>s.id);
             if(ids.length){acks.push({id,ids});keys.add(uniq)}
         }

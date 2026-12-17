@@ -623,22 +623,22 @@ function startSim(uid){
     else begin();
 }
 const keepSim=()=>{const {rp,...kept}=session.sim;setSim(context(),structuredClone(kept))};
-function simRequest(task,input,store){
+function simRequest(task,input,store,picked){
     const sim=session.sim,h=stageAt(sim.uid);
-    run(task,input,null,{ask:o=>play({...o,task,sim,input,order:h.order,body:h.body}),store});
+    run(task,input,null,{ask:o=>play({...o,task,sim,input,picked,order:h.order,body:h.body}),store});
 }
-function askRound(value){
+function askRound(value,picked){
     const sim=session.sim;
     simRequest(sim.kind,value,data=>{
         const {translation,translationFailed,result,...round}=data;
         if(translation)round.tr=translation;
-        sim.rounds.push(round);sim.typed='';
+        sim.rounds.push(round);sim.typed=sim.picked='';
         if(result)sim.result=result;
         keepSim();
         const over=score(sim).outcome;
         if(sim.result)simResult();else simView(true);
         return {uid:'sim-'+(sim.rounds.length-1),source:roundFields({...round,result}),next:over&&!sim.result?settleSim:null};
-    });
+    },picked);
 }
 // The last round came without a result that fits the bars. Ask for the result alone.
 function settleSim(){
@@ -712,20 +712,24 @@ function simView(scroll){
     else if(opened){
         const line=node('div','sgc-speech sgc-move'),field=input(kit.hint,sim.typed||'',2),cards=node('div','sgc-cards');
         const uid='sim-'+(sim.rounds.length-1),source=roundFields(last);
-        const mark=()=>{for(const card of cards.children)card.classList.toggle('sgc-selected',!!field.value&&card.lastChild.textContent===field.value)};
-        field.maxLength=1000;field.oninput=()=>{sim.typed=field.value;mark()};
+        // A pressed card keeps its branch until its words are changed.
+        const mark=()=>{for(const card of cards.children)card.classList.toggle('sgc-selected',card.dataset.move===sim.picked)};
+        field.maxLength=1000;field.oninput=()=>{
+            sim.typed=field.value;sim.picked=[...cards.children].find(card=>field.value&&card.lastChild.textContent===field.value)?.dataset.move||'';mark();
+        };
         cards.hidden=!s.cards;cards.setAttribute('aria-label',kit.show);
         const toggle=btn('',()=>{s.cards=cards.hidden;cards.hidden=!s.cards;name()},'sgc-mid');
         const name=()=>{toggle.textContent=cards.hidden?'수 보기':'수 접기';toggle.setAttribute('aria-expanded',!cards.hidden)};
         for(const [move,gist] of Object.entries(last.moves))if(gist){
             const words=live(node('span'),uid,source,'move.'+move);
-            const card=btn('',()=>{field.value=words.textContent;field.oninput();field.focus({preventScroll:true})},'sgc-card');
+            const card=btn('',()=>{field.value=sim.typed=words.textContent;sim.picked=move;mark();field.focus({preventScroll:true})},'sgc-card');
+            card.dataset.move=move;
             card.append(node('b','',branch(sim.kind,move)),words);cards.append(card);
         }
         const answer=btn('응수',()=>{
             const value=field.value.trim();
             if(!value)return question((sim.kind==='parley'?'사신이 할 말을':'이번 판의 수를')+' 입력하세요.');
-            askRound(value);
+            askRound(value,sim.picked);
         },'sgc-dark');
         field.onkeydown=e=>{if(!e.isComposing&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();answer.click()}};
         line.append(field,toggle,answer);f.append(line,cards);name();mark();

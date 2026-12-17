@@ -47,13 +47,14 @@ export function boardOf(sim){
 }
 const oneLine=(value,limit,blank)=>string(value,limit,blank).replace(/\s*\n\s*/g,' ');
 // `sim` is the state before this round. Returns the round, with the result if it came along.
-export function parseRound(raw,sim){
+// `picked` is the branch of the card the player pressed. Only a line of their own is judged.
+export function parseRound(raw,sim,picked=''){
     const kit=sims[sim.kind],data=structured(String(raw||'').trim().replace(/\r\n?/g,'\n')),opening=!sim.rounds.length;
     requireThat(data&&typeof data==='object'&&!Array.isArray(data),'JSON 객체가 필요해.');
     const line=text=>oneLine(text,1500).replace(/^[^:：\s]{1,12}\s*[:：]\s*/,'');
     const round={theirs:line(data.theirs),board:{},moves:{}};
     if(!opening){
-        const move=Object.keys(kit.moves).find(name=>String(data.kind).includes(name));
+        const move=picked||Object.keys(kit.moves).find(name=>String(data.kind).includes(name));
         requireThat(move,'이번 수의 갈래를 받지 못했어.');
         Object.assign(round,{ours:line(data.ours),move,gain:allowed(sim.kind,move,data.gain)});
     }
@@ -99,7 +100,7 @@ export function finished(sim){
         beats:[kit.name+' 기록 · '+(sim.rounds.length-1)+'판\n'+talkText(sim),resultText(sim.kind,r)]};
 }
 
-export function buildRound(task,{sim,input,session:s,order,body,settings,stats,rp,names}){
+export function buildRound(task,{sim,input,picked,session:s,order,body,settings,stats,rp,names}){
     const kit=sims[sim.kind],[us,them]=kit.voices(sim),now=score(sim),opening=!sim.rounds.length,settling=task==='settle';
     const lang=s.item.language||settings.language,board=boardOf(sim),next=now.played+1;
     const record=recordOf(s.item,s.mail,{skip:sim.uid});
@@ -108,7 +109,7 @@ export function buildRound(task,{sim,input,session:s,order,body,settings,stats,r
         최신상태:national(stats),막대:{우리:now.ours,상대:now.theirs,끝:FULL},
         [kit.board]:opening?undefined:{[kit.ours]:board.ours,[kit.theirs]:board.theirs,[kit.found]:board.found},
         지금까지의판:opening?undefined:talkText(sim),
-        ...(settling?{정해진결과:now.outcome}:opening?{}:{이번판:next+' / '+LAST,이번입력:input})};
+        ...(settling?{정해진결과:now.outcome}:opening?{}:{이번판:next+' / '+LAST,이번입력:input,고른갈래:picked||undefined})};
     const keys=Object.keys(kit.fields),names2=Object.entries(kit.fields).map(([k,v])=>k+'='+v).join(', ');
     const result='{"outcome":"결과",'+keys.map(k=>'"'+k+'":"…"').join(',')+'}';
     const moves='{'+Object.keys(kit.moves).map(k=>'"'+k+'":"수의 요지 한 문장"').join(',')+'}';
@@ -121,7 +122,7 @@ export function buildRound(task,{sim,input,session:s,order,body,settings,stats,r
         '이번 요청은 첫 반응이다. 아직 첫 판이 시작되지 않았다. theirs에는 '+them+'의 한 줄, board에는 처음 '+kit.board+'을 쓴다.',
         start+'{"theirs":"'+them+'의 한 줄",'+state+',"moves":'+moves+'}',
     ]:[
-        'ours와 theirs는 각각 한 줄이다. kind에는 이번입력의 갈래를 '+Object.keys(kit.moves).join('·')+' 중 하나로 쓴다.',
+        'ours와 theirs는 각각 한 줄이다. '+(picked?'이번입력의 갈래는 고른갈래에 정해져 있다. kind에 그대로 쓰고 이번 판도 그 갈래로 판정한다.':'kind에는 이번입력의 갈래를 '+Object.keys(kit.moves).join('·')+' 중 하나로 쓴다.'),
         'gain에는 이번 판에 한 칸 앞선 쪽을 쓴다. 우리면 ours, 상대면 theirs, 어느 쪽도 아니면 none이다. 한 판에 한쪽만 한 칸 오르고 깎이지 않는다.',
         'board에는 바뀐 칸만 새로 쓰고 그대로인 칸은 빈 문자열로 둔다. found에는 이번 판에 새로 드러난 것만 한 줄로 쓴다.',
         next===LAST?'이번이 마지막 판이다. moves는 생략하고 result를 반드시 쓴다.':
@@ -138,11 +139,11 @@ export function buildRound(task,{sim,input,session:s,order,body,settings,stats,r
         JSON.stringify(detail)]],[...lines,languageRule(settings,task)]);
 }
 // The RP material is collected once. Later rounds add only the talk so far.
-export const play=({task,sim,order,body,context,session,input,signal,ensure})=>send({task,context,signal,ensure,mail:session.mail,
-    build:async({c,settings,stats})=>buildRound(task,{sim,input,session,order,body,settings,stats,names:namesOf(c),
+export const play=({task,sim,order,body,context,session,input,picked,signal,ensure})=>send({task,context,signal,ensure,mail:session.mail,
+    build:async({c,settings,stats})=>buildRound(task,{sim,input,picked,session,order,body,settings,stats,names:namesOf(c),
         rp:sim.rp??=(await bundle(c,session,[order.decision,sim.foe].join('\n'))).text}),
     parse(raw,{settings}){
-        if(task!=='settle')return receive(raw,settings,text=>parseRound(text,sim),roundFields);
+        if(task!=='settle')return receive(raw,settings,text=>parseRound(text,sim,picked),roundFields);
         const {outcome}=score(sim);
         return receive(raw,settings,text=>({result:parseResult(structured(text.trim()),sim.kind,outcome)}),d=>resultFields(d.result));
     }});

@@ -369,7 +369,8 @@ export async function mountSettings({blocked,saveHook,transact}){
     pick.onchange=showSent;
     copy.onclick=async()=>{
         const item=sent[pick.value];if(!item)return;
-        try{await navigator.clipboard.writeText(asText(item));copy.textContent='복사했습니다'}
+        // The clipboard itself is only there on https and localhost. SillyTavern's own copy works on both.
+        try{await (await import('../../../utils.js')).copyText(asText(item));copy.textContent='복사했습니다'}
         catch{copy.textContent='복사하지 못했습니다'}
         setTimeout(()=>copy.textContent='전체 복사',1800);
     };

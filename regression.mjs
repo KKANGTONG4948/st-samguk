@@ -114,6 +114,7 @@ class World{
     assert(!L.prepareDiscard(w.c,id,w.view.version));
     w.insert(id,b.uid);const group=w.view.pending[0];assert(L.stageInjection(w.c,'hide',group));assert.equal(w.view.pending.length,0);no(w.main(),'둘째 말.');
     assert(L.stageInjection(w.c,'restore',[...w.view.trash.values()][0]));has(w.main(),'둘째 말.');
+    w.turn('뒤','[SGK:SEEN|'+id+'|'+(group.steps.at(-1).seq+1)+']');assert.equal(w.view.pending.length,0);w.c.chat.at(-1).swipe_id=1;assert.equal(w.view.pending.length,1);
     w.turn('뒤','[SGK:SEEN|'+id+'|'+group.steps.at(-1).seq+']');assert.equal(w.view.pending.length,0);w.c.chat.at(-1).swipe_id=1;assert.equal(w.view.pending.length,1);
     pass('inserting stage by stage, receipts, hiding and restoring, discarding before anything was inserted');
 }
@@ -277,6 +278,14 @@ q=await w.read(w.session(id),'3차서신원문 다시',{progress:42});assert.equ
     has(w.last.system,'국서를 들고 간 우리 사신과 신라 측의 교섭');no(w.last.user,'한 줄씩이다');
     for(let i=1;i<=5;i++){const d=await play('parley','밀어붙인다',{ours:'우',theirs:'상',kind:'공세',gain:'ours',board:{ours:'',theirs:'',found:''},moves,...(i===5?{result:{outcome:'압승',agreed:'성을 돌려준다',pending:'',won:'성',lost:'',after:''}}:{})});sim.rounds.push(d);if(d.result)sim.result=d.result}
     assert.equal(sim.result.outcome,'압승');assert(!P.rpPrompt(w.view).includes('압승'));
+    {
+        const war={...sim,kind:'battle',result:undefined,rounds:[sim.rounds[0]]},ans={ours:'우',theirs:'상',kind:'공세',gain:'ours',board:{},moves:{공세:'a'},result:{outcome:'대승',won:'강'}};
+        const round=async(picked,raw=JSON.stringify(ans))=>{w.answers.push(raw);const d=await S.play({task:'battle',sim:war,input:'모두 건다',picked,order:o,body:'문서',context:()=>w.c,session:s,signal:new AbortController().signal,ensure(){}});return [d,w.sent.at(-1).map(x=>x.content).join('\n')]};
+        let [d,asked]=await round('승부');assert.equal(d.move,'승부');assert.equal(d.result.outcome,'대승');has(asked,'"고른갈래":"승부"','고른갈래에 정해져 있다');
+        [d,asked]=await round('');assert.equal(d.move,'공세');assert.equal(d.result,undefined);no(asked,'고른갈래');
+        [d]=await round('승부',JSON.stringify({...ans,ours:'중이\uFFFD\uFFFD고'}));assert.equal(d.ours,'중이고');
+        pass('누른 수 카드의 갈래는 모델이 다르게 답해도 그대로, 직접 쓴 수만 모델이 판단, 깨진 글자는 걸러 냄');
+    }
     w.insert(id,doc.n,S.finished(sim));
     let m=w.main();order(m,'수신 국서 · 신라 왕 → 백제 왕','신라국서원문','내부논의','왕의 결정','속뜻 시간을','발신 국서 · 백제 왕 → 신라 왕','보낼국서본문','설전 기록','설전 결착','결과 압승','받은 상소와 보고문은','삽입된 설전과 전투');no(m.match(/<samguk_affairs>[\s\S]*?<\/samguk_affairs>/)[0],'속뜻');
     pass('국서·설전: 상대국 분위기까지 한 번씩, 승패·기록·결착이 본 RP에 순서대로, 삽입 전에는 넘어가지 않음');

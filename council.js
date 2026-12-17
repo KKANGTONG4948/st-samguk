@@ -287,9 +287,11 @@ async function request(c,profile,{task,parts,system,user},tokens,signal,effort,m
     try{
         const result=await c.ConnectionManagerRequestService.sendRequest(profile.id,messages,tokens,
             {signal,stream:false,extractData:true,includePreset:!vertex&&presetFits(c,profile)},params);
-        requireThat(typeof result?.content==='string'&&result.content.trim(),'응답이 비어 있어.');
-        finish('받음',result.content);
-        return result.content;
+        // Some services break a character on the way. Its leftover marks are not part of the text.
+        const text=typeof result?.content==='string'?result.content.replace(/\uFFFD+/g,''):'';
+        requireThat(text.trim(),'응답이 비어 있어.');
+        finish('받음',text);
+        return text;
     }catch(cause){
         // SillyTavern wraps the real reason.
         const reason=String(cause?.cause?.message||cause?.message||'').trim().slice(0,160);
