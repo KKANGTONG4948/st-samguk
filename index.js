@@ -1,12 +1,15 @@
-import {routes,reportNames,category,mailTitle,meetingTask,thread,describe,suggestion,linesOf,messageFields,openingLine,invitationText} from './flow.js';
+import {routes,category,mailTitle,mailSeal,forms,formsFor,recipients,firstDecision,simKind,orderName,meetingTask,thread,describe,suggestion,linesOf,messageFields,openingLine,closedDoor} from './flow.js';
 import * as host from '../../../../script.js';
-import {sourceFields,renderText} from './language.js';
-import {prepareInsert,prepareDiscard,commit,persist,changeInjection} from './ledger.js';
-import {prefs,ask,latest,hasNumbers,crown,speech,checkSpace,translate,checkProfile} from './council.js';
-import {fields,rpPrompt} from './prompts.js';
-import {activeFlags as flags,scope,signature,append,replay,receive,forecastUid,NOTICE,EVENTS} from './ledger.js';
+import {sourceFields,renderText,inlineMode} from './language.js';
+import {prepareInsert,prepareDiscard,commit,persist,changeInjection,getSim,setSim} from './ledger.js';
+import {prefs,ask,latest,hasNumbers,crown,speech,checkSpace,translate,checkProfile,taskNames} from './council.js';
+import {rpPrompt} from './prompts.js';
+import {activeFlags as flags,scope,signature,append,replay,receive,freshStages,forecastUid,NOTICE,EVENTS} from './ledger.js';
 import {mountSettings} from './settings.js';
 import {countries} from './affairs.js';
+import {ruler,minister,sheetsFrom} from './people.js';
+import {activeSheets} from './rp.js';
+import {sims,branch,score,boardOf,roundFields,finished,play,LAST,FULL} from './sim.js';
 const context=()=>SillyTavern.getContext();
 const {eventSource:bus,eventTypes:ev}=context();
 const dialog=document.createElement('dialog');
@@ -34,7 +37,10 @@ function input(label,val,rows=3){
 }
 function row(...parts){const r=node('div','sgc-row');r.append(...parts);return r;}
 let dialogBack;
+// Set while a debate or battle is under way. Every way out asks it first.
+let guard=null;
 function close(){
+    guard=null;
     if(popup.open)popup.close();
     document.querySelector('dialog.sgc-confirm')?.close();
     active?.abort();
@@ -51,7 +57,7 @@ function tell(message){
     else window.toastr?.warning(message);
 }
 function sheet(title,sub='삼국시대',stamp='王命'){
-    dialog.classList.remove('sgc-meeting');dialogBack=()=>leave(close);
+    dialog.classList.remove('sgc-meeting','sgc-sim');guard=null;dialogBack=()=>leave(close);
     currentView=node('div','sgc-body');
     const h=node('header');
     const x=btn('×',()=>leave(close),'sgc-x');x.setAttribute('aria-label','닫기');
@@ -71,6 +77,15 @@ function footer(...buttons){
 function label(caption,control){
     const el=node('label','sgc-line');el.append(node('span','',caption),control);return el;
 }
+// A small window over the screen. Without `yes` it only tells something.
+function question(message,yes){
+    const box=node('dialog','sgc-confirm');
+    box.append(node('p','',message));
+    const no=btn(yes?'아니오':'확인',()=>box.close());
+    const run=yes&&btn('네',()=>{box.close();yes()});
+    box.append(row(...[run,no].filter(Boolean)));document.body.append(box);
+    box.onclose=()=>box.remove();box.showModal();no.focus();
+}
 function disclosure(text,content){
     const d=node('details'); d.append(node('summary','',text),content);return d;
 }
@@ -81,19 +96,22 @@ function route(title,sub,fn){
     const b=btn('',fn,'sgc-route');
     b.append(node('span','',title),node('small','',sub));return b;
 }
+// Resolves to true once the server has the record. Every save writes all of it, so only
+// the newest one reports a failure.
+let saves=0;
 function save(){
     settings?.refresh();
-    const c=context(),stamp=scope(c);
-    persist(c).catch(()=>{
-        if(stamp!==scope(context()))return;
+    const c=context(),stamp=scope(c),turn=++saves;
+    return persist(c).then(()=>true,()=>{
+        if(turn!==saves||stamp!==scope(context()))return;
         const message='서버 저장 미확인 · 연결을 확인하고 다시 저장해 주세요.';
         tell(message);
         const status=front().querySelector('.sgc-status');
         if(!dialog.open||!status)return;
         const retry=btn('다시 저장',async()=>{
-            if(stamp!==scope(context())||saving||busy()||active)return;
+            if(stamp!==scope(context())||saving||busy())return;
             retry.disabled=true;
-            try{await persist(context());if(status.isConnected)status.textContent='저장됨'}
+            try{await persist(context());if(retry.isConnected){status.firstChild.textContent='저장됨';retry.remove()}}
             catch{retry.disabled=false}
         },'sgc-link');
         status.append(retry);
@@ -134,15 +152,35 @@ function openBox(uid){
     const body=sheet('서신함','삼국시대','書');
     if(!view.letters.length)body.append(node('p','sgc-hint','아직 도착한 서신이 없습니다.'));
     for(const m of [...view.letters].reverse()){
-        const a=view.cases.get(m.id),{awaiting,tail,newest,due}=describe(a,m);
+        const a=view.cases.get(m.id),{awaiting,newest,due}=describe(a,m);
         const title=mailTitle(m)+'　'+m.title;
-        const phase=awaiting?'집행 완료 · 삽입 대기':tail?.report?'삽입됨':!newest?'이전 서신':a.phase;
-        const link=route(title,[m.royal?routes[category(m)]:'',phase,!tail?.report&&due].filter(Boolean).join(' · '),()=>selectMail(m.uid,openBox));
+        const phase=awaiting?'삽입 대기':!newest?'이전 서신':a.phase;
+        const link=route(title,[m.royal?routes[category(m)]:from(m),phase,due].filter(Boolean).join(' · '),()=>selectMail(m.uid,openBox));
         if(!awaiting&&(!newest||a.phase==='종결'))link.classList.add('sgc-past');
         body.append(link);
     }
-    footer(btn('돌아가기',home),btn('제안',()=>propose(),'sgc-gold'));
+    footer(btn('돌아가기',home,'sgc-light'),btn('제안',()=>propose(),'sgc-mid'));
     dialogBack=home;
+}
+// 고구려에서, 연개소문에게서
+const from=m=>m.from?m.from===ruler(m.fromCountry)?m.fromCountry+'에서':m.from+'에게서':['국서','밀서'].includes(m.kind)?'보낸 이 미상':'';
+const badName=s=>unsafe(s)||/[|\[\]<>\n]/.test(s);
+// The enemy of a war: another state, or a name typed in, such as 반란군 or 말갈.
+function enemyField(home,value,changed){
+    const box=node('div'),others=countries.filter(n=>n!==home),own=input('상대 이름',others.includes(value)?'':value||'',1);
+    own.maxLength=40;own.className='sgc-short';own.hidden=true;
+    const typed=btn('직접 입력',()=>{pick('');own.focus()}),buttons=others.map(n=>btn(n,()=>pick(n)));
+    const pick=(name,keep)=>{
+        for(const b of [...buttons,typed]){
+            const on=b===typed?!name:b.textContent===name;
+            b.classList.toggle('sgc-selected',on);b.setAttribute('aria-pressed',on);
+        }
+        own.hidden=!!name;if(!keep)changed(name||own.value.trim());
+    };
+    own.oninput=()=>changed(own.value.trim());
+    box.append(node('h4','','상대국'),row(...buttons,typed),own);
+    if(value)pick(others.includes(value)?value:'',true);
+    return box;
 }
 function propose(type){
     const royal=!!type,back=royal?ordersView:openBox;
@@ -150,15 +188,19 @@ function propose(type){
     const field=input(royal?'왕의 발언':'제안할 내용','',5);
     field.maxLength=1200;
     body.append(field);
+    let foe='';
+    if(type==='war')body.append(enemyField(latest(context())?.nation,'',v=>foe=v));
     if(!royal)body.append(node('p','sgc-hint','제안하면 본 RP에 미결 현안으로 전달됩니다.'));
     dialogBack=back;
-    footer(btn('돌아가기',back),btn(royal?'명령 하달':'제안하기',()=>{
+    footer(btn('돌아가기',back,'sgc-light'),btn(royal?'명령 하달':'제안하기',()=>{
         if(!usable())return close();
         const value=field.value.trim(),c=context(),nation=latest(c)?.nation;
         if(!value||unsafe(value))return tell('일반 문장으로 적어 주세요.');
+        if(type==='war'&&!foe)return question('상대국을 지정하세요.');
+        if(badName(foe))return tell('상대 이름은 일반 글자로 적어 주세요.');
         const event=(type||'domestic').toUpperCase();
         const title=royal&&value.length>32?value.slice(0,31)+'…':value;
-        const letter={id:0,kind:'제안',title,event,due:'',...(royal?{royal,type,body:value}:{})};
+        const letter={id:0,kind:'제안',title,event,due:'',...(royal?{royal,type,body:value}:{}),...(foe?{foe}:{})};
         const submit=country=>{
             const op=append(c,{kind:'proposal',country,letter});
             save();selectMail(op.n,back);
@@ -166,9 +208,9 @@ function propose(type){
         if(countries.includes(nation))return submit(nation);
         if(!royal)return submit('');
         // Resolve nationality before creating a private royal motion, with no state prompt required.
-        session={item:{id:0,title,history:[],stages:[]},mail:letter,topic:title,country:'',version:replay(c).version};
+        session={item:{id:0,title,mail:[letter],stages:[],steps:[],through:0},mail:letter,topic:title,country:'',version:replay(c).version};
         run('country','',data=>submit(data.country));
-    },'sgc-gold'));
+    },'sgc-dark'));
 }
 function selectMail(uid,back){
     if(!usable())return close();
@@ -177,7 +219,7 @@ function selectMail(uid,back){
     const item=view.cases.get(mail.id),state=latest(context()),country=item.country||(countries.includes(state?.nation)?state.nation:'');
     session={item,mail,country,topic:mail.title,cache:cacheVersion,plans:null,review:'',version:view.version,back,unsent:''};
     const {awaiting,tail}=describe(item,mail);
-    if(awaiting)return stageView(item.stages.indexOf(tail));
+    if(awaiting)return edictView(tail.uid);
     detail();
     if(mail.kind!=='제안'&&!mail.body&&!mail.reopened)run('petition');
 }
@@ -191,22 +233,21 @@ function headerTool(label,fn){
     const h=dialog.querySelector('header');
     h.classList.add('sgc-with-review');h.append(btn(label,fn,'sgc-link sgc-review'));
 }
-function mailValue(m,key){
-    return shown(m,session.item.translations.get(m.source),key);
-}
+// Small line under the title: 백제 · 전쟁 · 연개소문에게
+const towards=o=>o?.to?(o.form==='국서'?o.toCountry+'에':o.to+'에게'):'';
+const lastTalk=()=>describe(session.item,session.mail).records.findLast(h=>meetingTask(h.task));
 function detail(){
     const s=session,a=s.item,m=s.mail,letter=m.kind!=='제안'&&!m.reopened;
-    const {newest,locked,tail,solo,records,due}=describe(a,m);
-    const stamp=m.royal?'王命':m.followType?{domestic:'內報',war:'戰報',diplomacy:'外報'}[m.followType]:
-        ({국서:'國書',밀서:'密書',교지:'敎旨',상소:'上疏'}[m.kind]||'議');
-    const body=sheet(mailTitle(m),[s.country,m.royal?routes[category(m)]:'서신함'].filter(Boolean).join(' · '),stamp);
-    const src=letter&&m.body?sourceFields('petition',m):{title:m.title},tr=a.translations.get(m.source);
+    const {newest,locked,tail,due,awaiting,sent}=describe(a,m);
+    const body=sheet(mailTitle(m),m.royal?[s.country,routes[category(m)],towards(m.order)].filter(Boolean).join(' · '):
+        [from(m)||s.country,'서신함'].filter(Boolean).join(' · '),mailSeal(m));
+    const src=letter&&m.body?sourceFields('petition',m):{title:m.title};
     const back=()=>leave(s.back);
     dialogBack=back;
     headerTool('서신함',()=>leave(openBox));
     if(m.royal){
-        body.append(node('p','sgc-sender',s.country+' 왕이 말했다.'),node('div','sgc-text sgc-edict','“'+m.body+'”'));
-    }else body.append(node('h3','sgc-issue',shown(src,tr,'title')));
+        body.append(node('p','sgc-sender',ruler(s.country)+'이 말했다.'),node('div','sgc-text sgc-edict','“'+m.body+'”'));
+    }else body.append(live(node('h3','sgc-issue'),m.source,src,'title'));
     if(!m.royal&&m.kind==='제안'&&!a.world&&!a.through){
         body.append(node('p','sgc-hint','구버전 제안 · 현재 본 RP에 전달되지 않습니다.'),btn('미결 현안으로 등록',()=>{
             if(!usable()||busy()||active||replay(context()).version!==s.version)return tell('응답이 끝난 뒤 서신함에서 다시 열어 주세요.');
@@ -214,29 +255,30 @@ function detail(){
         },'sgc-link'));
     }
     if(letter||m.reopened){
-        if(m.body)body.append(node('div','sgc-text',mailValue(m,'body')));
-        else body.append(btn('서신 펼치기',()=>run('petition'),'sgc-gold'));
-        if(m.author)body.append(node('p','sgc-sender',mailValue(m,'author')));
-        if(m.body&&letter)translationTools(body,src,tr,m.source,detail);
-        const prior=m.previous?disclosure('앞서 내린 왕명',node('div','sgc-text',m.previous)):null;
+        if(m.body)body.append(live(node('div','sgc-text'),m.source,m.reopened?m:src,'body'));
+        else body.append(btn('서신 펼치기',()=>run('petition'),'sgc-mid'));
+        if(m.author)body.append(live(node('p','sgc-sender'),m.source,src,'author'));
+        if(m.body&&letter)translationTools(body,src,m.source,detail);
+        const prior=m.previous?disclosure('앞서 내린 '+(m.prior?.form||'왕명'),node('div','sgc-text',m.previous)):null;
         if(prior)body.append(prior);
         if(m.body&&m.context&&newest&&!tail)(prior||body).append(btn('후속 서신 다시 작성',()=>run('petition'),'sgc-link'));
     }
     if(!newest)body.append(route('최근 서신 · '+a.mail.at(-1).title,mailTitle(a.mail.at(-1)),()=>selectMail(a.mail.at(-1).uid,openBox)));
-    if(!m.royal||tail)body.append(node('p','sgc-hint',[tail?.report?(tail.end>a.through?'집행 완료 · 삽입 대기':'삽입됨'):newest?a.phase:'이전 서신',due].filter(Boolean).join(' · ')));
-    if(tail?.report||locked&&records.length){
-        body.append(btn('진행 기록  〉',()=>stageView(a.stages.indexOf(tail)),'sgc-link'));
-    }
-    if(locked||letter&&!m.body){bottom(footer(),'돌아가기',back,!tail?.report?tail:null);return}
-    if(tail?.task==='draft')body.append(btn('기존 왕명 보기  〉',()=>stageView(a.stages.indexOf(tail)),'sgc-link'));
-    const f=footer(btn('군의',callCouncil,solo?'sgc-gold':''));
-    if(!solo)strategyToggle(f,false);
-    bottom(f,'돌아가기',back,tail);
+    if(!m.royal||tail)body.append(node('p','sgc-hint',[awaiting?'삽입 대기':newest?a.phase:'이전 서신',due].filter(Boolean).join(' · ')));
+    const talk=lastTalk();
+    if(tail?.order)body.append(btn('내린 문서  〉',()=>edictView(tail.uid),'sgc-link'));
+    const closed=closedDoor(m);
+    if(talk&&(locked||closed))body.append(btn('군의 기록  〉',()=>talkView(talk.uid),'sgc-link'));
+    if(locked||letter&&!m.body){bottom(footer(),'돌아가기',back,sent?null:talk);return}
+    // The king answers a secret letter alone.
+    const f=footer(closed?btn('집행',()=>decide(),'sgc-dark'):btn('군의',callCouncil,'sgc-mid'));
+    if(!m.royal)strategyToggle(f,false);
+    bottom(f,'돌아가기',back,talk);
 }
 function callCouncil(){
-    const s=session,{tail,locked}=describe(s.item,s.mail);
-    if(locked)return;
-    if(tail&&meetingTask(tail.task))return stageView(s.item.stages.indexOf(tail));
+    const s=session,talk=lastTalk();
+    if(describe(s.item,s.mail).locked||closedDoor(s.mail))return;
+    if(talk)return talkView(talk.uid);
     // A first opinion is an editable draft. Only sending it may start the exchange.
     if(s.opinion&&s.unsent.trim())return meeting();
     run('open',openingLine(s.mail));
@@ -244,17 +286,14 @@ function callCouncil(){
 function leave(next){
     const a=session?.item;
     if(saving)return;
-    if(!usable()||!a?.stages.length||a.through>(a.offset||0)||a.stages.at(-1).report||session.mail.uid!==a.mail.at(-1)?.uid)return next();
+    if(guard&&usable())return guard(next);
+    if(!usable()||!a||!freshStages(a).length||a.through>(a.offset||0)||a.stages.at(-1).order||session.mail.uid!==a.mail.at(-1)?.uid)return next();
     // A late completion must not add a new stage under the discard confirmation.
     if(active){active.abort();active=null;detail()}
-    const ask=node('dialog','sgc-confirm');
-    ask.append(node('p','','삽입하지 않은 기록이 있습니다. 저장되지 않고 종료됩니다. 종료하시겠습니까?'));
-    const no=btn('아니오',()=>ask.close()),yes=btn('네',async()=>{
-        if(saving)return;
+    question('삽입하지 않은 기록이 있습니다. 저장되지 않고 종료됩니다. 종료하시겠습니까?',async()=>{
         const s=session;
-        if(!usable()||s?.item!==a){ask.close();return}
+        if(saving||!usable()||s?.item!==a)return;
         const c=context(),temp=prepareDiscard(c,a.id,s.version);
-        ask.close();
         if(!temp)return tell('기록이 변경됐어요. 현안을 다시 확인해 주세요.');
         active?.abort();active=null;
         saving=true;
@@ -262,8 +301,6 @@ function leave(next){
         catch(e){tell(e.message)}
         finally{saving=false}
     });
-    ask.append(row(yes,no));document.body.append(ask);
-    ask.onclose=()=>ask.remove();ask.showModal();no.focus();
 }
 function bottom(f,caption,back,stage){
     const links=node('div','sgc-links');
@@ -275,11 +312,13 @@ function bottom(f,caption,back,stage){
     }
     f.append(links);
 }
-async function insertStage(stage,auto=false){
+async function insertStage(stage,sim){
     if(!usable()||!session||active||saving||busy()||settings?.busy())return;
     const s=session,c=context(),stamp=JSON.stringify(prefs(c)),ac=active=new AbortController();
-    const candidate=prepareInsert(c,s.item.id,stage.uid,s.version);
+    const candidate=prepareInsert(c,s.item.id,stage.uid,s.version,sim);
     if(!candidate){active=null;return tell('이미 삽입했거나 변경된 기록입니다.')}
+    // The played rounds go in as one record, so their slot is free again.
+    if(stage.order&&getSim(c)?.uid===stage.uid)setSim(candidate.temp,null);
     const check=()=>{
         if(!usable()||ac.signal.aborted||ac!==active||s!==session||busy()||
            replay(c).version!==s.version||stamp!==JSON.stringify(prefs(context())))throw Error('기록 또는 설정이 바뀌었습니다.');
@@ -288,38 +327,35 @@ async function insertStage(stage,auto=false){
     controls.forEach(b=>b.disabled=true);
     try{
         tell('컨텍스트 확인 중…');
-        await checkSpace(c,rpPrompt(candidate.view,prefs(c).prompts),check);
+        await checkSpace(c,rpPrompt(candidate.view,prefs(c).pieces),check);
         check();saving=true;
         await commit(c,candidate.temp);
         if(!usable()||session!==s)return;
         active=null;settings?.refresh();
-        if(candidate.finish||stage.report){
+        if(candidate.finish){
             close();window.toastr?.success('주입 관리에 반영했습니다.');return;
         }
-        else{
-            reloadSession();
-            if(stage.mailUid&&stage.mailUid!==session.mail.uid)detail();else stageView();
-        }
+        reloadSession();
+        if(stage.order){s.sim=null;edictView(stage.uid)}
+        else if(stage.mailUid&&stage.mailUid!==session.mail.uid)detail();
+        else talkView(stage.uid);
         tell('주입 관리에 반영했습니다.');
-     }catch(e){
-        if(active===ac){
-            if(auto&&session===s&&usable())stageView();
-            tell(e.message);
-        }
-    }
+    }catch(e){if(active===ac)tell(e.message)}
     finally{saving=false;if(active===ac)active=null;controls.forEach(b=>b.disabled=false)}
 }
-function bubble(list,who,value,kind='',note=''){
-    const line=node('div','sgc-bubble '+kind),text=node('div'),tag=node('b','',who);
+// Returns the element that holds the words.
+function bubble(list,who,value,kind='',note='',mark=''){
+    const line=node('div','sgc-bubble '+kind),text=node('div'),tag=node('b','',who),said=node('div','sgc-said',value);
     if(!kind){
         const names=list._names??=new Map();
         if(!names.has(who))names.set(who,names.size%5);
         line.classList.add('sgc-color'+names.get(who));
     }
     if(note)tag.append(node('small','',note));
-    const badge=node('span','sgc-badge',kind==='sgc-king'?'王':kind==='sgc-brief'?'報':Array.from(who)[0]);
+    const badge=node('span','sgc-badge',mark||(kind==='sgc-king'?'왕':kind==='sgc-brief'?'報':Array.from(who)[0]));
     badge.setAttribute('aria-hidden','true');
-    text.append(tag,node('div','sgc-said',value));line.append(badge,text);list.append(line);
+    text.append(tag,said);line.append(badge,text);list.append(line);
+    return said;
 }
 function threadHeading(body,at){
     const c=context(),state=latest(at==null?c:{...c,chat:c.chat.slice(0,at)});
@@ -329,8 +365,8 @@ function threadHeading(body,at){
 function showSource(list,m){
     // The original document is context, never a minister's turn or an RP step.
     if(m.royal)return;
-    const original=mailValue(m,'body')||m.title;
-    if(original)bubble(list,mailTitle(m),original,'sgc-brief',m.author?mailValue(m,'author'):'');
+    const src=m.body?sourceFields('petition',m):{body:m.title};
+    if(src.body)live(bubble(list,mailTitle(m),'','sgc-brief',m.author?shown(src,trOf(m.source),'author'):''),m.source,src,'body');
 }
 function beginCouncil(s,line){
     const body=sheet('군의',s.country,'軍議');
@@ -340,22 +376,19 @@ function beginCouncil(s,line){
     const list=node('div','sgc-thread sgc-pending');
     body.append(list);
     showSource(list,s.mail);
-    bubble(list,s.country?s.country+' 왕':'왕',line,'sgc-king');
+    bubble(list,ruler(s.country)||'왕',line,'sgc-king');
     dialogBack=detail;
     footer(btn('현안으로',detail,'sgc-link'));
 }
 function addExchange(parent,h,back){
-    const tr=session.item.translations.get(h.uid);
-    if(h.speakers){
-        const lines=linesOf(h),source=messageFields(lines.filter(m=>!m.king));
-        let i=0;
-        for(const line of lines)bubble(parent,line.speaker,line.king?line.text:shown(source,tr,'line'+i++),line.king?'sgc-king':'');
-        translationTools(parent,source,tr,h.uid,back);
-    }else{
-        const src={body:h.body};
-        parent.append(node('div','sgc-text',shown(src,tr,'body')));
-        translationTools(parent,src,tr,h.uid,back);
+    const lines=linesOf(h),source=messageFields(lines.filter(m=>!m.king));
+    let i=0;
+    for(const line of lines){
+        if(line.king){bubble(parent,line.speaker,line.text,'sgc-king');continue}
+        const who=minister(line.speaker,h.named);
+        live(bubble(parent,who.name,'','','',who.badge),h.uid,source,'line'+i++);
     }
+    translationTools(parent,source,h.uid,back);
     // Previously approved cumulative insertion still works at any earlier stopping point.
     const mark=node('div','sgc-break');
     if(h.end>session.item.through)mark.append(btn('여기까지 삽입',()=>insertStage(h),'sgc-link'));
@@ -363,10 +396,9 @@ function addExchange(parent,h,back){
 }
 function meeting(h,appendOnly=false){
     const s=session,a=s.item,m=s.mail;
-    const {records,locked,tail}=describe(a,m);
+    const {records,tail,...state}=describe(a,m),locked=state.locked||closedDoor(m);
     const firstDraft=!h&&!!s.opinion&&!locked;
-    const last=firstDraft||h===tail;
-    const index=a.stages.indexOf(h);
+    const last=firstDraft||h===lastTalk();
     const old=appendOnly&&dialog.querySelector('.sgc-thread:not(.sgc-awaiting):not(.sgc-pending)');
     let body,list,offset,preview;
     if(old){
@@ -386,20 +418,20 @@ function meeting(h,appendOnly=false){
         showSource(list,m);
         // Older saved meetings have no opening line. Mark the UI cue separately.
         if(!firstDraft&&!records[0]?.royalLine&&(m.royal||records[0]?.task==='open'))
-            bubble(list,s.country+' 왕',openingLine(m),'sgc-king',m.royal?'':'소집 문구');
+            bubble(list,ruler(s.country),openingLine(m),'sgc-king',m.royal?'':'소집 문구');
     }
     if(firstDraft){
         list.classList.add('sgc-awaiting');
-        bubble(list,s.country+' 왕',s.unsent,'sgc-king','전송 전 초안');
+        bubble(list,ruler(s.country),s.unsent,'sgc-king','전송 전 초안');
         preview=list.querySelector('.sgc-king .sgc-said');
     }
     const visible=firstDraft?[]:old?[h]:records.slice(0,records.indexOf(h)+1);
     for(const part of visible){
-        if(meetingTask(part.task))addExchange(list,part,()=>stageView(index));
+        if(meetingTask(part.task))addExchange(list,part,()=>talkView(h.uid));
     }
     if(locked||!last){
         const f=footer();
-        if(tail?.report)f.firstChild.append(btn('집행 기록 〉',()=>stageView(a.stages.indexOf(tail)),'sgc-link'));
+        if(tail?.order)f.firstChild.append(btn('내린 문서 〉',()=>edictView(tail.uid),'sgc-link'));
         bottom(f,'현안으로',detail,h);
     }else{
         const f=footer(),bar=f.firstChild;
@@ -408,12 +440,11 @@ function meeting(h,appendOnly=false){
             tools.append(btn('회의 지속 〉',()=>run('debate'),'sgc-link'));
             f.prepend(tools);
         }
-        bar.classList.add('sgc-speech');
-        const field=input('왕의 발언 입력',s.unsent,1);
+        const speech=node('div','sgc-speech'),field=input('왕의 발언 입력',s.unsent,2);
         field.maxLength=2000;
         const send=btn('전송',()=>{
             if(field.value.trim())run('speak',field.value.trim());
-        },'sgc-red');
+        },'sgc-light');
         field.oninput=()=>{
             s.unsent=field.value;
             if(preview){
@@ -421,11 +452,16 @@ function meeting(h,appendOnly=false){
                 preview.closest('.sgc-king').hidden=!s.unsent.trim();
             }
             send.disabled=!field.value.trim();
-            field.style.height='auto';field.style.height=Math.max(44,field.scrollHeight+2)+'px';
+            field.style.height='auto';field.style.height=Math.max(64,field.scrollHeight+2)+'px';
         };
         field.onkeydown=e=>{if(!e.isComposing&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();send.click()}};
-        bar.append(field,send);field.oninput();
+        speech.append(field);f.insertBefore(speech,bar);bar.classList.add('sgc-three');bar.append(send);
         strategyToggle(f,true);
+        bar.append(btn('집행',()=>{
+            if(!field.value.trim())return question('결정할 내용을 입력하세요.');
+            decide(field.value.trim());
+        },'sgc-dark'));
+        field.oninput();
         bottom(f,'현안으로',detail,h);
     }
     if(old&&list.children[offset]){
@@ -433,146 +469,423 @@ function meeting(h,appendOnly=false){
     }else if(s.scroll&&last)body.scrollTop=s.scroll;
     body.onscroll=()=>{if(body.isConnected)s.scroll=body.scrollTop};
 }
-function stageView(index=session.item.stages.length-1,appendOnly=false){
-    const s=session,a=s.item,h=a.stages[index];
+const stageAt=uid=>session.item.stages.find(h=>h.uid===uid);
+function talkView(uid,appendOnly=false){
+    const h=stageAt(uid);
+    if(h)meeting(h,appendOnly);else detail();
+}
+// Where the document, its addressee and the decision are settled. No minister is asked.
+async function decide(text){
+    const s=session,a=s.item,m=s.mail,{tail,awaiting,locked}=describe(a,m);
+    if(active||locked)return;
+    if(busy())return tell('현재 응답이 끝난 뒤 다시 시도해 주세요.');
+    // Whoever has an active sheet right now can be written to in secret.
+    const sheets=await activeSheets(context());
+    if(session!==s||!usable()||active)return;
+    const d=s.decision??=awaiting?{...tail.order,text:tail.order.decision}:{...firstDecision(m,a,s.country,sheets),text:''};
+    if(text!=null)d.text=text;
+    const body=sheet('결정',[s.country,routes[d.type]].filter(Boolean).join(' · '),'決'),choices=node('div');
+    const back=()=>{
+        const talk=lastTalk();
+        if(talk)talkView(talk.uid);else if(s.opinion)meeting();else detail();
+    };
+    dialogBack=back;
+    function draw(){
+        const list=recipients(d.form,s.country,sheets);
+        if(!list.some(r=>r.to===d.to))d.to=d.toCountry='';
+        const kinds=row(...formsFor(d.type).map(form=>{
+            const b=btn(form,()=>{if(d.form!==form){d.form=form;d.to=d.toCountry='';draw()}},form===d.form?'sgc-selected':'');
+            b.setAttribute('aria-pressed',form===d.form);return b;
+        }));
+        choices.replaceChildren(node('h4','','문서 종류'),kinds);
+        if(list.length){
+            const menu=node('select');menu.setAttribute('aria-label','받는 대상');
+            menu.add(new Option('선택',''));
+            for(const r of list)menu.add(new Option(r.label,r.to,false,r.to===d.to));
+            menu.onchange=()=>{const r=list.find(x=>x.to===menu.value);d.to=r?.to||'';d.toCountry=r?.toCountry||''};
+            choices.append(label('받는 대상',menu));
+        }
+    }
+    draw();body.append(choices);
+    const ask=d.type==='war'&&!m.foe&&!a.foe;
+    if(ask)body.append(enemyField(s.country,d.foe,v=>d.foe=v));
+    const field=input('결정 내용',d.text,5);field.maxLength=2000;field.oninput=()=>d.text=field.value;
+    body.append(node('h4','','결정 내용'),field);
+    footer(btn('돌아가기',back,'sgc-light'),btn('결정',()=>{
+        const value=d.text.trim();
+        if(recipients(d.form,s.country,sheets).length&&!d.to)return question('받는 대상을 지정하세요.');
+        if(ask&&!d.foe)return question('상대국을 지정하세요.');
+        if(!value)return question('결정할 내용을 입력하세요.');
+        if(badName(d.foe||''))return tell('상대 이름은 일반 글자로 적어 주세요.');
+        const go=()=>run('edict',value,null,{order:{form:d.form,type:d.type,to:d.to,toCountry:d.toCountry,foe:d.foe||'',decision:value}});
+        const old=getSim(context());
+        if(awaiting&&old?.uid===tail.uid)return question('이 문서로 진행한 '+sims[old.kind].name+' 기록이 지워집니다. 다시 결정하시겠습니까?',go);
+        go();
+    },'sgc-dark'));
+}
+// The document itself. It counts only once it is inserted.
+function edictView(uid){
+    const s=session,h=stageAt(uid);
     if(!h)return detail();
-    if(meetingTask(h.task))return meeting(h,appendOnly);
-    const back=()=>stageView(index),r=h.report,done=h.end<=a.through;
-    const body=sheet(r?(reportNames[r.type]||'집행 기록'):'왕명',s.mail.title,r?'報':'命');
-    dialogBack=detail;
-    const src={body:h.body,...(r?{summary:r.summary}:{})},tr=a.translations.get(h.uid);
-    if(r&&h.royalLine){
-        if(!describe(a,s.mail).records.some(v=>v.uid<h.uid&&meetingTask(v.task)))showSource(body,s.mail);
-        src.body=h.beats.slice(1).join('\n\n');
-        body.append(node('h4','',h.country+' 왕의 명'),node('div','sgc-text','“'+h.royalLine+'”'),node('h4','','집행 내용'));
-    }
-    body.append(node('div','sgc-text',shown(src,tr,'body')));
-    if(r&&!h.royalLine)body.append(node('p','sgc-hint',shown(src,tr,'summary')));
-    translationTools(body,src,tr,h.uid,back);
-    const prev=describe(a,s.mail).records.findLast(x=>x.uid<h.uid&&meetingTask(x.task));
-    if(prev)body.append(btn('군의 기록 〉',()=>stageView(a.stages.indexOf(prev)),'sgc-link'));
-    if(!r){
-        const f=footer();
-        if(h===a.stages.at(-1)&&!describe(a,s.mail).locked)f.firstChild.append(btn('집행',()=>run(category(s.mail),'직전의 왕명을 이어서 집행한다.'),'sgc-gold'));
-        bottom(f,'현안으로',detail,h);return;
-    }
-    const insert=btn(done?'삽입됨':'삽입',()=>insertStage(h),'sgc-gold');insert.disabled=done;
-    const f=footer(insert);
-    if(r.type==='domestic'&&h.notice){
-        const tools=node('div','sgc-meeting-tools');
-        tools.append(btn('백성들의 예상 반응 〉',()=>forecast(index),'sgc-link'));f.prepend(tools);
-    }
-    if(done||s.back===openBox)f.append(btn('돌아가기',detail,'sgc-link'));
+    const {order:o}=h,done=h.end<=s.item.through,{locked}=describe(s.item,s.mail),saved=getSim(context()),mine=!done&&saved?.uid===uid?saved:null;
+    const body=sheet(o.form,[h.country,routes[o.type],towards(o)].filter(Boolean).join(' · '),forms[o.form]),src={body:h.body};
+    const home=()=>done||locked?detail():decide();
+    dialogBack=home;
+    body.append(live(node('div','sgc-text'),uid,src,'body'));
+    translationTools(body,src,uid,()=>edictView(uid));
+    body.append(disclosure('왕이 정한 내용',node('div','sgc-text',o.decision)));
+    if(h.sim)showOutcome(body,h.sim,h.sim.beats[0]);
+    const talk=lastTalk();
+    if(talk)body.append(btn('군의 기록 〉',()=>talkView(talk.uid),'sgc-link'));
+    const bar=[];
+    if(o.form!=='밀서')bar.push(btn('신하들의 예상 반응',()=>react(uid,'ministers'),'sgc-mid'));
+    if(o.form==='공표문')bar.push(btn('백성들의 예상 반응',()=>react(uid,'people'),'sgc-mid'));
+    const kind=simKind(o);
+    if(!done&&kind)bar.push(btn(mine?.result?sims[kind].name+' 결착 보기':mine?sims[kind].name+' 이어 하기':'시뮬레이션 시작',()=>startSim(uid),'sgc-mid'));
+    const insert=btn(done?'삽입됨':'삽입',()=>{
+        if(!mine)return insertStage(h);
+        question('진행한 '+sims[mine.kind].name+' 기록은 지워지고 문서만 들어갑니다. 삽입하시겠습니까?',()=>insertStage(h));
+    },'sgc-dark');
+    insert.disabled=done;
+    const f=footer(...bar,insert),links=node('div','sgc-links');
+    f.firstChild.classList.add('sgc-three');
+    links.append(btn('돌아가기',home,'sgc-link'));f.append(links);
 }
-// The report stays underneath, untouched. Saved talk opens without a request;
+// The document stays underneath, untouched. Saved talk opens without a request;
 // only the first visit and 더보기 ask the model.
-function forecast(index){
-    if(session.item.stages[index].forecast)forecastSheet(index);
-    else askForecast(index);
+const crowd={people:['백성들의 예상 반응','民聲','forecast','백성들의 발언'],ministers:['신하들의 예상 반응','朝議','ministers','신하들의 발언']};
+function react(uid,who){
+    if(stageAt(uid).talk[who])reactionSheet(uid,who);
+    else askReaction(uid,who);
 }
-function askForecast(index,add){
-    const h=session.item.stages[index],talk=(h.forecast||[]).flatMap(part=>part.messages);
-    run('forecast',h.notice,data=>{
-        const c=context(),id=session.item.id;
-        const op=append(c,{kind:'forecast',id,uid:h.uid,messages:data.messages,...(talk.length?{more:true}:{})});
-        if(data.translation)append(c,{kind:'translation',id,uid:forecastUid(op),...data.translation});
-        save();reloadSession(false);
-        add(session.item.stages[index].forecast.at(-1));
-    },{talk,begin:()=>{add??=forecastSheet(index)}});
+function askReaction(uid,who,add){
+    const h=stageAt(uid),talk=(h.talk[who]||[]).flatMap(part=>part.messages);
+    run(crowd[who][2],h.body,null,{talk,order:h.order,uid,begin:()=>{add??=reactionSheet(uid,who)},store:data=>{
+        const op=append(context(),{kind:'forecast',id:session.item.id,uid,who,messages:data.messages,...(data.named?.length?{named:data.named}:{}),...(talk.length?{more:true}:{})}),key=forecastUid(op);
+        if(data.translation)attach(key,data.translation);
+        reloadSession(false);
+        return {uid:key,source:messageFields(data.messages),next:add(stageAt(uid).talk[who].at(-1))};
+    }});
 }
 // Returns the function that puts one more batch below the lines already on screen.
-function forecastSheet(index,place=0){
-    const h=session.item.stages[index],body=popupSheet('백성들의 예상 반응','民聲','sgc-public');
-    body.append(node('div','sgc-notice',h.notice));
+function reactionSheet(uid,who,place=0){
+    const h=stageAt(uid),[title,seal,,caption]=crowd[who],body=popupSheet(title,seal,'sgc-public');
+    body.append(disclosure(h.order.form+' 보기',live(node('div','sgc-text'),uid,{body:h.body},'body')));
     threadHeading(body,h.at);
     const list=node('div','sgc-thread');
-    list.setAttribute('role','log');list.setAttribute('aria-label','백성들의 발언');
+    list.setAttribute('role','log');list.setAttribute('aria-label',caption);
     body.append(list);
     const draw=part=>{
-        const from=list.children.length,source=messageFields(part.messages),tr=session.item.translations.get(part.uid);
-        part.messages.forEach((m,i)=>bubble(list,m.speaker,shown(source,tr,'line'+i)));
-        translationTools(list,source,tr,part.uid,()=>forecastSheet(index,place));
+        const from=list.children.length,source=messageFields(part.messages);
+        part.messages.forEach((m,i)=>{
+            const {name,badge}=who==='people'?{name:m.speaker}:minister(m.speaker,part.named);
+            live(bubble(list,name,'','','',badge),part.uid,source,'line'+i);
+        });
+        translationTools(list,source,part.uid,()=>reactionSheet(uid,who,place));
         return list.children[from];
     };
+    let held=false;
     const add=part=>{
         const opening=!list.children.length,first=draw(part);
         more.hidden=false;
-        if(held)more.focus({preventScroll:true});
-        // Read a new batch from its first line. Stay put when there is room for all of it,
-        // and keep the notice in sight on the first visit.
+        // Read a new batch from its first line. Stay put when there is room for all of it.
         const view=body.getBoundingClientRect(),{top}=first.getBoundingClientRect();
         const {bottom}=(opening?first:list.lastElementChild).getBoundingClientRect();
         if(top<view.top||bottom>view.bottom)body.scrollTop+=top-view.top-14;
+        return ()=>{if(held)more.focus({preventScroll:true})};
     };
-    let held=false;
-    const more=btn('더보기',()=>{held=document.activeElement===more;askForecast(index,add)},'sgc-link sgc-more');
-    more.hidden=!h.forecast;
-    for(const part of h.forecast||[])draw(part);
+    const more=btn('더보기',()=>{held=document.activeElement===more;askReaction(uid,who,add)},'sgc-link sgc-more');
+    more.hidden=!h.talk[who];
+    for(const part of h.talk[who]||[])draw(part);
     const f=node('footer');f.append(more);popup.append(f);
     if(!popup.open)popup.showModal();
     body.scrollTop=place;
     body.onscroll=()=>{if(body.isConnected)place=body.scrollTop};
     return add;
 }
+
+// ---- Debate and battle -------------------------------------------------------
+// The slot in the chat file always holds the last finished round, so a closed tab
+// loses nothing but the answer it was waiting for.
+function startSim(uid){
+    const s=session,c=context(),h=stageAt(uid),kind=simKind(h.order),old=getSim(c);
+    if(old?.uid===uid){
+        s.sim=structuredClone(old);
+        return s.sim.result?simResult():simView();
+    }
+    const begin=()=>{
+        s.sim={uid,id:s.item.id,kind,home:h.country,foe:kind==='parley'?h.order.toCountry:h.order.foe,rounds:[]};
+        simView();askRound('');
+    };
+    // One at a time. A slot whose document is gone can simply be used again.
+    const other=old&&replay(c).cases.get(old.id)?.stages.find(x=>x.uid===old.uid&&x.order);
+    if(other&&!other.sim)question('다른 현안에서 진행하던 '+sims[old.kind].name+' 기록이 지워집니다. 새로 시작하시겠습니까?',begin);
+    else begin();
+}
+const keepSim=()=>{const {rp,...kept}=session.sim;setSim(context(),structuredClone(kept))};
+function simRequest(task,input,store){
+    const sim=session.sim,h=stageAt(sim.uid);
+    run(task,input,null,{ask:o=>play({...o,task,sim,input,order:h.order,body:h.body}),store});
+}
+function askRound(value){
+    const sim=session.sim;
+    simRequest(sim.kind,value,data=>{
+        const {translation,translationFailed,result,...round}=data;
+        if(translation)round.tr=translation;
+        sim.rounds.push(round);sim.typed='';
+        if(result)sim.result=result;
+        keepSim();
+        const over=score(sim).outcome;
+        if(sim.result)simResult();else simView(true);
+        return {uid:'sim-'+(sim.rounds.length-1),source:roundFields({...round,result}),next:over&&!sim.result?settleSim:null};
+    });
+}
+// The last round came without a result that fits the bars. Ask for the result alone.
+function settleSim(){
+    const sim=session.sim;
+    simRequest('settle','',data=>{
+        sim.result=data.result;
+        const round=sim.rounds.at(-1),tr=data.translation;
+        if(tr)round.tr={target:tr.target,values:{...(round.tr?.target===tr.target?round.tr.values:{}),...tr.values}};
+        keepSim();simResult();
+        return {uid:'sim-'+(sim.rounds.length-1),source:roundFields({...round,result:sim.result})};
+    });
+}
+function dropSim(next){
+    active?.abort();active=null;
+    setSim(context(),null);session.sim=null;guard=null;
+    save();next();
+}
+function simBars(sim){
+    const now=score(sim),box=node('div','sgc-bars');
+    for(const [side,name] of [['ours',sim.home],['theirs',sim.foe]]){
+        const track=node('div','sgc-track'),n=now[side],fresh=now.fresh===side?1:0,full=node('i'),add=node('i','sgc-fresh');
+        track.setAttribute('role','img');track.setAttribute('aria-label',name+' '+FULL+'칸 중 '+n+'칸');
+        full.style.width=(n-fresh)/FULL*100+'%';add.style.width=fresh/FULL*100+'%';
+        track.append(full,add);
+        const line=node('div','sgc-bar sgc-'+side);line.append(node('b','',name),track);box.append(line);
+    }
+    return box;
+}
+function simBoard(sim){
+    const kit=sims[sim.kind],box=node('div');
+    const line=(title,...parts)=>{const r=node('div','sgc-fact'),v=node('div');v.append(...parts);r.append(node('span','',title),v);box.append(r)};
+    const cell=(i,key)=>live(node('div'),'sim-'+i,roundFields(sim.rounds[i]),'board.'+key);
+    for(const key of ['ours','theirs']){
+        const i=sim.rounds.findLastIndex(r=>r.board[key]);
+        if(i>=0)line(kit[key],cell(i,key));
+    }
+    const found=sim.rounds.flatMap((r,i)=>r.board.found?[cell(i,'found')]:[]);
+    line(kit.found,...(found.length?found:[node('div','sgc-none','아직 없음')]));
+    const d=disclosure(kit.board,box);d.className='sgc-board';d.open=session.boardOpen!==false;
+    d.ontoggle=()=>session.boardOpen=d.open;
+    return d;
+}
+function simTalk(list,sim){
+    const [us,them]=sims[sim.kind].voices(sim);
+    sim.rounds.forEach((r,i)=>{
+        const uid='sim-'+i,source=roundFields(r);
+        if(i)live(bubble(list,us,'','sgc-king sgc-us',branch(sim.kind,r.move),Array.from(us)[0]),uid,source,'ours');
+        live(bubble(list,them,'','sgc-them'),uid,source,'theirs');
+    });
+}
+function simView(scroll){
+    const s=session,sim=s.sim,kit=sims[sim.kind],now=score(sim),last=sim.rounds.at(-1),opened=sim.rounds.length>0;
+    const body=sheet(kit.name,s.country,kit.seal);
+    dialog.classList.add('sgc-meeting','sgc-sim');
+    const head=dialog.querySelector('header');
+    head.insertBefore(node('span','sgc-round','판 '+now.round+' / '+LAST),head.querySelector('.sgc-x'));
+    const home=()=>edictView(sim.uid);
+    dialogBack=()=>leave(home);
+    guard=next=>{
+        if(!opened)return dropSim(next);
+        question('지금까지의 '+kit.name+' 기록이 지워집니다. 종료하시겠습니까?',()=>{if(usable()&&session===s)dropSim(next)});
+    };
+    dialog.insertBefore(simBars(sim),body);
+    const list=node('div','sgc-thread');list.setAttribute('role','log');list.setAttribute('aria-label',kit.name+' 발언');
+    if(opened)body.append(simBoard(sim));
+    body.append(list);simTalk(list,sim);
+    if(opened)translationTools(list,roundFields(last),'sim-'+(sim.rounds.length-1),()=>simView(),{edit:false});
+    const f=node('footer'),links=node('div','sgc-links');
+    links.append(btn('돌아가기',()=>leave(home),'sgc-link sgc-out'));
+    if(opened&&now.outcome)f.append(row(btn('결과 정리',settleSim,'sgc-dark')));
+    else if(opened){
+        const line=node('div','sgc-speech sgc-move'),field=input(kit.hint,sim.typed||'',2),cards=node('div','sgc-cards');
+        const uid='sim-'+(sim.rounds.length-1),source=roundFields(last);
+        const mark=()=>{for(const card of cards.children)card.classList.toggle('sgc-selected',!!field.value&&card.lastChild.textContent===field.value)};
+        field.maxLength=1000;field.oninput=()=>{sim.typed=field.value;mark()};
+        cards.hidden=!s.cards;cards.setAttribute('aria-label',kit.show);
+        const toggle=btn('',()=>{s.cards=cards.hidden;cards.hidden=!s.cards;name()},'sgc-mid');
+        const name=()=>{toggle.textContent=cards.hidden?'수 보기':'수 접기';toggle.setAttribute('aria-expanded',!cards.hidden)};
+        for(const [move,gist] of Object.entries(last.moves))if(gist){
+            const words=live(node('span'),uid,source,'move.'+move);
+            const card=btn('',()=>{field.value=words.textContent;field.oninput();field.focus({preventScroll:true})},'sgc-card');
+            card.append(node('b','',branch(sim.kind,move)),words);cards.append(card);
+        }
+        const answer=btn('응수',()=>{
+            const value=field.value.trim();
+            if(!value)return question((sim.kind==='parley'?'사신이 할 말을':'이번 판의 수를')+' 입력하세요.');
+            askRound(value);
+        },'sgc-dark');
+        field.onkeydown=e=>{if(!e.isComposing&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();answer.click()}};
+        line.append(field,toggle,answer);f.append(line,cards);name();mark();
+    }
+    f.append(links);dialog.append(f);
+    const first=scroll&&[...list.querySelectorAll('.sgc-bubble')].at(sim.rounds.length>1?-2:-1);
+    if(first)body.scrollTop+=first.getBoundingClientRect().top-body.getBoundingClientRect().top-14;
+    else body.scrollTop=body.scrollHeight;
+}
+function showOutcome(body,sim,record,cell=k=>node('div','',sim.result[k])){
+    const kit=sims[sim.kind],text=typeof record==='string';
+    if(text)body.append(node('h4','',kit.name+' 결착'));
+    body.append(node('div','sgc-outcome',sim.result.outcome));
+    for(const [k,name] of Object.entries(kit.fields))if(sim.result[k]){
+        const r=node('div','sgc-fact');r.append(node('span','',name),cell(k));body.append(r);
+    }
+    const rounds=text?record.match(/(\d+)판/)?.[1]:sim.rounds.length-1;
+    if(rounds)body.append(disclosure('대화 기록 · '+rounds+'판',text?node('div','sgc-text',record.split('\n').slice(1).join('\n')):record));
+}
+function simResult(){
+    const s=session,sim=s.sim,kit=sims[sim.kind],i=sim.rounds.length-1,uid='sim-'+i,source=roundFields({...sim.rounds[i],result:sim.result});
+    const body=sheet(kit.name+' 결착',s.country+' · '+sim.foe,kit.seal),home=()=>edictView(sim.uid);
+    dialogBack=home;
+    body.append(simBars(sim));
+    const list=node('div','sgc-thread');simTalk(list,sim);
+    showOutcome(body,sim,list,k=>live(node('div'),uid,source,'result.'+k));
+    translationTools(body,source,uid,simResult,{edit:false});
+    const f=footer(btn('초기화',()=>question('결과를 버리시겠습니까?',()=>{if(usable()&&session===s)dropSim(home)}),'sgc-light'),
+        btn('삽입',()=>insertStage(stageAt(sim.uid),finished(sim)),'sgc-dark')),links=node('div','sgc-links');
+    links.append(btn('돌아가기',home,'sgc-link'));f.append(links);
+}
+
 function shown(source,tr,key){
     const p=prefs(context());
     return renderText(source[key],p.translateTo&&tr?.target===p.translateTo?tr.values[key]:null,p.trDisplay);
 }
-// A failed translation keeps the original. If its own connection is the reason, name it.
+const attach=(uid,translation)=>append(context(),{kind:'translation',id:session.item.id,uid,...translation});
+// ---- Translation -------------------------------------------------------------
+// Everything on screen that has a translation registers here. When one arrives, only that
+// text changes: what is being typed, opened or asked for meanwhile is left alone.
+let watched=[];
+const partial=new Map(),jobs=new Map(),troubles=new Map();
+function watch(el,uid,draw){
+    const entry={el,uid,draw,fresh:true};
+    // A new element is not on the page yet. Give it a moment before it counts as gone.
+    setTimeout(()=>entry.fresh=false);
+    watched=watched.filter(w=>w.fresh||w.el.isConnected);watched.push(entry);
+    draw();return el;
+}
+const live=(el,uid,source,key)=>watch(el,uid,()=>{el.textContent=shown(source,trOf(uid),key)});
+const simRound=(sim,uid)=>sim?.rounds[String(uid).slice(4)];
+const isSim=uid=>String(uid).startsWith('sim-');
+function trOf(uid){
+    const s=session;
+    if(!s||uid==null)return;
+    return partial.get(uid)||(uid==='plans'?s.plansTr:uid==='review'?s.reviewTr:
+        isSim(uid)?simRound(s.sim,uid)?.tr:s.item.translations.get(uid));
+}
+// Redraw what is on screen. The line being read stays in place, however long the new text is.
+function steady(draw){
+    const places=[dialog,popup].filter(d=>d.open).map(d=>d.querySelector('.sgc-body')).filter(Boolean).map(body=>{
+        const top=el=>el.getBoundingClientRect().top-body.getBoundingClientRect().top;
+        const el=[...body.querySelectorAll('.sgc-bubble')].findLast(b=>top(b)<30);
+        return {body,el,top,was:el?top(el):0};
+    });
+    draw();
+    for(const {body,el,top,was} of places)if(el?.isConnected)body.scrollTop+=top(el)-was;
+}
+const refresh=uid=>steady(()=>{for(const w of [...watched])if(w.uid===uid&&w.el.isConnected)w.draw()});
+// If the translation connection itself is the reason, name it.
 function translationTrouble(){
     const c=context(),id=prefs(c).translateConn;
     if(!id)return '';
     try{checkProfile(c,id);return ''}
     catch(e){return '번역 연결 프로필 확인 · '+e.message+' '}
 }
-function translationTools(parent,source,tr,uid,back,update){
+function keepTranslation({uid,id,owner,target,round},values){
+    const tr={target,values};
+    if(uid==='plans'||uid==='review'){if(owner===session)owner[uid+'Tr']=tr;return}
+    if(isSim(uid)){
+        if(!round||simRound(owner.sim,uid)!==round)return;
+        round.tr=tr;
+        const slot=getSim(context()),kept=slot?.uid===owner.sim.uid&&simRound(slot,uid);
+        if(kept)kept.tr=structuredClone(tr);
+    }else append(context(),{kind:'translation',id,uid,...tr});
+    save();
+    if(session?.item.id===id)reloadSession(false);
+}
+// One after another, behind whatever the user does next.
+let line=Promise.resolve();
+function queueTranslation(uid,source){
+    const p=prefs(context());
+    if(!p.translateTo||jobs.has(uid)||!Object.keys(source).length)return;
+    const job={uid,source,id:session.item.id,owner:session,round:isSim(uid)?simRound(session.sim,uid):null,
+        scope:scope(context()),target:p.translateTo,ac:new AbortController()};
+    jobs.set(uid,job);troubles.delete(uid);refresh(uid);
+    line=line.then(()=>work(job));
+}
+async function work(job){
+    const {uid,ac}=job,p=prefs(context());
+    const alive=()=>!ac.signal.aborted&&jobs.get(uid)===job&&job.scope===scope(context());
+    if(!alive())return;
+    const old=session===job.owner?trOf(uid):null,values={...(old?.target===job.target?old.values:{})};
+    const cut=new AbortController();
+    ac.signal.addEventListener('abort',()=>cut.abort());
+    let got=false,timer;
+    const wait=()=>{clearTimeout(timer);timer=setTimeout(()=>cut.abort(),p.waitSeconds*1000)};
+    wait();
+    try{
+        await translate(context(),p,job.source,cut.signal,part=>{
+            if(!alive())return;
+            Object.assign(values,part);got=true;wait();
+            if(session===job.owner){partial.set(uid,{target:job.target,values:{...values}});refresh(uid)}
+        });
+    }catch{
+        if(alive())troubles.set(uid,(cut.signal.aborted?`번역 대기 시간 ${p.waitSeconds}초를 넘겼습니다. `:'번역에 실패했습니다. ')+
+            translationTrouble()+(got?'받은 곳까지만 표시합니다.':'원문을 유지합니다.'));
+    }finally{clearTimeout(timer)}
+    // Two writes at once would race. Let an insertion finish first.
+    while(saving)await new Promise(done=>setTimeout(done,60));
+    const ok=alive();
+    if(jobs.get(uid)===job){jobs.delete(uid);partial.delete(uid)}
+    if(!ok)return;
+    if(got)keepTranslation(job,values);
+    refresh(uid);
+}
+function stopTranslations(){
+    for(const job of jobs.values())job.ac.abort();
+    jobs.clear();partial.clear();troubles.clear();
+}
+// `back` redraws the screen the bar is on. `edit` is off where a correction has no place.
+function translationTools(parent,source,uid,back,{edit=true}={}){
     const p=prefs(context());
     if(!p.translateTo)return;
-    const valid=tr?.target===p.translateTo;
-    const saveValues=values=>{
-        if(update)update({target:p.translateTo,values});
-        else{
-            append(context(),{kind:'translation',id:session.item.id,uid,target:p.translateTo,values});
-            save();reloadSession(false);
-        }
-        back();
-    };
     const bar=node('div','sgc-translate');
-    bar.append(btn(valid?'재번역':'번역',async()=>{
-        if(active||saving||busy()||settings?.busy()||!usable())return;
-        const s=session,panel=front(),ac=active=Object.assign(new AbortController(),{panel}),stamp=JSON.stringify(p);
-        let expired=false;
-        const timeout=setTimeout(()=>{expired=true;ac.abort()},p.waitSeconds*1000);
-        const controls=[...panel.querySelectorAll('button:not(:disabled):not(.sgc-x)')];
-        controls.forEach(b=>b.disabled=true);
-        tell('번역 중…');
-        try{
-            const values=await translate(context(),p,source,ac.signal);
-            if(expired)throw Error('번역 시간 초과');
-            if(active!==ac||!usable()||session!==s||!panel.open||ac.signal.aborted||busy()||stamp!==JSON.stringify(prefs(context()))||s.version!==replay(context()).version)return;
-            saveValues(values);
-        }catch{if(active===ac)tell(expired?`번역 대기 시간 ${p.waitSeconds}초를 넘겼습니다. 기존 내용을 유지합니다.`:'번역에 실패했습니다. '+translationTrouble()+'기존 내용을 유지합니다.')}
-        finally{
-            clearTimeout(timeout);if(active===ac)active=null;
-            controls.forEach(b=>b.disabled=false);
-        }
-    },'sgc-link'));
-    if(valid)bar.append(btn('번역 수정',()=>{
-        const inPopup=parent.closest('dialog')===popup,boxes={};
-        const body=inPopup?popupSheet('번역 수정','譯',popup.classList.contains('sgc-public')?'sgc-public':''):sheet('번역 수정',p.translateTo,'譯');
-        if(!inPopup)dialogBack=back;
-        for(const [key,value] of Object.entries(source)){
-            const box=boxes[key]=input('번역문',tr.values[key]||'',value.length>90?5:2);
-            body.append(node('p','sgc-hint',value),box);
-        }
-        footer(btn('취소',back),btn('저장',()=>{
-            if(!usable()||replay(context()).version!==session.version)return tell('기록이 변경되었습니다.');
-            const values=Object.fromEntries(Object.entries(boxes).map(([k,b])=>[k,b.value.trim()]));
-            if(Object.values(values).some(x=>!x))return tell('빈 번역문이 있습니다.');
-            saveValues(values);
-        },'sgc-gold'));
-    },'sgc-link'));
+    watch(bar,uid,()=>{
+        if(jobs.has(uid))return bar.replaceChildren(node('span','sgc-hint','번역 중…'));
+        const valid=trOf(uid)?.target===p.translateTo;
+        const again=btn(valid?'재번역':'번역',()=>{if(usable()&&!busy())queueTranslation(uid,source)},'sgc-link');
+        const fix=valid&&edit&&btn('번역 수정',()=>{
+            if(active)tell('먼저 진행 중인 요청을 마쳐 주세요.');else editTranslation(parent,source,uid,back);
+        },'sgc-link');
+        bar.replaceChildren(...[troubles.has(uid)&&node('span','sgc-hint',troubles.get(uid)),again,fix].filter(Boolean));
+    });
     parent.append(bar);
+}
+function editTranslation(parent,source,uid,back){
+    const target=prefs(context()).translateTo,tr=trOf(uid),inPopup=parent.closest('dialog')===popup,boxes={},owner=session;
+    const body=inPopup?popupSheet('번역 수정','譯',popup.classList.contains('sgc-public')?'sgc-public':''):sheet('번역 수정',target,'譯');
+    if(!inPopup)dialogBack=back;
+    for(const [key,value] of Object.entries(source)){
+        const box=boxes[key]=input('번역문',tr.values[key]||'',value.length>90?5:2);
+        body.append(node('p','sgc-hint',value),box);
+    }
+    footer(btn('취소',back,'sgc-light'),btn('저장',()=>{
+        if(!usable()||replay(context()).version!==session.version)return tell('기록이 변경되었습니다.');
+        const values=Object.fromEntries(Object.entries(boxes).map(([k,b])=>[k,b.value.trim()]));
+        if(Object.values(values).some(x=>!x))return tell('빈 번역문이 있습니다.');
+        keepTranslation({uid,id:session.item.id,owner,target},values);back();
+    },'sgc-dark'));
 }
 const levels=['안전책 安','모험책 險','승부책 危'];
 function withPlans(done){
@@ -583,7 +896,7 @@ function strategyToggle(f,meetingMode){
     const toggle=btn('책략',()=>{
         if(!panel.hidden){hide();return}
         withPlans(draw);
-    },meetingMode?'sgc-red':'sgc-gold');
+    },'sgc-mid');
     toggle.setAttribute('aria-expanded','false');
     f.querySelector('.sgc-row').append(toggle);
     const panel=node('div','sgc-strategies');panel.hidden=true;
@@ -595,7 +908,7 @@ function strategyToggle(f,meetingMode){
         if(!panel.isConnected)return;
         toggle.setAttribute('aria-expanded','true');
         panel.hidden=false;panel.replaceChildren();
-        const s=session,src=sourceFields('plans',s),tr=s.plansTr;
+        const s=session,src=sourceFields('plans',s);
         s.plans.forEach((p,i)=>{
             const pick=btn('',()=>{
                 const opening=choices.hidden;
@@ -607,14 +920,12 @@ function strategyToggle(f,meetingMode){
                     choices.scrollIntoView({block:'nearest'});
                 }
             },'sgc-pick');
-            pick.append(node('span','',levels[i]),node('span','',shown(src,tr,i+'.title')));
+            pick.append(node('span','',levels[i]),live(node('span'),'plans',src,i+'.title'));
             pick.setAttribute('aria-expanded','false');
-            const choices=row(btn('의견 제시',()=>run('draft',p.action,data=>{
-                const lang=s.item.language||prefs(context()).language;
-                const original=invitationText(speech(s.country,data.text),lang);
-                const tr=data.translation;
-                const translated=tr?.values?.text?{...tr,values:{text:invitationText(speech(s.country,tr.values.text),tr.target)}}:null;
-                const text=shown({text:original},translated,'text');
+            const opinion=closedDoor(s.mail)?[]:[btn('의견 제시',()=>run('draft',p.action,data=>{
+                // How the question ends is up to the prompt. Nothing is added to it here.
+                const tr=data.translation,translated=tr?.values?.text?{...tr,values:{text:speech(s.country,tr.values.text)}}:null;
+                const text=shown({text:speech(s.country,data.text)},translated,'text');
                 if(!text)return tell('책략 내용이 빠졌습니다. 의견 제시를 다시 눌러 주세요.');
                 const next=suggestion(s.unsent,s.opinion,text);
                 if(!text||next.value.length>2000)return tell('발언을 넣을 자리가 부족합니다. 입력한 내용을 줄여 주세요.');
@@ -625,16 +936,17 @@ function strategyToggle(f,meetingMode){
                 };
                 if(!meetingMode)callCouncil();
                 fill();
-            })),btn('집행',()=>run(category(s.mail),p.action),'sgc-gold'));
+            }),'sgc-mid')];
+            const choices=row(...opinion,btn('집행',()=>decide(p.action),'sgc-dark'));
             choices.hidden=true;panel.append(pick,choices);
         });
-        translationTools(panel,src,tr,null,()=>{if(panel.isConnected)draw();else returnToPlans()},v=>s.plansTr=v);
+        translationTools(panel,src,'plans',()=>{if(panel.isConnected)draw();else returnToPlans()});
     }
     function returnToPlans(){
         if(!meetingMode)detail();
         else if(dialog.querySelector('.sgc-awaiting'))meeting();
-        else stageView();
-        dialog.querySelector('[aria-expanded="false"].sgc-red,footer [aria-expanded="false"].sgc-gold')?.click();
+        else talkView(lastTalk()?.uid);
+        dialog.querySelector('footer .sgc-row .sgc-mid[aria-expanded="false"]')?.click();
     }
 }
 const popup=node('dialog','sgc-paper sgc-popup');
@@ -666,16 +978,17 @@ function review(){
     withPlans(reviewSheet);
 }
 function reviewSheet(){
-    const s=session,src=sourceFields('plans',s),tr=s.plansTr,body=popupSheet('책략 검토','檢討');
-    body.append(disclosure(s.topic,node('div','sgc-text',mailValue(s.mail,'body')||s.topic)));
-    body.append(node('div','sgc-text',shown({text:s.review},s.reviewTr,'text')));
+    const s=session,m=s.mail,src=sourceFields('plans',s),body=popupSheet('책략 검토','檢討');
+    body.append(disclosure(s.topic,m.body&&!m.royal?live(node('div','sgc-text'),m.source,sourceFields('petition',m),'body'):node('div','sgc-text',m.body||s.topic)));
+    body.append(live(node('div','sgc-text'),'review',{text:s.review},'text'));
     const spoken=thread(s.item,s.mail).filter(h=>h.task==='speak'&&h.royalLine);
     for(const h of spoken)body.append(node('blockquote','sgc-quote','“'+h.royalLine+'”'));
     const headings={action:'왕명 초안',conditions:'실행 조건',interests:'이해관계',failure:'실패 조건',effect:'예상 효과',fit:'현재 국력과의 적합성'};
     s.plans.forEach((p,i)=>{
-        const value=k=>shown(src,tr,i+'.'+k),details=node('div','sgc-analysis');
-        for(const [k,label] of Object.entries(headings))if(k!=='fit'||p.fit)details.append(node('h4','',label),node('div','',value(k)));
-        body.append(disclosure(levels[i]+'  ·  '+value('title'),details));
+        const value=k=>live(node(k==='title'?'span':'div'),'plans',src,i+'.'+k),details=node('div','sgc-analysis');
+        for(const [k,label] of Object.entries(headings))if(k!=='fit'||p.fit)details.append(node('h4','',label),value(k));
+        const entry=disclosure('',details),name=node('span','',levels[i]+'  ·  ');name.append(value('title'));
+        entry.firstChild.append(name);body.append(entry);
     });
     const current=latest(context());
     if(hasNumbers(current)){
@@ -689,41 +1002,43 @@ function reviewSheet(){
         body.append(disclosure('현재 국력',box));
     }
     const translation=node('div','sgc-review-translation');
-    translationTools(translation,{text:s.review},s.reviewTr,null,reviewSheet,v=>s.reviewTr=v);
+    translationTools(translation,{text:s.review},'review',reviewSheet);
     body.append(translation);
     if(!popup.open)popup.showModal();
     body.scrollTop=0;
 }
 const unsafe=s=>/\{\{|<\/?(?:script|state)\b|\[(?:SGK|EVENT):|^\s*\//im.test(s);
-function record(task,data,value){
-    const s=session,a=s.item,c=context();
-    const language=a.language||prefs(c).language;
-    let ref;
+// Puts an answer on record and on screen. Returns what there is to translate.
+function record(task,data,value,order){
+    const s=session,a=s.item,c=context(),language=a.language||prefs(c).language;
+    let ref,fields=data;
     if(task==='petition'){
         const {translation,translationFailed,...letter}=data;
         if(s.mail.context){
             letter.title=s.mail.context.title;
             letter.due=s.mail.context.due||s.mail.due;
         }
+        fields=letter;
         ref=append(c,{kind:'read',id:a.id,uid:s.mail.uid,data:letter,language});
+    }else if(task==='edict'){
+        ref=append(c,{kind:'scene',id:a.id,mailUid:s.mail.uid,name:orderName(order,data.country),country:data.country,task,language,beats:[data.body],order,full:1});
+        // The rounds played with the replaced document are void.
+        if(getSim(c)?.id===a.id)setSim(c,null);
     }else{
-        const beats=[...data.beats],speakers=data.messages?.map(m=>m.speaker);
-        const royalLine=task==='open'?openingLine(s.mail):
-            task==='speak'||(routes[task]&&value!=='직전의 왕명을 이어서 집행한다.')?value:'';
-        if(royalLine){beats.unshift(crown(data.country,royalLine));speakers?.unshift(data.country+' 왕')}
+        const beats=[...data.beats],speakers=data.messages.map(m=>m.speaker);
+        const royalLine=task==='open'?openingLine(s.mail):task==='speak'?value:'';
+        if(royalLine){beats.unshift(crown(data.country,royalLine));speakers.unshift(ruler(data.country))}
         if(task==='speak'){s.unsent='';s.opinion=null}
-        ref=append(c,{kind:'scene',id:a.id,mailUid:s.mail.uid,name:fields[task],country:data.country,task,language,
-            beats,speakers,royalLine,notice:data.notice,due:data.due,report:data.report,related:data.related});
+        ref=append(c,{kind:'scene',id:a.id,mailUid:s.mail.uid,name:taskNames[task],country:data.country,task,language,
+            beats,speakers,royalLine,due:data.due,full:1,...(data.named.length?{named:data.named}:{})});
     }
-    if(data.translation)append(c,{kind:'translation',id:a.id,uid:ref.n,...data.translation});
-    save();reloadSession();
+    const uid=ref.n;
+    if(data.translation)attach(uid,data.translation);
+    reloadSession();
     if(task==='petition')detail();
-    else if(task==='war'||task==='diplomacy'){
-        // Keep a pending report for manual retry if the context or persistence check fails.
-        const h=s.item.stages.at(-1);
-        sheet('삽입',s.mail.title,'命');dialogBack=detail;
-        return ()=>insertStage(h,true);
-    }else stageView(s.item.stages.length-1,task==='speak'||task==='debate');
+    else if(task==='edict')edictView(uid);
+    else talkView(uid,task==='speak'||task==='debate');
+    return {uid,source:sourceFields(task,fields)};
 }
 async function run(task,value='',after,options={}){
     if(active||settings?.busy())return tell('먼저 진행 중인 요청을 마쳐 주세요.');
@@ -732,6 +1047,7 @@ async function run(task,value='',after,options={}){
     if(unsafe(value))return tell('명령어나 태그 없이 일반 문장으로 적어 주세요.');
     const view=replay(context());
     if(view.version!==session.version)return tell('현안이 변경됐어요. 서신함에서 다시 열어 주세요.');
+    if((meetingTask(task)||['draft','review'].includes(task))&&closedDoor(session.mail))return detail();
     if(meetingTask(task)){
         const started=thread(session.item,session.mail).some(h=>meetingTask(h.task));
         if(task==='open'&&started)return detail();
@@ -739,38 +1055,60 @@ async function run(task,value='',after,options={}){
         if(task==='open')beginCouncil(session,value);
     }
     options.begin?.();
-    const s=session,panel=front(),ac=active=Object.assign(new AbortController(),{panel});
-    const controls=[...panel.querySelectorAll('button:not(.sgc-x),textarea,select,input')].filter(b=>!b.disabled);
+    const s=session,panel=front(),p=prefs(context()),ac=active=Object.assign(new AbortController(),{panel});
+    // The way out of a debate stays open. It asks before anything is lost.
+    const controls=[...panel.querySelectorAll('button:not(.sgc-x,.sgc-out),textarea,select,input')].filter(b=>!b.disabled);
     controls.forEach(b=>b.disabled=true);
-    const seconds=prefs(context()).waitSeconds;
-    let expired=false,continuation,note='';
-    const timer=setTimeout(()=>{expired=true;ac.abort()},seconds*1000);
-    tell((fields[task]||'국적 확인')+' 진행 중…');
+    const apart=p.translateTo&&p.translateWhen==='auto'&&!inlineMode(p);
+    let expired=false,version=view.version,continuation,note='';
+    const timer=setTimeout(()=>{expired=true;ac.abort()},p.waitSeconds*1000);
+    tell(taskNames[task]+' 진행 중…');
     function ensure(){
-        if(!usable()||active!==ac||session!==s||!panel.open||ac.signal.aborted||busy()||replay(context()).version!==view.version)
+        if(!usable()||active!==ac||session!==s||!panel.open||ac.signal.aborted||busy()||replay(context()).version!==version)
             throw Error('대화나 기록이 바뀌어 중단했어요.');
     }
     try{
-        const data=await ask({context,session:s,task,input:value,view,ensure,signal:ac.signal,talk:options.talk});
+        const data=await (options.ask||ask)({context,session:s,task,input:value,view,ensure,signal:ac.signal,talk:options.talk,order:options.order,uid:options.uid});
         ensure();
-        s.country=data.country;s.cache=cacheVersion;
+        // These words go into the input field, so they have to be in their final language.
+        if(task==='draft'&&apart){
+            tell('번역 중…');
+            try{data.translation={target:p.translateTo,values:await translate(context(),p,{text:data.text},ac.signal)}}
+            catch{
+                if(!expired)ensure();
+                data.translationFailed=true;
+            }
+        }
+        // The model decides how many lines it writes. Say so instead of asking again.
+        const wanted=data.messages&&p.lineCounts[task];
+        if(data.messages?.length<wanted)note=`발언 ${wanted}개를 요청해 ${data.messages.length}개를 받았습니다. `;
+        if(data.dropped)note+=`캐릭터 시트가 없는 유일 관직처럼 나올 수 없는 화자의 발언 ${data.dropped}개는 뺐습니다. `;
+        if(data.translationFailed)note+=task==='draft'?'번역을 받지 못해 원문을 넣었습니다. '+translationTrouble():
+            '번역을 받지 못해 원문을 표시합니다. 번역 버튼으로 다시 시도하세요.';
+        let kept;
+        if(data.country)s.country=data.country;
+        s.cache=cacheVersion;
+        // Plans and reviews last as long as this window. Everything else goes on record.
         if(task==='plans'||task==='review'){
             s[task]=task==='plans'?data.plans:data.text;s[task+'Tr']=data.translation;
-            continuation=after;
-        }else if(['country','draft','forecast'].includes(task))continuation=()=>after(data);
-        else continuation=record(task,data,value)||after;
-        // The model decides how many lines it writes. Say so instead of asking again.
-        const wanted=data.messages&&prefs(context()).lineCounts[task];
-        if(data.messages?.length<wanted)note=`발언 ${wanted}개를 요청해 ${data.messages.length}개를 받았습니다. `;
-        if(data.translationFailed)note+='번역을 받지 못해 원문을 표시합니다. '+translationTrouble()+'번역 버튼으로 다시 시도하세요.';
-        if(note)tell(note);
+            kept={uid:task,source:sourceFields(task,data)};
+        }else if(options.store||!['country','draft'].includes(task)){
+            kept=options.store?options.store(data):record(task,data,value,options.order);
+            save();
+        }
+        continuation=()=>{
+            tell('');
+            if(apart&&kept&&!data.translation)queueTranslation(kept.uid,kept.source);
+            if(kept?.next)kept.next();else after?.(data);
+            if(note&&!active)tell(note);
+        };
     }catch(e){
         if(ac===active&&panel.open){
-            tell(expired?`요청 대기 시간 ${seconds}초를 넘겼습니다. 고급에서 대기 시간을 늘리거나 다시 시도하세요.`:
-                ac.signal.aborted?'요청이 중단됐어요. 다시 시도해 주세요.':e.message);
+            tell(expired?`요청 대기 시간 ${p.waitSeconds}초를 넘겼습니다. 고급에서 대기 시간을 늘리거나 다시 요청하세요.`:
+                ac.signal.aborted?'요청이 중단됐어요. 다시 요청해 주세요.':e.message);
             const parent=panel.querySelector('.sgc-status');
             if(parent){
-                parent.append(btn('다시 시도',()=>run(task,value,after,options),'sgc-link'));
+                parent.append(btn('다시 요청',()=>run(task,value,after,options),'sgc-link'));
                 if(e.rejectedText&&!ac.signal.aborted)parent.append(disclosure('기록되지 않은 응답',node('div','sgc-text',e.rejectedText)));
                 parent.scrollIntoView?.({block:'nearest'});
             }
@@ -779,7 +1117,7 @@ async function run(task,value='',after,options={}){
         clearTimeout(timer);
         if(active===ac){
             active=null;controls.forEach(b=>b.disabled=false);
-            if(continuation&&s===session&&usable()){tell(task==='forecast'?note:'');continuation()}
+            if(s===session&&usable())continuation?.();
         }
     }
 }
@@ -793,7 +1131,7 @@ function notify(op){
     notice=node('div','sgc-note');notice.setAttribute('role','status');
     const panel=node('div','sgc-notice-text');
     const show=btn('펼쳐보기 〉',()=>{if(id===signature(context()))openBox(op.n);else dismiss()});
-    panel.append(node('span','',m.followType?mailTitle(m)+'가 올라왔습니다.':NOTICE[m.kind]),node('small','',m.title),row(show,btn('미루기',dismiss)));
+    panel.append(node('span','',m.kind==='보고문'?mailTitle(m)+'가 올라왔습니다.':NOTICE[m.kind]),node('small','',closedDoor(m)?from(m):m.title),row(show,btn('미루기',dismiss)));
     notice.append(node('span','sgc-knot'),panel);document.body.append(notice);
 }
 const insertion='samguk_royal_progress';
@@ -802,6 +1140,7 @@ function inject(text=''){
     if(text||c.extensionPrompts?.[insertion]?.value)c.setExtensionPrompt(insertion,text,1,prefs(c).depth,false,0);
 }
 function reset(){
+    stopTranslations();
     if(dialog.open)close();
     dismiss();
 }
@@ -823,10 +1162,16 @@ function sync(){
     settings?.refresh();
 }
 function track(name,fn){if(ev[name])bus.on(ev[name],fn)}
-function accept(i,submitted){
-    const op=receive(context(),i,submitted);
-    if(op){save();notify(op)}
+// A secret letter needs a writer with an active sheet. The reply itself reports which sheets
+// it used. An opening message has no such report, so the world info is scanned once.
+async function accept(i,submitted,entries){
+    const c=context(),secret=/밀서/.test(c.chat[i]?.mes),stamp=signature(c);
+    const sheets=!secret?[]:entries?sheetsFrom(entries):await activeSheets(c);
+    if(stamp!==signature(context()))return;
+    const op=receive(context(),i,submitted,{sheets,refused:()=>window.toastr?.info('보낸 이의 캐릭터 시트를 확인할 수 없어 밀서를 받지 않았습니다.')});
+    if(op){save();notify(op);sync()}
 }
+track('WORLD_INFO_ACTIVATED',entries=>{if(generation)generation.entries=entries});
 // Slash commands such as /inject can end before a generation actually starts.
 track('GENERATION_STARTED',(type,options,dry)=>{
     if(dry||type==='quiet'||type==='impersonate')return;
@@ -840,14 +1185,14 @@ track('GENERATION_AFTER_COMMANDS',(type,options,dry)=>{
     const submitted=replay(c,Math.max(0,c.chat.length-skip));
     waitingReply=null;
     generation={scope:scope(c),submitted,before:signature(c)};
-    inject(rpPrompt(submitted,prefs(c).prompts));
+    inject(rpPrompt(submitted,prefs(c).pieces));
 });
 // MESSAGE_RECEIVED can be deferred by other async listeners even after the UI
 // unlocks. Pair both signals with this exact reply, never with the next one.
 function finishReply(g,m){
     const c=context();
     if(g.scope!==scope(c)||!enabled()||!m||m!==c.chat.at(-1)||m.is_user||m.is_system)return;
-    accept(c.chat.length-1,g.submitted);
+    accept(c.chat.length-1,g.submitted,g.entries);
 }
 track('GENERATION_STOPPED',()=>{generation=waitingReply=null;inject();sync()});
 track('MESSAGE_RECEIVED',(i,type)=>{
@@ -885,6 +1230,8 @@ track('CHAT_CHANGED',()=>{generation=waitingReply=null;inject();settings?.abort(
 for(const name of ['MESSAGE_EDITED','MESSAGE_DELETED','MESSAGE_SWIPED','MESSAGE_SWIPE_DELETED','MESSAGE_UPDATED']){
     track(name,()=>{waitingReply=null;reset();sync()});
 }
+// Closing the tab in the middle of a debate loses the round being asked for.
+window.addEventListener('beforeunload',e=>{if(guard&&active)e.preventDefault()});
 let timer;
 function schedule(){clearTimeout(timer);timer=setTimeout(sync,80)}
 for(const name of ['CHAT_LOADED','CHARACTER_MESSAGE_RENDERED','USER_MESSAGE_RENDERED','MORE_MESSAGES_LOADED','APP_READY','SETTINGS_UPDATED'])track(name,schedule);

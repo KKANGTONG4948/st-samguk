@@ -15,7 +15,11 @@ export function structured(text){
     const start=text.indexOf('~~~')===0?'~~~':String.fromCharCode(96).repeat(3);
     if(text.startsWith(start)&&text.endsWith(start))text=text.slice(3,-3).replace(/^\s*json\s*/i,'').trim();
     let value;
-    try {value=JSON.parse(text);}catch{throw new Error('응답의 자료 형식이 불완전해. 다시 시도해 줘.');}
+    try {value=JSON.parse(text);}catch{
+        // A remark before or after the object does not spoil it.
+        try{value=JSON.parse(text.slice(text.indexOf('{'),text.lastIndexOf('}')+1));}
+        catch{throw new Error('응답의 자료 형식이 불완전해. 다시 시도해 줘.');}
+    }
     const raw=JSON.stringify(value);
     if(/[<>]|\{\{|\[EVENT:|[\u202a-\u202e]/i.test(raw))throw new Error('허용하지 않는 표시가 포함돼 있어.');
     return value;

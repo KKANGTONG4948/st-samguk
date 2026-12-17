@@ -12,7 +12,7 @@
 </div>
 <section role="tabpanel" class="sgk-panel" id="sgk-p0" aria-labelledby="sgk-t0">
 <div class="sgk-bar"><h2>보조 모델</h2><button class="sgk-help" aria-expanded="false" aria-label="보조 모델 도움말"></button></div>
-<p hidden class="sgk-tip">규약은 현재 채팅의 QR에서 바꿀 수 있어요. 생성 프로필에는 활성 프리셋과 한도 내 대화를 함께 보냅니다. 번역 프로필을 따로 고르면 번역할 글만 그 연결로 보냅니다. 참고할 대화는 보조 모델에 따로 강조할 AI 응답 수예요. 서신은 도착 시점부터, 직접 제안은 최근 응답부터 거슬러 셉니다.</p>
+<p hidden class="sgk-tip">규약은 현재 채팅의 QR에서 바꿀 수 있어요. 생성 프로필에는 봇카드·페르소나·활성 월드인포·요약·최근 대화와 이 확장의 프롬프트를 보냅니다. 본 RP 프리셋의 지시문은 보내지 않아요. 번역 프로필을 따로 고르면 번역할 글만 그 연결로 보냅니다. 참고할 대화는 보조 모델에 보낼 최근 AI 응답 수예요. 그 사이의 사용자 입력도 함께 보냅니다. 서신은 도착 시점부터 거슬러 셉니다.</p>
 <label>생성 연결 프로필<select class="text_pole" id="sgk-profile"><option value="">보조 프로필 선택</option></select></label>
 <div class="sg-probe"><span role="status" aria-live="polite" id="sgk-test-result"></span><button type="button" class="menu_button" id="sgk-test" disabled title="보조 프로필에 짧은 요청을 한 번 보냅니다.">연결 테스트</button></div>
 <label>번역 연결 프로필<select class="text_pole" id="sgk-tr-profile"></select></label>
@@ -21,7 +21,7 @@
 <label>번역 모델<input id="sgk-model" class="text_pole" placeholder="선택한 프로필 기본 모델" maxlength="180"></label>
 <div class="sg-probe"><span role="status" aria-live="polite" id="sgk-tr-result"></span><button type="button" class="menu_button" id="sgk-tr-test" title="번역 프로필에 짧은 요청을 한 번 보냅니다.">연결 테스트</button></div>
 </div>
-<label class="sgk-line" for="sgk-focus">참고할 대화 (개)<input class="text_pole" id="sgk-focus" type="number" inputmode="numeric" min="1" step="1" required value="1"></label>
+<label class="sgk-line" for="sgk-focus">참고할 대화 (개)<input class="text_pole" id="sgk-focus" type="number" inputmode="numeric" min="1" step="1" required value="4"></label>
 <div class="sgk-actions"><button type="button" class="menu_button">저장</button><span role="status" class="sgk-note">저장됨</span></div>
 </section>
 <section hidden role="tabpanel" class="sgk-panel" id="sgk-injections" aria-labelledby="sgk-injection-tab">
@@ -31,14 +31,26 @@
 </section>
 <section hidden role="tabpanel" class="sgk-panel" id="sgk-p1" aria-labelledby="sgk-t1">
 <div class="sgk-bar"><h2>프롬프트 편집</h2><button class="sgk-help" aria-expanded="false" aria-label="프롬프트 도움말"></button></div>
-<p hidden class="sgk-tip">편집할 기능을 하나 고르세요. 기본값을 불러온 뒤 저장하면 해당 항목에만 적용돼요.</p>
-<select class="text_pole" id="sgk-which" aria-label="편집할 프롬프트"></select>
+<p hidden class="sgk-tip">묶음과 항목을 고른 뒤 고쳐 저장하면 그 항목을 쓰는 모든 기능에 적용돼요. 바꾼 항목만 저장합니다. 저장한 글은 다음 요청부터 쓰고, 이미 받은 글과 기록은 바꾸지 않아요. 기본값으로는 고른 항목만 되돌립니다. 어떤 기능이 무엇을 쓰는지는 아래 ‘기능별 조합’에서, 실제로 보낸 글은 ‘보낸 요청’에서 볼 수 있어요. {{발신국}}처럼 겹괄호로 쓴 자리표시는 보낼 때 실제 값으로 바뀝니다. 본문 아래에 그 항목에서 쓸 수 있는 자리표시를 적어 두었어요.</p>
+<p hidden id="sgk-problems" role="alert"></p>
+<div class="sgk-pair"><select class="text_pole" id="sgk-group" aria-label="프롬프트 묶음"></select><select class="text_pole" id="sgk-which" aria-label="편집할 프롬프트"></select></div>
 <textarea class="text_pole" aria-label="프롬프트 본문" spellcheck="false" required></textarea>
+<small id="sgk-used"></small>
 <div class="sgk-actions"><button type="button" class="menu_button">이 항목 저장</button><button type="button" class="menu_button" id="sgk-reset">기본값으로</button><span role="status" class="sgk-note">저장됨</span></div>
+<details class="sg-record sgk-view" id="sgk-recipes"><summary>기능별 조합</summary>
+<select class="text_pole" aria-label="조합을 볼 기능"></select>
+<ol></ol>
+</details>
+<details class="sg-record sgk-view" id="sgk-sent"><summary>보낸 요청</summary>
+<select class="text_pole" aria-label="볼 요청"></select>
+<small></small>
+<div class="sgk-parts"></div>
+<button type="button" class="menu_button">전체 복사</button>
+</details>
 </section>
 <section hidden role="tabpanel" class="sgk-panel" id="sgk-p3" aria-labelledby="sgk-t3">
 <div class="sgk-bar"><h2>언어·번역</h2><button type="button" class="sgk-help" aria-expanded="false" aria-label="언어·번역 도움말"></button></div>
-<p hidden class="sgk-tip">생성 언어는 현안의 첫 생성부터 유지됩니다. 번역은 화면에만 표시합니다. 본 RP에는 원문이 전달됩니다. 자동 번역은 생성과 같은 응답에 포함되며, 기본에서 번역 연결 프로필을 따로 고르면 그 연결로 한 번 더 호출합니다. 수동 번역과 재번역은 한 번 더 호출합니다.</p>
+<p hidden class="sgk-tip">생성 언어는 현안의 첫 생성부터 유지됩니다. 번역은 화면에만 표시합니다. 본 RP에는 원문이 전달됩니다. 자동 번역은 생성과 같은 응답에 포함되며, 기본에서 번역 연결 프로필을 따로 고르면 그 연결로 따로 호출합니다. 이때 원문을 먼저 보여 주고 번역은 되는 대로 뒤에 붙습니다. 기다리지 않고 다음 일을 해도 돼요. 긴 글은 나누어 번역합니다.</p>
 <div class="sgk-pair"><label>생성 언어<select id="sgk-lang" class="text_pole"></select><input id="sgk-lang-custom" class="text_pole" hidden placeholder="직접 입력" maxlength="50"></label>
 <label>번역 언어<select id="sgk-target" class="text_pole"></select><input id="sgk-target-custom" class="text_pole" hidden placeholder="직접 입력" maxlength="50"></label></div>
 <div id="sgk-tr-options" hidden>
@@ -59,12 +71,13 @@
 <label class="sgk-line">출력 토큰 한도<input class="text_pole" type="number" inputmode="numeric" min="512" id="sgk-limit" step="1" required value="10000"></label>
 <label class="sgk-line">추론 강도<select class="text_pole"><option>프로필 설정</option><option selected>낮음</option><option>보통</option><option>높음</option></select></label>
 <label class="sgk-line">요청 대기 시간 (초)<input class="text_pole" id="sgk-wait" type="number" inputmode="numeric" min="60" max="1800" step="1" required value="600"></label>
-<small>대기 시간은 작업당 60~1,800초로 자동 번역까지 포함해요. 연결 테스트는 60초예요.</small>
+<small>대기 시간은 요청마다 60~1,800초예요. 따로 하는 번역은 한 묶음마다 새로 셉니다. 연결 테스트는 60초예요.</small>
 <div class="sgk-counts" role="group" aria-labelledby="sgk-counts-title">
 <h3 id="sgk-counts-title">한 번에 생성할 발언 수</h3>
 <label class="sgk-line sgk-count">군의 시작<span><input class="text_pole" data-task="open" type="number" inputmode="numeric" min="2" max="16" step="1" required value="5" aria-describedby="sgk-count-hint">개</span></label>
 <label class="sgk-line sgk-count">회의 지속<span><input class="text_pole" data-task="debate" type="number" inputmode="numeric" min="2" max="16" step="1" required value="4" aria-describedby="sgk-count-hint">개</span></label>
 <label class="sgk-line sgk-count">왕의 발언에 대한 답변<span><input class="text_pole" data-task="speak" type="number" inputmode="numeric" min="2" max="16" step="1" required value="3" aria-describedby="sgk-count-hint">개</span></label>
+<label class="sgk-line sgk-count">신하들의 예상 반응<span><input class="text_pole" data-task="ministers" type="number" inputmode="numeric" min="2" max="16" step="1" required value="4" aria-describedby="sgk-count-hint">개</span></label>
 <label class="sgk-line sgk-count">백성들의 예상 반응<span><input class="text_pole" data-task="forecast" type="number" inputmode="numeric" min="2" max="16" step="1" required value="4" aria-describedby="sgk-count-hint">개</span></label>
 <small>더보기도 같은 수만큼 추가합니다.</small>
 <small hidden id="sgk-count-hint" role="alert">발언 수는 2~16 사이의 정수로 입력하세요.</small>
@@ -80,11 +93,6 @@
 <label for="sgk-rate-petition">상소</label>
 <div class="range-block-range"><input type="range" id="sgk-rate-petition" min="0" max="100" step="1" value="100" aria-label="상소 발동 확률"></div>
 <div class="range-block-counter"><input type="number" inputmode="numeric" min="0" max="100" step="1" value="100" required aria-label="상소 확률 직접 입력"><span>%</span></div>
-</div>
-<div class="range-block sgk-rate" data-kind="교지">
-<label for="sgk-rate-decree">교지</label>
-<div class="range-block-range"><input type="range" id="sgk-rate-decree" min="0" max="100" step="1" value="100" aria-label="교지 발동 확률"></div>
-<div class="range-block-counter"><input type="number" inputmode="numeric" min="0" max="100" step="1" value="100" required aria-label="교지 확률 직접 입력"><span>%</span></div>
 </div>
 <div class="range-block sgk-rate" data-kind="국서">
 <label for="sgk-rate-state">국서</label>

@@ -47,7 +47,7 @@ dialog.sgc-paper{
 .sgc-paper button:disabled{opacity:.5;cursor:progress}
 .sgc-paper .sgc-row>button{flex:1;min-width:0}
 .sgc-paper .sgc-body .sgc-row button{font-size:.9em;padding:.37em .1em}
-.sgc-paper button.sgc-selected,.sgc-paper button.sgc-gold,.sgc-paper .sgc-gold{border-color:var(--ochre);color:var(--ochre)}
+.sgc-paper button.sgc-selected{border-color:var(--ochre);color:var(--ochre)}
 .sgc-paper button.sgc-selected,.sgc-paper button:not(:disabled):hover{background:#fbf3e0}
 .sgc-paper .sgc-body textarea{display:block;resize:vertical;width:100%;height:auto;min-height:6em;border-color:#b49965;line-height:1.98;padding:.52em .75em;white-space:pre-wrap}
 .sgc-paper textarea::placeholder{color:#706e69;font-size:.92em}
@@ -76,9 +76,6 @@ dialog.sgc-paper{
 .sgc-paper .sgc-route span{width:100%;font-size:1.09em}
 .sgc-paper .sgc-route span:after{float:right;content:"〉";color:var(--ochre)}
 .sgc-paper .sgc-route small{color:#685f53;font-size:.85em}
-.sgc-paper .sgc-result{text-align:center;color:var(--ochre);font-size:1.2em}
-.sgc-paper .sgc-balance{display:flex;justify-content:space-around;font-size:.91em;color:#756c60;padding:.25em 0}
-.sgc-paper .sgc-now{color:#90422c;border-bottom:2px solid}
 .sgc-paper .sgc-body .sgc-row{margin:.5em 0}
 .sgc-paper footer{display:flow-root}
 @media(max-width:410px){
@@ -212,6 +209,8 @@ dialog.sgc-paper{
 .sgc-paper .sgc-links button,.sgc-paper .sgc-nav button{min-height:36px;box-shadow:none;background:none;border:0}
 .sgc-paper button.sgc-insert{color:#87541c}
 .sgc-paper button:disabled{opacity:.45;cursor:default}
+/* SillyTavern halves the brightness of a locked field. On paper that is a dark grey slab. */
+.sgc-paper :is(textarea,input):disabled{filter:none;opacity:.55;cursor:default}
 .sgc-paper header.sgc-with-review{padding-top:2.3em}
 .sgc-paper header .sgc-review{position:absolute;right:2.55em;top:.3em;line-height:1.4;min-height:2em;font-size:.79em}
 .sgc-paper .sgc-status:not(:empty){position:sticky;top:0;background:#fdfbf6;z-index:2;border-top:1px solid #decfae;padding:.65em 5%}
@@ -235,7 +234,6 @@ dialog.sgc-paper[open]{display:flex;flex-direction:column;max-height:94dvh;overf
 .sgc-paper header h2{font-size:1.38em;gap:.4em}
 .sgc-paper .sgc-body h3{font-size:1.12em}
 .sgc-paper .sgc-ridge{min-height:0;flex-shrink:4;max-height:6.2em;background:url('./ink.webp') center 58%/100% auto no-repeat;opacity:.64}
-.sgc-paper .sgc-gold{background:#fcf5e6}
 .sgc-paper .sgc-edict{font-size:1.1em;margin:1em .6em 2em}
 .sgc-paper .sgc-sender{color:#906840}
 .sgc-paper .sgc-status:not(:empty){flex:none;max-height:22dvh;overflow:auto;margin:.4em 0 0;padding:.45em 5%;font-size:.86em}
@@ -245,8 +243,6 @@ dialog.sgc-paper[open]{display:flex;flex-direction:column;max-height:94dvh;overf
 .sgc-paper .sgc-meeting-tools{display:flex;justify-content:flex-end}
 .sgc-paper .sgc-meeting-tools .sgc-link{min-height:38px;padding:.15em .1em}
 .sgc-paper .sgc-meeting-tools .sgc-link,.sgc-paper .sgc-links .sgc-link{color:#81572d;font-size:.86em}
-.sgc-paper .sgc-notice{border:1px solid #bb9e66;box-shadow:inset 0 0 0 4px #fff,inset 0 0 0 5px #e7dcc9;padding:1em;margin-top:1em;white-space:pre-wrap}
-.sgc-paper .sgc-notice:before{content:'榜';display:block;color:#99602e;font-size:1.08em;float:left;margin-right:.9em}
 .sgc-note{border:1px solid #b89a60;box-shadow:inset 0 0 0 5px #fff,inset 0 0 0 6px #d9c6a8,0 6px 24px #36241125;padding:.1em 1.25em .42em .75em;gap:.6em;align-items:flex-start;max-height:66dvh;overflow:auto}
 .sgc-notice-text{min-width:0;flex:1;padding-top:.8em}
 .sgc-note .sgc-notice-text>span{font-size:1.16em}
@@ -256,7 +252,8 @@ dialog.sgc-paper[open]{display:flex;flex-direction:column;max-height:94dvh;overf
 .sgc-note .sgc-row button:first-child{color:var(--red);flex:none}
 dialog.sgc-meeting[open]{height:min(94dvh,920px)}
 .sgc-meeting .sgc-body,.sgc-public .sgc-body{flex:1}
-.sgc-meeting .sgc-ridge,.sgc-meeting header :is(.sgc-knot,small),.sgc-paper [hidden]{display:none}
+.sgc-meeting .sgc-ridge,.sgc-meeting header :is(.sgc-knot,small){display:none}
+.sgc-paper [hidden]{display:none!important}
 .sgc-meeting header.sgc-with-review,.sgc-popup header{display:flex;align-items:center;gap:.55em;padding:.55em 6.5em .55em 0;min-height:3.35em}
 .sgc-popup header{padding-right:1.9em}
 .sgc-public header h2{font-size:clamp(17px,5.1vw,24px)}
@@ -281,9 +278,51 @@ dialog.sgc-meeting[open]{height:min(94dvh,920px)}
 .sgc-break:last-child,.sgc-break:empty{display:none}
 .sgc-break .sgc-link{font-size:.75em;min-height:32px}
 .sgc-meeting footer{padding-top:0;border-top:1px solid #d6c5ae}
-.sgc-speech textarea{flex:1;min-width:0;min-height:44px;resize:none;max-height:13dvh;overflow:auto;border-color:#bb9e66;background:white}
-.sgc-paper .sgc-speech button.sgc-red{flex:0 0 20%;color:white;border:1px solid var(--red);background:var(--red);box-shadow:inset 0 0 0 2px var(--red),inset 0 0 0 3px #f3d3be;min-width:3.2em}
-.sgc-paper .sgc-speech button.sgc-red:disabled{opacity:.72}
+.sgc-speech textarea{display:block;width:100%;min-width:0;min-height:64px;resize:none;max-height:13dvh;overflow:auto;border-color:#bb9e66;background:white}
+/* In one row the darkest button moves things on, the middle one opens something, the lightest is a light step. */
+.sgc-paper button:is(.sgc-light,.sgc-mid,.sgc-dark),.sgc-paper button:is(.sgc-light,.sgc-mid,.sgc-dark):not(:disabled):hover{background:var(--fill);border:1px solid var(--edge,var(--fill));color:var(--on,#fff);box-shadow:inset 0 0 0 2px var(--fill),inset 0 0 0 3px var(--trim)}
+.sgc-paper .sgc-light{--fill:#edc6bb;--on:#6a1f15;--edge:#cf8f80;--trim:#fff}
+.sgc-paper .sgc-mid{--fill:#a53726;--trim:#f3d3be}
+.sgc-paper .sgc-dark{--fill:#5c1a12;--trim:#d9b56d}
+.sgc-paper button:is(.sgc-light,.sgc-mid,.sgc-dark):disabled{opacity:.6}
+.sgc-paper .sgc-three{display:grid;grid-template-columns:repeat(auto-fit,minmax(5em,1fr));margin-top:.5em}
+.sgc-paper footer .sgc-three>button{font-size:.95em;min-height:46px;padding:.3em .4em;line-height:1.35}
+.sgc-paper .sgc-body .sgc-short{min-height:44px;height:44px;resize:none;margin-top:.45em;line-height:1.6}
+/* Debate and battle */
+.sgc-sim header .sgc-round{margin-left:auto;font-size:.86em;color:#7d6a52;white-space:nowrap;font-variant-numeric:tabular-nums}
+.sgc-meeting.sgc-sim header{display:flex;align-items:center;gap:.55em;padding:.55em 2.1em .55em 0;min-height:3.35em}
+.sgc-bars{flex:none;padding:.5em 5.5% .55em;display:grid;gap:.34em}
+.sgc-body>.sgc-bars{padding-inline:0}
+.sgc-bar{display:grid;grid-template-columns:3.6em minmax(0,1fr);align-items:center;gap:.5em;font-size:.86em}
+.sgc-bar b{font-weight:400;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sgc-track{height:10px;border-radius:5px;background:#ece5d9;overflow:hidden;display:flex}
+.sgc-track i{display:block;height:100%;transition:width .35s}
+.sgc-ours{color:#3a6658}.sgc-ours i{background:#3a6658}.sgc-ours .sgc-fresh{background:#a3c2b6}
+.sgc-theirs{color:#9a4e2e}.sgc-theirs i{background:#bc6a45}.sgc-theirs .sgc-fresh{background:#ebbfa8}
+.sgc-paper .sgc-board{background:#f8f1e5;border:1px solid #e4dfd9;padding:0 .8em;margin:.6em 0 1em;font-size:.9em}
+.sgc-paper .sgc-board summary{min-height:2.7em;border:0}
+.sgc-paper .sgc-fact{display:grid;grid-template-columns:5.6em minmax(0,1fr);gap:.6em;padding:.45em 0;border-top:1px solid #e9dfd0;line-height:1.6;white-space:pre-wrap}
+.sgc-fact>span{color:#825910}
+.sgc-fact .sgc-none{color:#8b8175}
+.sgc-bubble.sgc-us{color:#3a6658}.sgc-bubble.sgc-them{color:#9a4e2e}
+.sgc-us b small{margin:0 .62em 0 0;color:#805d3e}
+.sgc-us b{display:flex;flex-direction:row-reverse;align-items:baseline}
+.sgc-paper .sgc-move{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:.4em;align-items:stretch;padding-top:.55em}
+.sgc-paper .sgc-move button{width:70px;padding:.3em .2em;font-size:.93em}
+.sgc-cards{display:grid;gap:.4em;background:#f6efe3;padding:.5em;margin-top:.5em;max-height:38dvh;overflow-y:auto;overscroll-behavior:contain}
+.sgc-paper .sgc-card{text-align:left;background:#fffdfa;border:1px solid #e0d4c1;padding:.5em .7em;font-size:.91em;line-height:1.5}
+.sgc-paper .sgc-card b{display:block;font-weight:400;color:#805d3e;font-size:.93em}
+.sgc-paper button.sgc-card.sgc-selected{color:var(--ink);border:1.5px solid #5c1a12;background:#f8f1e5}
+.sgc-outcome{font-size:24px;line-height:1.5;color:#9d341f;text-align:center;border:1px solid #d9b56d;background:#fdf8ee;padding:.4em;margin:.5em 0 .8em}
+/* Prompt viewer */
+#sgk-settings .sgk-view{margin-top:12px}
+#sgk-settings .sgk-view ol{margin:.6em 0 .9em;padding-left:1.7em;line-height:1.9;font-size:.92em}
+#sgk-settings .sgk-jump{appearance:none;border:0;background:none;color:inherit;font:inherit;padding:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer;text-align:left}
+#sgk-settings .sgk-raw{font-size:.86em!important;max-height:24em!important}
+#sgk-settings #sgk-used,#sgk-settings #sgk-problems{margin:.5em 0 0}
+#sgk-settings #sgk-used{white-space:pre-line}
+#sgk-settings .sgk-view li small{display:block;opacity:.72;line-height:1.5;margin:-.1em 0 .35em}
+#sgk-settings #sgk-problems{color:color-mix(in srgb,#e0402f 55%,var(--SmartThemeBodyColor,#9c2511))}
 .sgc-strategies{max-height:32dvh;overflow-y:auto;overscroll-behavior:contain;margin-top:.4em;border-top:1px solid #d7c7b0}
 .sgc-paper .sgc-pick{width:100%;display:grid;grid-template-columns:5.1em 1fr 1em;align-items:center;text-align:left;border:none;border-bottom:1px solid #e5d8c6;font-size:.93em;min-height:48px}
 .sgc-pick span:first-child{color:#825910}
@@ -311,15 +350,16 @@ dialog.sgc-public[open]{height:min(84dvh,48em);max-height:calc(100dvh - 18px);bo
  .sgc-paper header h2{font-size:1.23em}
  .sgc-paper header.sgc-with-review{padding-right:4.8em}
  .sgc-paper header .sgc-review{font-size:.76em}
- .sgc-paper .sgc-speech button.sgc-red{flex-basis:3.2em}
 }
 @media(max-height:510px){
  .sgc-paper .sgc-ink,.sgc-paper .sgc-ridge{display:none}
- .sgc-public .sgc-thread,.sgc-public .sgc-notice{margin-top:.6em}
+ .sgc-public .sgc-thread{margin-top:.6em}
+ .sgc-paper .sgc-cards{max-height:30dvh}
  .sgc-public .sgc-body .sgc-ink{display:grid;height:2.6em;margin-bottom:0}
  .sgc-paper footer:has(.sgc-strategies:not([hidden])){max-height:58dvh}
  .sgc-paper .sgc-strategies{max-height:23dvh}
  .sgc-meeting .sgc-meeting-tools .sgc-link{min-height:32px}
+ .sgc-paper .sgc-status:not(:empty):has(button){margin-top:.2em;padding-block:0}
 }
 
 

@@ -1,6 +1,9 @@
 import {languages} from './language.js';
-import {key,prefs,focusCount,waitSeconds,lineCounts,testProfile,profileModel} from './council.js';
-import {fields,defaults,rpPrompt} from './prompts.js';
+import {key,prefs,focusCount,waitSeconds,lineCounts,testProfile,profileModel,taskNames} from './council.js';
+import {fields,groups,defaults,rpPrompt,usedBy,outline,macrosOf,problems} from './prompts.js';
+import {activeSheets} from './rp.js';
+import {recipes} from './recipes.js';
+import {sent,asText} from './requests.js';
 import {activeFlags,replay,passage,scope,stageInjection,signature,getStore,unresolved,matter,missedFollowup,receive,mailRates} from './ledger.js';
 const ctx=()=>SillyTavern.getContext();
 function el(tag,name,text){
@@ -22,7 +25,8 @@ function renderList(container,total,blocking,refresh,transact){
             const live=ctx();
             if(blocking()||stamp!==signature(live)||missed!==missedFollowup(live))return refresh();
             repair.disabled=true;
-            if(await transact(live,temp=>receive(temp,temp.chat.length-1,view))&&stamp===signature(ctx()))
+            const sheets=/밀서/.test(live.chat.at(-1).mes)?await activeSheets(live):[];
+            if(await transact(live,temp=>receive(temp,temp.chat.length-1,view,{sheets}))&&stamp===signature(ctx()))
                 window.toastr?.success?.('마지막 응답을 반영했어요.');
         };
         box.append(el('p','sg-empty','미반영 · '+missed),repair);
@@ -34,7 +38,7 @@ function renderList(container,total,blocking,refresh,transact){
         preview.append(el('summary','','본 RP 주입문 미리보기'));
         preview.ontoggle=()=>{
             if(!preview.open||now!==scope(ctx()))return;
-            const text=rpPrompt(replay(ctx()),prefs(ctx()).prompts);
+            const text=rpPrompt(replay(ctx()),prefs(ctx()).pieces);
             const body=preview.querySelector('p')||el('p','sgc-log');
             body.textContent=text;
             preview.append(body);
@@ -88,7 +92,7 @@ export async function mountSettings({blocked,saveHook,transact}){
     const $=s=>root.querySelector(s),all=s=>[...root.querySelectorAll(s)];
     const tabs=all('[role=tab]'),panels=all('[role=tabpanel]'),profile=$('#sgk-profile'),probe=$('#sgk-test'),status=$('#sgk-test-result');
     const focus=$('#sgk-focus'),limit=$('#sgk-limit'),wait=$('#sgk-wait'),effort=$('#sgk-p2 select');
-    const menu=$('#sgk-which'),text=$('textarea'),conf=prefs(ctx()),draft={...defaults,...conf.prompts};
+    const menu=$('#sgk-which'),text=$('textarea'),conf=prefs(ctx()),draft={...defaults,...conf.pieces};
     const depth=$('#sgk-depth'),reserve=$('#sgk-reserve');
     // SillyTavern handles the drawer animation and icon. Keep each section independent.
     for(const header of all('.sgk-group > .inline-drawer-toggle')){
@@ -164,7 +168,7 @@ export async function mountSettings({blocked,saveHook,transact}){
     function settingsCopy(source){
         const init=prefs({extensionSettings:{}}),copy={};
         for(const [k,v] of Object.entries(init)){
-            if(k==='prompts')continue;
+            if(k==='pieces'||k==='revised')continue;
             const val=source?.[k];
             copy[k]=typeof val===typeof v&&(typeof v!=='number'||(Number.isSafeInteger(val)&&val>=0))?val:v;
         }
@@ -172,7 +176,7 @@ export async function mountSettings({blocked,saveHook,transact}){
         copy.waitSeconds=waitSeconds(copy.waitSeconds);
         copy.mailRates=mailRates(source?.mailRates);
         copy.lineCounts=lineCounts(source?.lineCounts);
-        copy.prompts=Object.fromEntries(Object.keys(fields).filter(k=>typeof source?.prompts?.[k]==='string').map(k=>[k,source.prompts[k]]));
+        copy.pieces=Object.fromEntries(Object.keys(fields).filter(k=>typeof source?.pieces?.[k]==='string').map(k=>[k,source.pieces[k]]));
         return copy;
     }
     function backup(){
@@ -278,7 +282,7 @@ export async function mountSettings({blocked,saveHook,transact}){
             $(id).value=manual?custom:v;
             $(id+'-custom').hidden=!manual;$(id+'-custom').value=manual?v:'';
         }
-        Object.assign(draft,defaults,next.prompts);
+        Object.assign(draft,defaults,next.pieces);
         persist(c,$('#sgk-p0'),{...prefs(c),...next});display();refresh();
     };
     checkRecovery();
@@ -307,13 +311,77 @@ export async function mountSettings({blocked,saveHook,transact}){
         }catch(e){if(id===profile.value)status.textContent=check.signal.aborted?'테스트 중단':e.message}
         finally{clearTimeout(timer);checking=null;probe.disabled=!profile.value}
     };
-    for(const [k,v] of Object.entries(fields))menu.add(new Option(v,k));
+    const group=$('#sgk-group');
+    groups.forEach(([name],i)=>group.add(new Option(name,i)));
+    function listItems(key){
+        menu.replaceChildren();
+        for(const [k,v] of Object.entries(groups[group.value][1]))menu.add(new Option(v+(prefs(ctx()).pieces[k]?' · 고침':''),k));
+        if(key)menu.value=key;
+    }
+    function edit(key){
+        group.value=groups.findIndex(([,items])=>key in items);
+        listItems(key);display();
+    }
+    group.onchange=()=>{listItems();display()};
+    listItems();
+    $('#sgk-problems').textContent=problems.join(' ');$('#sgk-problems').hidden=!problems.length;
+    const combos=$('#sgk-recipes'),which=combos.querySelector('select'),order=combos.querySelector('ol');
+    const named=task=>({main:'본 RP 주입',main_idle:'본 RP 주입 · 전달할 현안이 없을 때'}[task]||taskNames[task]);
+    for(const task of Object.keys(recipes))which.add(new Option(named(task),task));
+    which.onchange=()=>{
+        // The same table builds the real request, so the two cannot differ.
+        order.replaceChildren(...outline(which.value).map(({key,name,when})=>{
+            const li=document.createElement('li');
+            if(key){
+                const open=el('button','sgk-jump',name);open.type='button';open.onclick=()=>{edit(key);text.scrollIntoView({block:'center'})};
+                li.append(open);
+            }else li.textContent=name;
+            if(when)li.append(el('small','',when));
+            return li;
+        }),...which.value==='main_idle'?[]:[el('li','',which.value==='main'?'현안 태그 규칙 · 코드가 붙임':'출력 형식 · 코드가 붙임')]);
+    };
+    which.onchange();
+    const log=$('#sgk-sent'),pick=log.querySelector('select'),about=log.querySelector('small'),parts=log.querySelector('.sgk-parts'),copy=log.querySelector('button');
+    function listSent(){
+        pick.replaceChildren(...sent.map((item,i)=>new Option(item.at.toLocaleTimeString('ko-KR')+' · '+item.name+' · '+item.state,i)));
+        pick.hidden=copy.hidden=!sent.length;
+        if(sent.length)return showSent();
+        parts.replaceChildren();about.textContent='이 창을 연 뒤로 보낸 요청이 없습니다. 최근 20개를 보여 주며 새로고침하면 사라집니다.';
+    }
+    async function showSent(){
+        const item=sent[pick.value],count=async s=>{try{return await ctx().getTokenCountAsync(s)}catch{return null}};
+        const size=n=>n==null?'':' · '+n.toLocaleString()+'토큰';
+        const rows=[...item.parts,{name:'응답',text:item.answer||item.state}].map(p=>{
+            const d=el('details','sg-record'),s=el('summary','',p.name+(p.role?p.role==='system'?' · 시스템':' · 사용자':''));
+            d.append(s,el('p','sgk-raw',p.text));return {s,p,d};
+        });
+        parts.replaceChildren(...rows.map(r=>r.d));
+        about.textContent=[item.model,item.seconds&&item.seconds+'초'].filter(Boolean).join(' · ');
+        let total=0;
+        for(const {s,p} of rows){
+            const n=await count(p.text);
+            if(sent[pick.value]!==item)return;
+            s.append(size(n));if(p.role)total+=n||0;
+        }
+        about.append(' · 보낸 글'+size(total).replace(' · ',' '));
+    }
+    log.ontoggle=()=>{if(log.open)listSent()};
+    pick.onchange=showSent;
+    copy.onclick=async()=>{
+        const item=sent[pick.value];if(!item)return;
+        try{await navigator.clipboard.writeText(asText(item));copy.textContent='복사했습니다'}
+        catch{copy.textContent='복사하지 못했습니다'}
+        setTimeout(()=>copy.textContent='전체 복사',1800);
+    };
     focus.value=conf.focus;limit.value=conf.maxTokens;wait.value=conf.waitSeconds;depth.value=conf.depth;reserve.value=conf.reserve;
     const efforts=['','low','medium','high'];
     effort.selectedIndex=Math.max(0,efforts.indexOf(conf.effort));
     function display(){
         text.value=draft[menu.value];text.scrollTop=0;
-        $('#sgk-p1 .sgk-note').textContent=text.value===(prefs(ctx()).prompts[menu.value]||defaults[menu.value])?'저장됨':'수정 중';
+        $('#sgk-p1 .sgk-note').textContent=text.value===(prefs(ctx()).pieces[menu.value]||defaults[menu.value])?'저장됨':'수정 중';
+        const macros=macrosOf(menu.value);
+        $('#sgk-used').textContent='쓰이는 곳: '+usedBy(menu.value).map(t=>({main:'본 RP 주입',main_idle:''}[t]??taskNames[t])).filter(Boolean).join(', ')+
+            (macros?'\n넣을 수 있는 자리표시: '+macros:'');
     }
     menu.onchange=display;display();
     text.oninput=()=>{draft[menu.value]=text.value};
@@ -323,7 +391,7 @@ export async function mountSettings({blocked,saveHook,transact}){
         if(help)help.onclick=()=>{tip.hidden=!tip.hidden;help.setAttribute('aria-expanded',!tip.hidden)};
         const save=panel.querySelector('.sgk-actions button');if(!save)continue;
         const note=panel.querySelector('.sgk-note');
-        panel.oninput=e=>{if(e.target!==menu)note.textContent='수정 중'};
+        panel.oninput=e=>{if(panel.id!=='sgk-p1'||e.target===text)note.textContent='수정 중'};
         save.onclick=()=>{
             if(checking||blocked()){note.textContent='생성 후 저장하세요';return}
             const c=ctx(),next=prefs(c);
@@ -352,11 +420,12 @@ export async function mountSettings({blocked,saveHook,transact}){
                 Object.assign(next,{language:language(),translateTo:target(),translateWhen:when.value,trDisplay:mode.value});
             }else{
                 if(!text.value.trim()){note.textContent='내용을 입력하세요';return}
-                const p={...next.prompts};
+                const p={...next.pieces};
                 if(text.value===defaults[menu.value])delete p[menu.value];else p[menu.value]=text.value;
-                next.prompts=p;
+                next.pieces=p;
             }
             persist(c,panel,next);
+            if(panel.id==='sgk-p1')listItems(menu.value);
         };
     }
     show(0);
