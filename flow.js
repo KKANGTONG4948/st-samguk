@@ -6,8 +6,10 @@ export const reportNames={domestic:'내정 보고',war:'전황 보고',diplomacy
 export const meetingTask=t=>['open','debate','speak'].includes(t);
 // A secret letter is the king's alone. No council, no draft for the court, no review.
 export const closedDoor=m=>m.kind==='밀서';
+// How a council opens when the king has not spoken yet. See `openings` in recipes.js.
+export const entryOf=m=>m.royal?'motion':m.kind==='제안'||m.reopened?'plain':'letter';
+// Up to 0.6.1 a council began with this fixed sentence. It only names old records now.
 export const summons='이 안건을 논의해 보시오.';
-export const openingLine=m=>m.royal?m.body.trim():summons;
 export const eventRoute=event=>({WAR:'war',DIPLOMACY:'diplomacy',DOMESTIC:'domestic'}[event]);
 // The king's documents and the seal each one carries.
 export const forms={밀서:'密書',교지:'教旨',공표문:'榜',국서:'國書'};
@@ -79,4 +81,5 @@ export function linesOf(h){
         return {speaker,text:body.slice(speaker.length+1)};
     });
 }
-export const messageFields=lines=>Object.fromEntries(lines.map((m,i)=>['line'+i,m.text]));
+// The king's opening has a name of its own, so the numbers belong to the ministers alone.
+export const messageFields=(lines,royalLine='')=>({...(royalLine?{royal:royalLine}:{}),...Object.fromEntries(lines.map((m,i)=>['line'+i,m.text]))});

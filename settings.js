@@ -1,6 +1,6 @@
 import {languages} from './language.js';
-import {key,prefs,focusCount,waitSeconds,lineCounts,testProfile,profileModel,taskNames} from './council.js';
-import {fields,groups,defaults,rpPrompt,usedBy,outline,macrosOf,problems} from './prompts.js';
+import {key,prefs,waitSeconds,lineCounts,testProfile,profileModel,taskNames} from './council.js';
+import {fields,groups,defaults,stamps,leftovers,rpPrompt,usedBy,outline,macrosOf,problems} from './prompts.js';
 import {activeSheets} from './rp.js';
 import {recipes} from './recipes.js';
 import {sent,asText} from './requests.js';
@@ -91,7 +91,7 @@ export async function mountSettings({blocked,saveHook,transact}){
     host.append(root);
     const $=s=>root.querySelector(s),all=s=>[...root.querySelectorAll(s)];
     const tabs=all('[role=tab]'),panels=all('[role=tabpanel]'),profile=$('#sgk-profile'),probe=$('#sgk-test'),status=$('#sgk-test-result');
-    const focus=$('#sgk-focus'),limit=$('#sgk-limit'),wait=$('#sgk-wait'),effort=$('#sgk-p2 select');
+    const limit=$('#sgk-limit'),wait=$('#sgk-wait'),effort=$('#sgk-p2 select');
     const menu=$('#sgk-which'),text=$('textarea'),conf=prefs(ctx()),draft={...defaults,...conf.pieces};
     const depth=$('#sgk-depth'),reserve=$('#sgk-reserve');
     // SillyTavern handles the drawer animation and icon. Keep each section independent.
@@ -168,15 +168,15 @@ export async function mountSettings({blocked,saveHook,transact}){
     function settingsCopy(source){
         const init=prefs({extensionSettings:{}}),copy={};
         for(const [k,v] of Object.entries(init)){
-            if(k==='pieces'||k==='revised')continue;
+            if(k==='pieces')continue;
             const val=source?.[k];
             copy[k]=typeof val===typeof v&&(typeof v!=='number'||(Number.isSafeInteger(val)&&val>=0))?val:v;
         }
-        copy.focus=focusCount(copy.focus);
         copy.waitSeconds=waitSeconds(copy.waitSeconds);
         copy.mailRates=mailRates(source?.mailRates);
         copy.lineCounts=lineCounts(source?.lineCounts);
-        copy.pieces=Object.fromEntries(Object.keys(fields).filter(k=>typeof source?.pieces?.[k]==='string').map(k=>[k,source.pieces[k]]));
+        // Texts of older versions are kept as well, even where no request reads them any more.
+        copy.pieces=Object.fromEntries(Object.entries(source?.pieces||{}).filter(([,v])=>typeof v==='string'));
         return copy;
     }
     function backup(){
@@ -272,7 +272,6 @@ export async function mountSettings({blocked,saveHook,transact}){
         const name=c.extensionSettings.connectionManager?.profiles?.find(x=>x.id===next.profile)?.name;
         if(!window.confirm(new Date(saved.time).toLocaleString()+'에 이 브라우저에 보관된 삼국시대 설정을 복원할까요?\n보조 프로필 · '+(name||'연결 확인 필요')+'\n저장한 프롬프트와 이 확장의 설정을 교체합니다.'))return;
         dirtyProfile=dirtyTr=false;options='';status.textContent=trResult.textContent='';
-        focus.value=next.focus;
         limit.value=next.maxTokens;wait.value=next.waitSeconds;depth.value=next.depth;reserve.value=next.reserve;
         showRates(next.mailRates);showCounts(next.lineCounts);
         effort.selectedIndex=Math.max(0,efforts.indexOf(next.effort));
@@ -313,9 +312,15 @@ export async function mountSettings({blocked,saveHook,transact}){
     };
     const group=$('#sgk-group');
     groups.forEach(([name],i)=>group.add(new Option(name,i)));
+    const ARCHIVE='archive',kept=()=>leftovers(prefs(ctx()).pieces),stored=k=>k in fields?null:prefs(ctx()).pieces[k];
+    if(Object.keys(kept()).length)group.add(new Option('이전 문안 보관',ARCHIVE));
+    // Edited while the default was another one. The edit stays in use until the user decides.
+    const outdated=k=>k in fields&&!!prefs(ctx()).pieces[k]&&prefs(ctx()).stamps?.[k]!==stamps[k];
     function listItems(key){
         menu.replaceChildren();
-        for(const [k,v] of Object.entries(groups[group.value][1]))menu.add(new Option(v+(prefs(ctx()).pieces[k]?' · 고침':''),k));
+        const archive=group.value===ARCHIVE;
+        for(const [k,v] of Object.entries(archive?kept():groups[group.value][1]))
+            menu.add(new Option(v+(archive||!prefs(ctx()).pieces[k]?'':outdated(k)?' · 고침 (이전 기본값)':' · 고침'),k));
         if(key)menu.value=key;
     }
     function edit(key){
@@ -330,13 +335,14 @@ export async function mountSettings({blocked,saveHook,transact}){
     for(const task of Object.keys(recipes))which.add(new Option(named(task),task));
     which.onchange=()=>{
         // The same table builds the real request, so the two cannot differ.
-        order.replaceChildren(...outline(which.value).map(({key,name,when})=>{
+        const jump=(key,name)=>{
+            const open=el('button','sgk-jump',name);open.type='button';open.onclick=()=>{edit(key);text.scrollIntoView({block:'center'})};return open;
+        };
+        order.replaceChildren(...outline(which.value).map(({key,name,when,choices})=>{
             const li=document.createElement('li');
-            if(key){
-                const open=el('button','sgk-jump',name);open.type='button';open.onclick=()=>{edit(key);text.scrollIntoView({block:'center'})};
-                li.append(open);
-            }else li.textContent=name;
+            if(key)li.append(jump(key,name));else li.textContent=name;
             if(when)li.append(el('small','',when));
+            for(const one of choices||[])li.append(jump(one.key,one.name),el('small','',one.when));
             return li;
         }),...which.value==='main_idle'?[]:[el('li','',which.value==='main'?'현안 태그 규칙 · 코드가 붙임':'출력 형식 · 코드가 붙임')]);
     };
@@ -374,14 +380,24 @@ export async function mountSettings({blocked,saveHook,transact}){
         catch{copy.textContent='복사하지 못했습니다'}
         setTimeout(()=>copy.textContent='전체 복사',1800);
     };
-    focus.value=conf.focus;limit.value=conf.maxTokens;wait.value=conf.waitSeconds;depth.value=conf.depth;reserve.value=conf.reserve;
+    limit.value=conf.maxTokens;wait.value=conf.waitSeconds;depth.value=conf.depth;reserve.value=conf.reserve;
     const efforts=['','low','medium','high'];
     effort.selectedIndex=Math.max(0,efforts.indexOf(conf.effort));
     function display(){
+        const old=stored(menu.value);
+        text.readOnly=old!=null;$('#sgk-p1 .sgk-actions').hidden=old!=null;
+        $('#sgk-stale').hidden=!outdated(menu.value);
+        if(old!=null){
+            text.value=old;text.scrollTop=0;
+            $('#sgk-used').textContent='이전 버전에서 고쳐 저장한 글입니다. 지금은 어떤 요청에도 들어가지 않으며 보관만 합니다.';
+            return;
+        }
+        $('#sgk-stale').textContent='기본 문안이 바뀌기 전에 고쳐 저장한 글이 쓰이고 있습니다. ‘기본값으로’를 누르면 새 기본 문안을 볼 수 있고, 저장하기 전까지는 바뀌지 않습니다. 지금 글을 그대로 쓰려면 ‘이 항목 저장’을 누르세요.';
         text.value=draft[menu.value];text.scrollTop=0;
         $('#sgk-p1 .sgk-note').textContent=text.value===(prefs(ctx()).pieces[menu.value]||defaults[menu.value])?'저장됨':'수정 중';
         const macros=macrosOf(menu.value);
-        $('#sgk-used').textContent='쓰이는 곳: '+usedBy(menu.value).map(t=>({main:'본 RP 주입',main_idle:''}[t]??taskNames[t])).filter(Boolean).join(', ')+
+        $('#sgk-used').textContent='쓰이는 곳: '+(menu.value==='translate_together'?'번역을 함께 받는 모든 생성 요청의 출력 형식':
+            usedBy(menu.value).map(t=>({main:'본 RP 주입',main_idle:''}[t]??taskNames[t])).filter(Boolean).join(', '))+
             (macros?'\n넣을 수 있는 자리표시: '+macros:'');
     }
     menu.onchange=display;display();
@@ -397,11 +413,7 @@ export async function mountSettings({blocked,saveHook,transact}){
             if(checking||blocked()){note.textContent='생성 후 저장하세요';return}
             const c=ctx(),next=prefs(c);
             if(panel.id==='sgk-p0'){
-                if(!focus.validity.valid||!Number.isSafeInteger(focus.valueAsNumber)){
-                    note.textContent='1 이상의 정수를 입력하세요';
-                    focus.focus();focus.reportValidity();return;
-                }
-                dirtyProfile=dirtyTr=false;next.profile=profile.value;next.focus=focus.valueAsNumber;
+                dirtyProfile=dirtyTr=false;next.profile=profile.value;
                 next.translateConn=trProfile.value;next.translateModel=model.value.trim();
             }else if(panel.id==='sgk-p2'){
                 const invalid=[limit,wait,...counts,...rates.map(r=>r.number),depth,reserve].find(b=>!whole(b));
@@ -421,12 +433,13 @@ export async function mountSettings({blocked,saveHook,transact}){
                 Object.assign(next,{language:language(),translateTo:target(),translateWhen:when.value,trDisplay:mode.value});
             }else{
                 if(!text.value.trim()){note.textContent='내용을 입력하세요';return}
-                const p={...next.pieces};
-                if(text.value===defaults[menu.value])delete p[menu.value];else p[menu.value]=text.value;
-                next.pieces=p;
+                const k=menu.value,p={...next.pieces},seen={...next.stamps};
+                if(!(k in fields))return;
+                if(text.value===defaults[k]){delete p[k];delete seen[k]}else{p[k]=text.value;seen[k]=stamps[k]}
+                next.pieces=p;next.stamps=seen;
             }
             persist(c,panel,next);
-            if(panel.id==='sgk-p1')listItems(menu.value);
+            if(panel.id==='sgk-p1'){listItems(menu.value);$('#sgk-stale').hidden=!outdated(menu.value)}
         };
     }
     show(0);

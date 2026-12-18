@@ -321,6 +321,9 @@ dialog.sgc-meeting[open]{height:min(94dvh,920px)}
 #sgk-settings .sgk-raw{font-size:.86em!important;max-height:24em!important}
 #sgk-settings #sgk-used,#sgk-settings #sgk-problems{margin:.5em 0 0}
 #sgk-settings #sgk-used{white-space:pre-line}
+#sgk-settings #sgk-stale:not([hidden]){display:block;margin:.5em 0 0;padding:.5em .7em;border-left:2px solid #c9a76b}
+#sgk-settings .sgk-actions[hidden]{display:none}
+#sgk-settings #sgk-recipes li .sgk-jump~.sgk-jump{display:block;margin-top:.35em}
 #sgk-settings .sgk-view li small{display:block;opacity:.72;line-height:1.5;margin:-.1em 0 .35em}
 #sgk-settings #sgk-problems{color:color-mix(in srgb,#e0402f 55%,var(--SmartThemeBodyColor,#9c2511))}
 .sgc-strategies{max-height:32dvh;overflow-y:auto;overscroll-behavior:contain;margin-top:.4em;border-top:1px solid #d7c7b0}
@@ -332,13 +335,13 @@ dialog.sgc-meeting[open]{height:min(94dvh,920px)}
 dialog.sgc-popup[open]{width:min(30em,90vw);max-height:80dvh;box-shadow:0 8px 36px #382f2330}
 .sgc-popup::backdrop{background:#30271955;backdrop-filter:blur(1px)}
 .sgc-popup .sgc-body{padding-bottom:1.4em}
-/* A fixed height keeps the title, × and 더보기 in place while the talk grows inside. */
+/* A fixed height keeps the title, × and > in place while the talk grows inside. */
 dialog.sgc-public[open]{height:min(84dvh,48em);max-height:calc(100dvh - 18px);border-color:#c7ab73;border-radius:10px}
 .sgc-public .sgc-body{padding-bottom:.4em}
 .sgc-public footer{padding-top:.1em}
 .sgc-paper .sgc-more:not([hidden]){display:flex;align-items:center;gap:.5em;padding:.3em .2em .3em 1em;color:#81572d;font-size:.92em}
 @media(hover:none){.sgc-paper button.sgc-more:not(:disabled):hover{background:none}}
-.sgc-more:after{content:'';width:.44em;height:.44em;border:solid;border-width:0 1.4px 1.4px 0;transform:translateY(-.14em) rotate(45deg)}
+.sgc-paper button.sgc-onward.sgc-link{min-width:44px;justify-content:center;font-size:1.15em;font-weight:600;line-height:1}
 .sgc-paper .sgc-quote{border-left:2px solid #c9a76b;padding:.5em .8em;margin:.6em 0;color:#73511d;white-space:pre-wrap}
 @media(max-width:520px){
  dialog.sgc-meeting[open]{height:calc(100dvh - 18px - env(safe-area-inset-bottom));max-height:calc(100dvh - 18px)}

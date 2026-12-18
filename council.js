@@ -1,18 +1,15 @@
 import {inlineMode,sourceFields,languageRule,languageName,separate,parseTranslation,batches,parseItems} from './language.js';
-import {meetingTask,category,routes} from './flow.js';
-import {assemble,sample} from './prompts.js';
+import {meetingTask,category,routes,reportNames,entryOf} from './flow.js';
+import {assemble,form} from './prompts.js';
 import {open as log} from './requests.js';
 import {countries,readState,structured} from './affairs.js';
-import {courtiers,ruler,nationIn,casting,unnamed} from './people.js';
+import {courtiers,ruler,nationIn,casting,unnamed,seats,markOf} from './people.js';
 import {recordOf,speakersOf} from './record.js';
 import {gather} from './rp.js';
-import {activeFlags as flags,block as stateBlock,mailRates,roundStart,settingsKey as key} from './ledger.js';
+import {activeFlags as flags,block as stateBlock,mailRates,settingsKey as key} from './ledger.js';
 
 export {key};
 export const waitSeconds=value=>Number.isSafeInteger(value)&&value>=60&&value<=1800?value:600;
-export const focusCount=value=>Number.isSafeInteger(value)&&value>0?value:4;
-// The old default of 1 counted something else. Raise it once, then keep what the user saves.
-const focusOf=saved=>!saved?.revised&&saved?.focus===1?4:focusCount(saved?.focus);
 // New speech bubbles asked for in one request. Source texts, the king's words and
 // lines already on screen are never counted. Validate each task independently.
 const lineDefaults={open:5,debate:4,speak:3,ministers:4,forecast:4};
@@ -21,8 +18,7 @@ export const lineCounts=input=>Object.fromEntries(Object.entries(lineDefaults).m
     return [task,Number.isSafeInteger(n)&&n>=2&&n<=16?n:fallback];
 }));
 export const prefs=c=>({profile:'',maxTokens:10000,effort:'low',depth:0,reserve:5000,language:'Korean',
-    translateTo:'',translateWhen:'auto',translateConn:'',translateModel:'',trDisplay:'replace',pieces:{},...c.extensionSettings[key],revised:true,
-    focus:focusOf(c.extensionSettings[key]),
+    translateTo:'',translateWhen:'auto',translateConn:'',translateModel:'',trDisplay:'replace',pieces:{},stamps:{},...c.extensionSettings[key],
     waitSeconds:waitSeconds(c.extensionSettings[key]?.waitSeconds),mailRates:mailRates(c.extensionSettings[key]?.mailRates),
     lineCounts:lineCounts(c.extensionSettings[key]?.lineCounts)});
 const keys=['era','month','period','season','phase','role','seat'];
@@ -55,8 +51,8 @@ export function latest(c){
     if(states.length!==1||!validState(states[0]))return null;
     return readState(states[0]);
 }
-// The status window at the time of this letter. A letter opened late must not know more.
-export const stateAt=(c,mail)=>latest({...c,chat:c.chat.slice(0,mail?replyEnd(c.chat,mail):c.chat.length)});
+// The status window as it stood after the first `end` messages.
+export const stateAt=(c,end=c.chat.length)=>latest({...c,chat:c.chat.slice(0,end)});
 const measures=['전력','군량','지휘력','정치적 결속','세수','국고','신뢰도','외교망','교섭력'];
 // The status window with the name of every figure written out.
 export const national=s=>s?{...s,scores:Object.fromEntries(Object.entries(s.scores).map(([nation,ns])=>[nation,
@@ -91,7 +87,13 @@ export function parties(task,mail,home,order){
     if(mail.kind==='국서'||mail.kind==='밀서')return {kind:mail.kind,fromCountry:mail.fromCountry||'',from:mail.from||'',toCountry:home,to:king};
     return {kind:mail.kind,fromCountry:home,from:'현안을 맡은 신하',toCountry:home,to:king};
 }
-export const replyEnd=(chat,mail)=>mail.kind==='제안'||!Number.isInteger(mail.at)?chat.length:Math.min(mail.at,chat.length);
+// How far a request may read. A letter is written by somebody who knows nothing that came after
+// it, however late it is opened. What ministers would say to a document belongs to the day it was
+// written. Everything else is spoken and decided now.
+export function horizon(chat,task,s,uid){
+    const at=task==='petition'&&s.mail.kind!=='제안'?s.mail.at:task==='ministers'?s.item.stages.find(h=>h.uid===uid)?.at:null;
+    return Number.isInteger(at)?Math.min(at,chat.length):chat.length;
+}
 // Whose secret letters this request may read. Everything laid before the court or the main
 // list goes without them, also when the same matter holds one.
 function confidants(task,letter,order){
@@ -99,74 +101,77 @@ function confidants(task,letter,order){
     return (task==='petition'||task==='plans'?[from]:task==='edict'?[from,order.form==='밀서'&&order.to]:[]).filter(Boolean);
 }
 // What the main RP has settled about the matter, as it stood when the letter came or now.
-function settled(task,a,letter,open){
-    const now=task==='petition'?letter.context:a.world;
+function settled(then,a,letter,open){
+    const now=then?letter.context:a.world;
     if(!now)return undefined;
-    const closed=task==='petition'?now.private:a.private,hidden=letter.kind==='밀서';
+    const closed=then?now.private:a.private,hidden=letter.kind==='밀서';
     if(closed&&!open)return undefined;
-    return {현안:hidden&&open?letter.title:now.title,상태:now.phase,확정된경과:(closed&&task!=='petition'?a.secret?.summary:now.summary)||undefined,기한:now.due};
+    return {현안:hidden&&open?letter.title:now.title,상태:now.phase,확정된경과:(closed&&!then?a.secret?.summary:now.summary)||undefined,기한:now.due};
 }
-// Returns the prompts and the material of one request. `rp` and `sheets` come from rp.js.
-// How to write and argue is left to the prompts. The lines here only say what the material is
-// and which shape the answer must have.
-export function buildTask({task,input,session:s,settings,stats,talk=[],order,uid=0,rp='',sheets=[],persona='',names={}}){
+// Returns the prompts and the material of one request. `rp`, `sheets` and `roster` come from rp.js.
+// How to write and argue is left to the prompts. The lines here only say what the material is,
+// which piece speaks for which field, and which shape the answer must have.
+export function buildTask({task,input,session:s,settings,stats,talk=[],order,uid=0,then=task==='petition',rp='',sheets=[],roster=[],persona='',names={}}){
     const a=s.item,letter=s.mail,home=s.country||stats?.nation||'',lang=a?.language||settings.language;
-    const count=lineCounts(settings.lineCounts)[task],numbers=hasNumbers(stats);
+    const count=lineCounts(settings.lineCounts)[task],numbers=hasNumbers(stats),entry=task==='open'?entryOf(letter):'';
     const amount='정확히 '+count+'개 담는다. messages의 한 항목이 1개다. 같은 사람이 여러 번 말해도 되며 그때마다 하나로 센다. 다른 지시에 적힌 개수와 다르면 이 개수를 따른다.';
-    const rule=languageRule(settings,task),type=order?.type||category(letter),foe=order?.foe||letter.foe||a.foe||order?.toCountry||letter.fromCountry||'';
+    const rule=languageRule(settings,task),type=order?.type||category(letter),foe=[order?.foe,letter.foe,a.foe,order?.toCountry,letter.fromCountry].find(x=>x&&x!==home)||'';
     const doc=['petition','edict'].includes(task)?parties(task,letter,home,order):null;
     // A letter from abroad follows its own country's customs.
     const land=task==='petition'?doc.fromCountry||home:home;
-    const prior=letter.prior,follow=task==='petition'&&!!prior;
-    let guides=[],example=null;
-    if(doc){
-        const report=doc.kind==='보고문';
-        guides=report?[type,'follow']:[doc.kind];
-        // Only the Tang sample suits a secret letter, and only one addressed to its own ruler.
-        const fits=doc.kind!=='밀서'||task==='petition'&&land==='당나라'&&home==='당나라';
-        example=sample(settings.pieces,fits?land:'',report?type:doc.kind);
-    }
-    const result=(material,format)=>assemble(task,{prompts:settings.pieces,home,foe,guides,numbers,progress:follow,sample:example,
-        values:{...names,해당국가:land,language:languageName(lang),상대국:foe&&foe!==home?foe:'',
-            ...(doc?{발신국:doc.fromCountry,발신자:doc.from,수신국:doc.toCountry,수신자:doc.to,문서종류:doc.kind==='보고문'?routes[type]+' 보고':doc.kind}:{})}},material,format);
+    const prior=letter.prior,follow=task==='petition'&&!!prior,report=doc?.kind==='보고문';
+    // The one who answers for an order adds the guide for follow-up reports. Nobody else does.
+    const guides=doc?report?[type,...(follow?['follow']:[])]:[doc.kind]:[];
+    const meeting=meetingTask(task),court=meeting||task==='ministers';
+    const party=court?seats(roster,sheets,home,{persona:names.user,korean:lang==='Korean'}):[];
+    const about={...names,해당국가:land,language:languageName(lang),상대국:foe,'발언 수':count?String(count):'',
+        ...(doc?{발신국:doc.fromCountry,발신자:doc.from,수신국:doc.toCountry,수신자:doc.to,문서종류:report?reportNames[type]:doc.kind}:{})};
+    const result=(material,format)=>assemble(task,{prompts:settings.pieces,home,foe,guides,numbers,entry,roster:party.length>0,more:talk.length>0,
+        form:doc&&form(settings.pieces,report?type:doc.kind,about),values:about},material,format);
     const once='반드시 유효한 JSON 객체 하나만 반환한다. 코드 블록이나 부연을 생략한다.';
     const shape='이번 요청의 출력 형식은 문체 지시보다 먼저다.';
     if(task==='country')return result([['페르소나','페르소나 설명\n'+(persona||'없음')]],[
         '명시된 국적을 고구려, 백제, 신라, 당나라, 왜국 중 하나로 쓴다. 명시되지 않았으면 빈 문자열로 둔다.',once+' {"country":"국가명"}']);
-    // Only the posted notice and earlier imagined talk may reach the common people.
-    const more=talk.length?'앞서 예상한 대화는 이미 화면에 있다. messages에는 그 뒤에 이어지는 새 발언만 담는다.':'';
+    // What these same people were imagined to say before. The other side never gets to see it.
+    const before=['앞서 예상한 대화',talk.length&&'앞서 예상한 대화 '+JSON.stringify(talk),talk.length&&'앞서 예상한 대화는 이미 화면에 있다. messages에는 그 뒤에 이어지는 새 발언만 담는다.'];
     const recount=talk.length&&inlineMode(settings)?'번역도 이번에 새로 쓴 발언만 line0부터 센다.':'';
-    if(task==='forecast')return result([['입력 자료','공개된 방 '+JSON.stringify(input),talk.length?'앞서 예상한 대화 '+JSON.stringify(talk):'',more]],[
+    // Nothing but the posted notice may reach the common people.
+    if(task==='forecast')return result([['입력 자료',JSON.stringify({해당국가:home||'미상',출력언어:about.language,방:input})],before],[
         shape+' '+once+' {"messages":[{"speaker":"이름","text":"발언"}]} messages에는 새 발언을 시간순으로 '+amount,rule,recount]);
 
-    const meeting=meetingTask(task),court=meeting||task==='ministers',open=confidants(task,letter,order),hidden=letter.kind==='밀서'&&!open.length;
+    const open=confidants(task,letter,order),hidden=letter.kind==='밀서'&&!open.length;
     const abroad=task==='petition'&&doc.fromCountry&&doc.fromCountry!==home?doc.fromCountry:'';
-    const record=recordOf(a,letter,{writing:task==='petition',confidants:open,foreign:abroad,skip:uid});
-    const facts=settled(task,a,letter,open.length>0);
+    const record=recordOf(a,letter,{writing:task==='petition',confidants:open,foreign:abroad,skip:uid,opening:task==='open',inner:task!=='ministers'});
+    const facts=settled(then,a,letter,open.length>0),spoke=court?[...new Set([...speakersOf(a),...talk.map(m=>m.speaker)])]:[];
     const detail={국적:home||'미상',현안번호:a.id,안건:hidden?undefined:task==='petition'?letter.title:s.topic||a.title,분야:routes[type],상대국:foe||undefined,
-        써야할문서:doc?{종류:doc.kind,발신국:doc.fromCountry||'미상',발신자:doc.from||'미상',수신국:doc.toCountry,수신자:doc.to,
+        써야할문서:doc?{종류:about.문서종류,발신국:doc.fromCountry||'미상',발신자:doc.from||'미상',수신국:doc.toCountry,수신자:doc.to,
             ...(task==='petition'?{제목:letter.title,기한:letter.context?.due||letter.due,시점:letter.at-1}:{})}:undefined,
         연결된왕명:follow?prior.form==='밀서'&&!open.length?'밀서. 내용은 비공개라 이 글을 쓰는 사람에게 주지 않는다.':prior.form+(prior.to?' · 받는 이 '+prior.to:''):undefined,
         본RP가확정한경과:facts,
         최신상태:national(stats),
-        실명으로나올수있는신하:court?courtiers(sheets,home,names.user).map(p=>p.name):undefined,
-        이미말한신하:court?[...new Set([...speakersOf(a),...talk.map(m=>m.speaker)])]:undefined,
+        군의인물명단:party.length?party.map(p=>p.name+(p.hanja&&p.hanja!==p.name?'('+p.hanja+')':'')):undefined,
+        실명으로나올수있는신하:court&&!party.length?courtiers(sheets,home,names.user).map(p=>p.name):undefined,
+        이미말한신하:court?spoke:undefined,
         왕이최종결정한내용:task==='edict'?order.decision:undefined,
         왕의문서:task==='ministers'?{종류:order.form,받는이:order.to||undefined,본문:input}:undefined,
-        앞서예상한대화:task==='ministers'&&talk.length?talk:undefined,
-        왕이방금한말:['open','speak'].includes(task)?input:undefined,
-        선택한책략:task==='draft'?input:undefined,
+        왕이올리는안건:entry==='motion'?letter.body:undefined,
+        왕이방금한말:task==='speak'?input:undefined,
+        왕이제시할방안:task==='draft'?input:undefined,
         검토:task==='plans'?s.review||undefined:undefined};
     const format={
-        petition:'{"country":"국가명","title":"서신 제목","author":"발신인 또는 빈 문자열","body":"서신 원문","due":"결정 기한","domain":"domestic"'+(follow?',"progress":"집행 경과와 결과 요약"':'')+'} domain은 실제 현안 분야를 나타내는 값으로 내정 domestic, 외교 diplomacy, 전쟁 war 중 하나다.'+
-            (follow?' progress는 서신과 따로 보관하는 내부 기록이다. 요약할 일이 없으면 빈 문자열로 둔다.':''),
+        petition:'{"country":"국가명","title":"서신 제목","author":"발신인 또는 빈 문자열","body":"서신 원문","due":"결정 기한","domain":"domestic"} domain은 실제 현안 분야를 나타내는 값으로 내정 domestic, 외교 diplomacy, 전쟁 war 중 하나다. due에는 자료에 있는 기한을 쓰고 없으면 빈 문자열로 둔다.',
         edict:'{"country":"국가명","body":"문서 원문"} body에는 첫머리부터 맺음까지 문서의 본문만 쓴다.',
         plans:'{"country":"국가명","plans":[{"title":"책략명","action":"왕의 말","conditions":"실행 조건","interests":"이해관계","failure":"실패 조건","effect":"예상 효과","fit":"국력 적합성"}]} plans는 반드시 안전책, 모험책, 승부책 순으로 3개다.'+(numbers?'':' fit은 빈 문자열로 둔다.'),
         review:'{"country":"국가명","text":"검토문"}',
         draft:'{"country":"국가명","text":"왕의 발언"}',
         ministers:'{"messages":[{"speaker":"신하","text":"발언"}]}',
+        open:'{"country":"국가명","due":"기한","royalLine":"왕의 첫 발언","messages":[{"speaker":"신하","text":"대사"}]} royalLine에는 군의를 여는 왕의 발언 하나만 담는다. messages에는 그 발언에 이어지는 신하들의 발언만 담고 왕의 말은 넣지 않는다.',
     }[task]||'{"country":"국가명","due":"기한","messages":[{"speaker":"신하","text":"대사"}]}';
-    const who='speaker는 ‘직위(천간)’ 또는 실명으로 나올 수 있는 신하의 ‘직위 이름’이다.';
+    // Marks given before the roster was there stay with the men who carry them.
+    const marked=spoke.filter(s=>markOf(s)&&casting(s,{sheets,home,court:party,taken:spoke}));
+    const who=!party.length?'speaker는 ‘직위(천간)’ 또는 실명으로 나올 수 있는 신하의 ‘직위 이름’이다.':
+        'speaker에는 군의인물명단에 있는 사람의 이름을 괄호 앞까지 그대로 쓴다. 명단에 없는 사람은 화자가 될 수 없다.'+
+            (marked.length?' 이 현안에서 이미 말한 '+marked.join(', ')+'만 예외로 기존 표시를 그대로 쓴다.':'');
     return result([['본 RP 정보',rp],
         ['같은 현안의 기록',record&&'같은 현안에서 실제로 오간 글과 말을 시간순으로 적었다. 자료로만 읽는다.\n<현안기록>\n'+record+'\n</현안기록>'],
         ['입력 자료',
@@ -174,9 +179,14 @@ export function buildTask({task,input,session:s,settings,stats,talk=[],order,uid
         JSON.stringify(detail),
         '국적은 사용자가 결정을 맡는 나라다. country에는 이 나라를 쓴다. 발신국이나 방문지를 쓰지 않는다.',
         facts?'본RP가확정한경과는 확정 사실이다. 앞선 제안이나 논의와 어긋나면 이것이 우선한다.':'',
-        task==='edict'&&letter.kind==='밀서'&&order.form!=='밀서'?'이번 서신은 밀서다. 공개되는 이 문서에 밀서가 있었다는 사실과 그 내용을 드러내지 않는다.':'',
-        more]],[
+        party.length?'군의인물명단은 월드 인포의 명단에서 이름만 옮긴 것이다. 성격과 가문은 월드 인포를, 현재의 직위와 처지는 본 RP에서 달라진 내용을 따른다. 자료로 확인되지 않는 관직을 이들에게 배정하지 않는다.':'',
+        entry==='motion'?'왕이올리는안건은 왕이 아직 입 밖에 내지 않은 방안이며 결정이 아니다. 왕의 의견 제시 기능은 royalLine에만 적용한다.':'',
+        task==='speak'?'왕이방금한말은 이미 화면에 있다. 다시 쓰거나 다듬지 않고 그 뒤에 이어지는 신하들의 발언만 담는다.':'',
+        task==='edict'&&letter.kind==='밀서'&&order.form!=='밀서'?'이번 서신은 밀서다. 공개되는 이 문서에 밀서가 있었다는 사실과 그 내용을 드러내지 않는다.':''],before],[
         shape+' '+once+' '+format,
+        doc?'서식의 대괄호는 실제 내용으로 채울 자리다. 문서 본문에 대괄호나 빈칸을 남기지 않는다.':'',
+        task==='petition'?'사실관계는 서신 작성 기능을 문서 공통보다 우선한다. 실제 상황과 차이가 있을 수 있다는 대목은 발신자가 판단이나 추측으로 밝힌 내용에만 적용한다. 자료에 없는 실명, 정확한 수치, 날짜, 기한, 큰 사건, 집행 결과를 확정된 사실로 새로 만들지 않는다.':'',
+        task==='edict'?'받은 요구 가운데 왕이 답하지 않은 것을 유보나 거절로 꾸며 쓰지 않는다.':'',
         count?'messages에는 새 발언을 시간순으로 '+amount+(court?' '+who:'')+(meeting?' due는 기존 기한 또는 근거가 있는 시한이며 모르면 빈 문자열이다.':''):'',
         rule,recount]);
 }
@@ -207,7 +217,8 @@ export function string(value,limit=12000,optional=false){
 }
 // No one at court speaks for the throne.
 const throne=/^(?:(?:고구려|백제|신라|당나라|당|왜국|왜)\s*)?(?:왕|왕상|국왕|여왕|대왕|태왕|어라하|건길지|천황|천자|성상|군주|전하|폐하|임금|황제|나레이션|서술자|플레이어|사용자|user|king|queen|emperor|empress|narrator)$/i;
-// `cast` says who may speak here: the active sheets, the player's persona, the marks in use.
+const label=/^(?:[가-힣]{0,4}\s?(?:왕|대왕|태왕|여왕|황제|어라하|천황)|king|emperor)\s*[:：]\s*/i;
+// `cast` says who may speak here: the active roster and sheets, the persona, the marks in use.
 export function parseAnswer(raw,task,country,numeric,count,from='',cast={}){
     const data=structured(String(raw||'').trim().replace(/\r\n?/g,'\n'));
     requireThat(data&&typeof data==='object'&&!Array.isArray(data),'JSON 객체가 필요해.');
@@ -224,14 +235,22 @@ export function parseAnswer(raw,task,country,numeric,count,from='',cast={}){
         // shown as received. Never pad it with copies or spend another request on it.
         const lines=Array.isArray(data.messages)?data.messages:[],messages=[],kept=[],named=new Set(),nameless=new Map(),said=lines.map(m=>String(m?.speaker??''));
         requireThat(lines.length>=2,'두 차례 이상의 발언이 담긴 대화가 필요합니다.');
-        const {sheets=[],persona='',evidence='',taken=[]}=cast;
-        let dropped=0;
+        const {sheets=[],roster=[],persona='',korean=true,evidence='',taken=[]}=cast,court=seats(roster,sheets,nation,{persona,korean});
+        let dropped=0,royalLine='';
+        if(task==='open'){
+            // The king opens once. Some models put that line first among the others.
+            const first=throne.test(String(lines[0]?.speaker||'').trim())?lines[0].text:'';
+            royalLine=string(data.royalLine,3000,true)||string(first,3000,true);
+            royalLine=speech(nation,royalLine.replace(label,''));
+            requireThat(royalLine,'군의를 여는 왕의 첫 발언을 받지 못했습니다.');
+        }
         for(const [i,m] of lines.entries()){
             if(messages.length===(count||16))break;
             const speaker=string(m?.speaker,48);
             const text=string(m?.text,3000);
             requireThat(!/[:：\n\r]/.test(speaker),'허용되지 않은 화자가 있습니다.');
-            const who=throne.test(speaker)?null:task==='forecast'?persona&&speaker.trim()===persona?null:{speaker}:casting(speaker,{sheets,home:nation,persona,evidence});
+            if(throne.test(speaker)&&task==='open'&&!i)continue;
+            const who=throne.test(speaker)?null:task==='forecast'?persona&&speaker.trim()===persona?null:{speaker}:casting(speaker,{sheets,home:nation,persona,evidence,court,taken});
             if(!who){dropped++;continue}
             if(!who.speaker){
                 if(!nameless.has(speaker))nameless.set(speaker,unnamed(who.post,[...taken,...said,...nameless.values()]));
@@ -241,13 +260,10 @@ export function parseAnswer(raw,task,country,numeric,count,from='',cast={}){
             messages.push({speaker:who.speaker,text});kept.push(i);
         }
         requireThat(messages.length>=2,'화자 규칙에 맞는 발언이 두 개보다 적습니다.');
-        return {...base,messages,kept,dropped,named:[...named],beats:messages.map(m=>m.speaker+'：'+m.text),due:string(data.due,180,true)};
+        return {...base,...(royalLine?{royalLine}:{}),messages,kept,dropped,named:[...named],beats:messages.map(m=>m.speaker+'：'+m.text),due:string(data.due,180,true)};
     }
     if(task==='petition'){
-        // The letter counts even when the internal summary is missing or broken.
-        let progress='';
-        try{progress=string(data.progress,6000,true)}catch{}
-        return {...base,domain:Object.hasOwn(routes,data.domain)?data.domain:'',title:string(data.title,120),author:string(data.author,100,true),body:string(data.body),due:string(data.due,180),...(progress?{progress}:{})};
+        return {...base,domain:Object.hasOwn(routes,data.domain)?data.domain:'',title:string(data.title,120),author:string(data.author,100,true),body:string(data.body),due:string(data.due,180,true)};
     }
     if(task==='edict')return {...base,body:string(data.body)};
     if(task==='plans'){
@@ -261,7 +277,7 @@ export function parseAnswer(raw,task,country,numeric,count,from='',cast={}){
     return {...base,text:string(data.text,task==='draft'?2000:12000)};
 }
 // Shown in the request viewer and on the progress line.
-export const taskNames={country:'국적 확인',translate:'번역',test:'연결 시험',petition:'서신 작성',edict:'왕의 문서 발신',open:'군의 시작',debate:'회의 지속',speak:'왕의 발언에 대한 답변',draft:'의견 제시',
+export const taskNames={country:'국적 확인',translate:'번역',test:'연결 시험',petition:'서신 작성',edict:'왕의 문서 발신',open:'군의 시작',debate:'군의 지속',speak:'왕의 발언 전송',draft:'의견 제시 대필',
     ministers:'신하들의 예상 반응',forecast:'백성들의 예상 반응',plans:'책략 생성',review:'책략 검토',parley:'설전',battle:'전투',settle:'결착'};
 // Both checks come from st-community as well. A Vertex profile loses its sign-in fields when
 // the preset is merged in, and a preset made for another service brings the wrong ones.
@@ -303,15 +319,15 @@ export async function testProfile(c,id,signal,model=''){
     const profile=checkProfile(c,id,true);
     await request(c,profile,{task:'test',parts:[{role:'user',name:'시험 문구',text:'Respond with OK.'}],user:'Respond with OK.'},96,signal,'',model);
 }
-// Everything the main RP offers for one round: from the last order up to the moment its
-// letter arrived. The topic only wakes world info the way the letter itself would.
-export function bundle(c,s,extra=''){
-    const settings=prefs(c),m=s.mail,topic=[m.title,m.body,m.from,m.foe||s.item.foe,m.previous,extra].filter(Boolean).join('\n');
-    return gather(c,{end:replyEnd(c.chat,m),start:roundStart(s.item,m),count:settings.focus,topic});
+// Everything the main RP offers for this task. The topic only wakes world info the way the
+// letter itself would.
+export function bundle(c,s,extra='',end=c.chat.length){
+    const m=s.mail,topic=[m.title,m.body,m.from,m.foe||s.item.foe,m.previous,extra].filter(Boolean).join('\n');
+    return gather(c,{end,topic});
 }
 // Sends one request and returns the checked answer with the settings it was made under.
-export async function send({task,context,signal,ensure,build,parse,mail}){
-    const c=context(),settings=prefs(c),stats=stateAt(c,mail),profile=checkProfile(c,settings.profile);
+export async function send({task,context,signal,ensure,build,parse,end=c=>c.chat.length}){
+    const c=context(),settings=prefs(c),stats=stateAt(c,end(c)),profile=checkProfile(c,settings.profile);
     const snapshot=JSON.stringify([settings,profile]);
     function check(){
         ensure();
@@ -335,7 +351,7 @@ export function receive(raw,settings,parse,fields){
     if(!inlineMode(settings))return data;
     try{
         // Line numbers of the translation follow the answer as it was written, dropped lines included.
-        const texts=fields(data),from=key=>data.kept?'line'+data.kept[key.slice(4)]:key;
+        const texts=fields(data),from=key=>data.kept&&key.startsWith('line')?'line'+data.kept[key.slice(4)]:key;
         const got=parseTranslation(translated,Object.fromEntries(Object.entries(texts).map(([k,v])=>[from(k),v])));
         data.translation={target:settings.translateTo,values:Object.fromEntries(Object.keys(texts).map(k=>[k,got[from(k)]]))};
     }catch{data.translationFailed=true}
@@ -343,14 +359,14 @@ export function receive(raw,settings,parse,fields){
 }
 export const namesOf=c=>({user:c.name1||'사용자',char:c.name2||'캐릭터'});
 export function ask({context,session,task,input,signal,ensure,talk,order,uid}){
-    const cast={};
-    return send({task,context,signal,ensure,mail:session.mail,
+    const cast={},end=c=>horizon(c.chat,task,session,uid);
+    return send({task,context,signal,ensure,end,
         build:async({c,settings,stats})=>{
-            const alone=['forecast','country'].includes(task),{text:rp='',sheets=[]}=alone?{}:await bundle(c,session,input),names=namesOf(c);
-            const prompt=buildTask({session,task,input,settings,stats,talk,order,uid,names,rp,sheets,
+            const alone=['forecast','country'].includes(task),{text:rp='',sheets=[],roster=[]}=alone?{}:await bundle(c,session,input,end(c)),names=namesOf(c);
+            const prompt=buildTask({session,task,input,settings,stats,talk,order,uid,then:end(c)<c.chat.length||task==='petition',names,rp,sheets,roster,
                 persona:task==='country'?c.getCharacterCardFields?.().persona||c.powerUserSettings?.persona_description:''});
-            // The check reads what the model was given: the same sheets and the same records.
-            Object.assign(cast,{sheets,persona:c.name1||'',evidence:prompt.user,taken:[...(session.item.stages?speakersOf(session.item):[]),...(talk||[]).map(m=>m.speaker)]});
+            // The check reads what the model was given: the same people and the same records.
+            Object.assign(cast,{sheets,roster,korean:(session.item?.language||settings.language)==='Korean',persona:c.name1||'',evidence:prompt.user,taken:[...(session.item.stages?speakersOf(session.item):[]),...(talk||[]).map(m=>m.speaker)]});
             return prompt;
         },
         parse:(raw,{settings,stats})=>task==='country'?parseAnswer(raw,task,session.country):
@@ -362,8 +378,8 @@ export async function translate(c,p,fields,signal,arrived=()=>{}){
     const profile=checkProfile(c,p.translateConn||p.profile),done={};
     if(!p.translateTo)throw Error('언어·번역에서 번역 언어를 선택하세요.');
     for(const keys of batches(fields)){
-        const prompt=assemble('translate',{prompts:p.pieces},[['번역할 글',JSON.stringify({items:keys.map((k,id)=>({id,text:fields[k]}))})]],
-            ['목표 언어 '+p.translateTo+'. items의 각 text를 번역하고 id는 그대로 둔다. 이미 목표 언어로 된 글은 빈 문자열로 둔다. 다음 모양의 JSON 객체만 반환한다. {"items":[{"id":0,"text":"번역문"}]}']);
+        const prompt=assemble('translate',{prompts:p.pieces,values:{translation:p.translateTo}},[['번역할 글',JSON.stringify({items:keys.map((k,id)=>({id,text:fields[k]}))})]],
+            ['Keep every id. Reply with JSON only, in this exact shape: {"items":[{"id":0,"text":"..."}]}']);
         const raw=await request(c,profile,{task:'translate',...prompt},p.maxTokens,signal,p.effort,p.translateConn?p.translateModel:'');
         const values=parseItems(raw,keys,fields);
         Object.assign(done,values);

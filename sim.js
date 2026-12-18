@@ -139,7 +139,7 @@ export function buildRound(task,{sim,input,picked,session:s,order,body,settings,
         JSON.stringify(detail)]],[...lines,languageRule(settings,task)]);
 }
 // The RP material is collected once. Later rounds add only the talk so far.
-export const play=({task,sim,order,body,context,session,input,picked,signal,ensure})=>send({task,context,signal,ensure,mail:session.mail,
+export const play=({task,sim,order,body,context,session,input,picked,signal,ensure})=>send({task,context,signal,ensure,
     build:async({c,settings,stats})=>buildRound(task,{sim,input,picked,session,order,body,settings,stats,names:namesOf(c),
         rp:sim.rp??=(await bundle(c,session,[order.decision,sim.foe].join('\n'))).text}),
     parse(raw,{settings}){

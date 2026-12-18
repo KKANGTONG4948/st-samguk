@@ -30,18 +30,67 @@ export const choices=/<choices\s*>[\s\S]*?(?:<\/choices\s*>|$)/gi;
 export const clean=s=>String(s??'').replace(block,'').replace(choices,'').split(/\r?\n/).filter(l=>!control.test(l)).join('\n').trim();
 export const activeFlags=c=>['samguk_event_contract','samguk_state_contract'].map(id=>String(c.chatMetadata?.script_injects?.[id]?.value||'').trim());
 export const scope=c=>JSON.stringify([c.characterId,c.characters?.[c.characterId]?.avatar,c.groupId,c.getCurrentChatId(),c.name1,c.powerUserSettings?.persona_description,c.mainApi,...activeFlags(c)]);
-export function chain(chat){
-    const out=['0'];
-    let a=2166136261,b=32452843;
-    for(const m of chat){
-        const key=JSON.stringify([m.send_date,!!m.is_user,!!m.is_system,m.swipe_id??0,m.mes]);
-        for(let i=0;i<key.length;i++){
-            const n=key.charCodeAt(i);
-            a=Math.imul(a^n,16777619); b=Math.imul(b^n,65599);
+// Each entry names everything up to one message. A swipe, an edit or a branch changes it.
+// Hiding a message does not: a summary extension hides old ones, and the records must stay.
+const START=[2166136261,32452843],STEP=[16777619,65599],BACK=[899433627,2390421439];
+const named=([a,b])=>(a>>>0).toString(36)+'-'+(b>>>0).toString(36);
+const keyOf=m=>JSON.stringify([m.send_date,!!m.is_user,m.swipe_id??0,m.mes]);
+function walk(chat,key){
+    const out=[START];
+    let [a,b]=START;
+    for(const [at,m] of chat.entries()){
+        const text=key(m,at);
+        for(let i=0;i<text.length;i++){
+            const n=text.charCodeAt(i);
+            a=Math.imul(a^n,STEP[0]);b=Math.imul(b^n,STEP[1]);
         }
-        out.push((a>>>0).toString(36)+'-'+(b>>>0).toString(36));
+        out.push([a,b]);
     }
     return out;
+}
+export const chain=chat=>['0',...walk(chat,keyOf).slice(1).map(named)];
+// Up to 0.6.1 the hidden flag was part of the name. A record of that time is found again when
+// its name fits the same messages with some of them hidden or shown in another way: an older
+// part as it was hidden then, and the rest as it was before.
+const oldKey=hidden=>(m,at)=>JSON.stringify([m.send_date,!!m.is_user,!!hidden(m,at),m.swipe_id??0,m.mes]);
+const now=m=>m.is_system,none=()=>false,all=()=>true;
+const own=m=>m.is_system&&!m.extra?.lm_hidden&&!m.extra?.memoria_hidden;
+const oldChain=chat=>['0',...walk(chat,oldKey(now)).slice(1).map(named)];
+const solved=new Map();
+// Every step of the name can be undone, so the rest is walked back once from the old name and
+// compared with each older part on the way.
+function shown(chat,op){
+    if(op.at===0)return op.anchor==='0';
+    const older=[now,all,none,(m,at)=>at>0].map(hidden=>walk(chat,oldKey(hidden)).map(named));
+    const end=String(op.anchor).split('-').map(s=>parseInt(s,36)|0);
+    if(end.length!==2)return false;
+    return [now,own,none].some(hidden=>{
+        const key=oldKey(hidden);
+        let [a,b]=end;
+        for(let at=chat.length;;at--){
+            const name=at?named([a,b]):'';
+            if(at?older.some(path=>path[at]===name):a===(START[0]|0)&&b===START[1])return true;
+            if(!at)return false;
+            const text=key(chat[at-1],at-1);
+            for(let i=text.length-1;i>=0;i--){
+                const n=text.charCodeAt(i);
+                a=Math.imul(a,BACK[0])^n;b=Math.imul(b,BACK[1])^n;
+            }
+        }
+    });
+}
+// Tells whether a record belongs to the messages on screen.
+function matcher(chat,path=chain(chat)){
+    let old;
+    return op=>{
+        if(op.mark)return path[op.at]===op.mark;
+        if(!(op.at<=chat.length))return false;
+        old??=oldChain(chat);
+        if(old[op.at]===op.anchor)return true;
+        const id=[op.at,op.anchor,path[op.at],old[op.at]].join();
+        if(!solved.has(id))solved.set(id,shown(chat.slice(0,op.at),op));
+        return solved.get(id);
+    };
 }
 export const signature=c=>scope(c)+':'+c.chat.length+':'+chain(c.chat).at(-1);
 export const getStore=c=>c.chatMetadata?.[META]??{journal:[]};
@@ -50,7 +99,11 @@ const committing=new WeakMap();
 export function append(c,op,at=c.chat.length){
     const db=c.chatMetadata[META]??={journal:[]};
     const n=(db.journal.at(-1)?.n||0)+1;
-    const event={...op,n,at,anchor:chain(c.chat.slice(0,at)).at(-1)};
+    const path=chain(c.chat),fits=matcher(c.chat,path);
+    // Records of older versions get the steady name as well, while it is clear where they belong.
+    if(db.journal.some(e=>!e.mark&&fits(e)))db.journal=db.journal.map(e=>!e.mark&&fits(e)?{...e,mark:path[e.at]}:e);
+    // `anchor` is what 0.6.1 and earlier look for.
+    const event={...op,n,at,anchor:oldChain(c.chat.slice(0,at)).at(-1),mark:path[at]};
     // Private notes created before 0.3.3 stay private unless the user registers them.
     if(op.kind==='proposal')event.registered=!op.letter.royal;
     if(op.kind==='scene'){
@@ -110,19 +163,19 @@ function fillDetails(item,due,order){
     if(!item.world.due&&firstDue){item.world.due=firstDue;item.world.order=order}
 }
 export function replay(c,limit=c.chat.length){
-    const path=chain(c.chat.slice(0,limit)), cases=new Map(),letters=[],trash=new Map(),seen=new Set();
+    const chat=c.chat.slice(0,limit),path=chain(chat),fits=matcher(chat,path), cases=new Map(),letters=[],trash=new Map(),seen=new Set();
     const db=getStore(c),journal=committing.get(db)||db.journal;
     let version=0;
     const skipped=new Set();
     for(const op of journal){
-        if(op.kind==='discard'&&path[op.at]===op.anchor)for(const n of op.orders)skipped.add(n);
+        if(op.kind==='discard'&&fits(op))for(const n of op.orders)skipped.add(n);
     }
     for(const op of journal){
-        if(path[op.at]!==op.anchor||skipped.has(op.n))continue;
+        if(skipped.has(op.n)||!fits(op))continue;
         // A translation changes nothing that a running request relies on.
         if(op.kind!=='translation')version=op.n;
         if(op.kind==='response'){
-            seen.add(op.at+'@'+op.anchor);
+            seen.add(op.at+'@'+path[op.at]);
             for(const ack of op.acks){
                 const item=cases.get(ack.id);
                 if(!item)continue;
@@ -250,6 +303,7 @@ export function replay(c,limit=c.chat.length){
                 const spoken=item.stages.some(h=>h.mailUid===stage.mailUid&&!h.order);
                 stage.start=item.steps.length;stage.letters=[];
                 item.stages.push(stage);
+                // `full` is 1 from 0.6.0 and 2 from 0.7.0 on, where the king's opening is written for him.
                 // Records written by 0.6.0 carry the letters and the decision as well. Older ones
                 // were delivered without them, and their numbering must not move.
                 if(stage.full)for(const m of item.mail){
@@ -339,14 +393,6 @@ export function replay(c,limit=c.chat.length){
     }
     return {cases,letters:letters.filter(m=>!m.archived&&cases.get(m.id)?.mail.includes(m)),pending,trash,seen,version};
 }
-// The chat that belongs to the round of this letter starts after the last order went in, or
-// after an earlier report whose summary already covers that part.
-export function roundStart(item,mail){
-    const order=mail.prior||mail.after;
-    if(!order)return 0;
-    const before=item.mail.slice(0,item.mail.indexOf(mail)).filter(m=>m.progress&&m.at>order.at).map(m=>m.at);
-    return Math.max(order.at||0,...before);
-}
 export function stageInjection(c,kind,ref){
     const view=replay(c);
     if(kind==='hideMatter'){
@@ -364,7 +410,7 @@ export function stageInjection(c,kind,ref){
             // Only the copy made for the bin goes. The letters and talks of the matter are the
             // originals that later rounds read.
             const db=getStore(c);
-            db.journal=db.journal.map(e=>e.at===op.at&&e.anchor===op.anchor&&e.n===ref.uid&&e.kind==='hideMatter'?{...e,text:'삭제됨'}:e);
+            db.journal=db.journal.map(e=>e.at===op.at&&e.mark===op.mark&&e.n===ref.uid&&e.kind==='hideMatter'?{...e,text:'삭제됨'}:e);
         }
     }
     return true;
@@ -432,12 +478,12 @@ export function parseSignals(text,view,submitted=view,{sheets,home=''}={}){
 export function missedFollowup(c,view=replay(c)){
     const m=c.chat.at(-1);
     if(!activeFlags(c)[0]||!m?.mes||m.is_user||m.is_system||m.extra?.samgukCouncil||c.groupId)return null;
-    const anchor=chain(c.chat).at(-1);
-    if(view.seen.has(c.chat.length+'@'+anchor))return null;
+    const path=chain(c.chat),fits=matcher(c.chat,path);
+    if(view.seen.has(c.chat.length+'@'+path.at(-1)))return null;
     const parsed=parseSignals(m.mes,view);
     if(parsed.letter&&!parsed.letter.id)return null;
     if(!parsed.letter&&!parsed.updates.length&&!parsed.acks.length)return null;
-    if(getStore(c).journal.some(op=>op.at===c.chat.length&&op.anchor===anchor))return null;
+    if(getStore(c).journal.some(op=>op.at===c.chat.length&&fits(op)))return null;
     return (parsed.letter?.kind==='밀서'?'밀서':parsed.letter?.title)||parsed.updates[0]?.summary||'경과 반영 확인';
 }
 export function receive(c,index,submitted,{random=Math.random,sheets=[],refused=()=>{}}={}){
@@ -518,7 +564,7 @@ export function prepareDiscard(c,id,version){
     const orders=freshStages(item).map(s=>s.uid);
     const op=append(temp,{kind:'discard',id,orders});
     const db=getStore(temp),owner=uid=>parseInt(String(uid).replace(/^\D+/,''),10);
-    db.journal=db.journal.filter(e=>e.at!==op.at||e.anchor!==op.anchor||
+    db.journal=db.journal.filter(e=>e.at!==op.at||e.mark!==op.mark||
         !(orders.includes(e.n)||(['translation','forecast'].includes(e.kind)&&e.id===id&&orders.includes(owner(e.uid)))));
     return temp;
 }

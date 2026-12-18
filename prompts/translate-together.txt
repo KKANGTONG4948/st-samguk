@@ -1,0 +1,1 @@
+ALSO give every generated text a natural {{translation}} translation that keeps the tone and slang. If the original is already in {{translation}}, leave its translation empty.

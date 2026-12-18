@@ -1,11 +1,11 @@
 import {messageFields,meetingTask} from './flow.js';
-import {textOf} from './prompts.js';
+import {textOf,fill} from './prompts.js';
 export const languages={Korean:'한국어',English:'영어',Japanese:'일본어','Simplified Chinese':'중국어 간체','Traditional Chinese':'중국어 번체',French:'프랑스어',Spanish:'스페인어',German:'독일어',Russian:'러시아어',Portuguese:'포르투갈어',Vietnamese:'베트남어',Thai:'태국어',Indonesian:'인도네시아어'};
 export const inlineMode=p=>!!p.translateTo&&p.translateWhen==='auto'&&!p.translateConn;
-export const translateGuide=p=>textOf(p.pieces,'translation');
+const translateGuide=p=>fill(textOf(p.pieces,'translate_together'),{translation:p.translateTo});
 const planFields=['title','action','conditions','interests','failure','effect','fit'];
 export function sourceFields(task,data){
-    if(data.messages)return messageFields(data.messages);
+    if(data.messages)return messageFields(data.messages,data.royalLine);
     const fields={};
     if(task==='plans')data.plans.forEach((plan,i)=>{
         for(const k of planFields)if(plan[k])fields[i+'.'+k]=plan[k];
@@ -20,12 +20,12 @@ export function languageRule(p,task){
     if(task==='country')return '';
     const base=['JSON 키와 country, domain, kind, gain, outcome처럼 코드가 읽는 값은 출력 언어 규칙의 예외다. 지정한 형식을 그대로 쓴다.'];
     if(inlineMode(p)){
-        const fields=meetingTask(task)||['forecast','ministers'].includes(task)?'line0, line1, … (messages의 각 text를 순서대로 번역, 화자 이름 생략)':task==='plans'?'0.title, 0.action, 0.conditions, 0.interests, 0.failure, 0.effect, 0.fit을 각 책략에 대해 0, 1, 2로 반복한다. 빈 항목은 생략한다.':
+        const fields=meetingTask(task)||['forecast','ministers'].includes(task)?(task==='open'?'royal(royalLine의 번역), ':'')+'line0, line1, … (messages의 각 text를 순서대로 번역, 화자 이름 생략)':task==='plans'?'0.title, 0.action, 0.conditions, 0.interests, 0.failure, 0.effect, 0.fit을 각 책략에 대해 0, 1, 2로 반복한다. 빈 항목은 생략한다.':
             task==='petition'?'title, body, author(있다면)':task==='review'||task==='draft'?'text':
             ['parley','battle'].includes(task)?'ours, theirs, board.ours, board.theirs, board.found, move.갈래 이름, result.칸 이름(outcome 제외). 빈 항목은 생략한다':
             task==='settle'?'result.칸 이름(outcome 제외). 빈 항목은 생략한다':
             'body(문서 전체)';
-        base.push('원문 형식을 모두 마친 뒤에만 예외적으로 한 줄에 [번역]을 쓰고 다음 줄에 번역 JSON 객체 하나를 덧붙인다. 원문 형식은 그대로 둔다. '+translateGuide(p)+' 목표 언어 '+p.translateTo+'. 키는 '+fields+'. 각 값은 번역문 문자열이다.');
+        base.push('원문 형식을 모두 마친 뒤에만 예외적으로 한 줄에 [번역]을 쓰고 다음 줄에 번역 JSON 객체 하나를 덧붙인다. 원문 형식은 그대로 둔다. '+translateGuide(p)+' 키는 '+fields+'. 각 값은 번역문 문자열이다.');
     }
     return base.join('\n');
 }
@@ -44,8 +44,9 @@ export function parseTranslation(raw,original){
     const values={};
     for(const key of Object.keys(original)){
         const value=parsed?.[key];
-        if(typeof value!=='string'||!value.trim()||value.length>30000)throw Error('일부 번역이 비어 있습니다.');
-        values[key]=value.trim();
+        if(typeof value!=='string'||value.length>30000)throw Error('일부 번역이 빠졌습니다.');
+        // An empty answer means the text is in that language already.
+        values[key]=value.trim()||original[key];
     }
     return values;
 }
@@ -75,6 +76,6 @@ export function parseItems(raw,keys,fields){
     return values;
 }
 export function renderText(original,translated,mode){
-    if(!translated||mode==='source')return original;
+    if(!translated||translated===original||mode==='source')return original;
     return mode==='both'?original+'\n\n'+translated:translated;
 }

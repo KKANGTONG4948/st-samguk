@@ -1,6 +1,10 @@
-// Who may appear by name. Nobody is listed here: people come from the character sheets in the
-// world info that is really active. A sheet is an entry titled "# 이름" whose opening lines
-// name one country, for example "Goguryeo | Dongbu Daein" or "General of Baekje".
+import {isHanja,readsAs,readName} from './hanja.js';
+// Who may appear by name. Nobody is listed here: people come from the world info that is really
+// active. It speaks of them in two ways, and each gives a right of its own.
+// A character sheet is an entry titled "# 이름" whose opening lines name one country, for example
+// "Goguryeo | Dongbu Daein" or "General of Baekje". Only a sheet lets someone write or receive a
+// secret letter and carry an office that one man holds at a time.
+// A council roster has "## 나라", "[파벌]" and "이름 | 성격" lines. It says who may speak in council.
 const nations={
     고구려:['고구려','Goguryeo','Koguryo','高句麗','高句丽'],
     백제:['백제','Baekje','Paekche','百濟','百济'],
@@ -14,13 +18,16 @@ const inText={고구려:/고구려|Goguryeo|Koguryo|高句[麗丽]/i,백제:/백
 const throne='국왕|대왕|태왕|여왕|왕|황제|천자|천황|國王|大王|女王|王|皇帝|天皇|king|queen|emperor|empress';
 const plain=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').normalize('NFC').toLowerCase().replace(/[\s\-‐·・'’‘]/g,'');
 // Words that mark an entry about a country or a group rather than one person.
-const subject=/문화|분위기|가문|씨족|제도|지리|역사|세력|관직|풍속|설정|목록|용어|에셋|culture|clan|country/i;
+const subject=/문화|분위기|가문|씨족|제도|지리|역사|세력|관직|풍속|설정|목록|명단|군의|용어|에셋|culture|clan|country|council|roster/i;
 // Something in the text has to speak of one person. A city or a battle has no age or face.
 const human=/\b(?:male|female|he|she|his|her|aged?|hair|eyes|personality|speech)\b|남성|여성|남자|여자|성별|나이|성격|말투|외모|성품/i;
 function person(entry){
     const title=String(entry?.comment||'').trim(),name=title.replace(/^#+\s*/,'').replace(/\s*[(（].*$/,'').trim();
     if(!title.startsWith('#')||Array.from(name).length<2||subject.test(title)||Object.values(inText).some(r=>r.test(title)))return null;
-    const content=String(entry.content||''),head=content.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).slice(0,3),opening=head.join(' | ');
+    const content=String(entry.content||'');
+    // A table of houses has a row of cells for each of them. A sheet has a line or two.
+    if(seatsIn(entry).length||content.split('\n').filter(l=>l.split('|').length>3).length>4)return null;
+    const head=content.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).slice(0,3),opening=head.join(' | ');
     // Whoever is introduced by two countries belongs to the one named first.
     const country=Object.keys(inText).filter(n=>inText[n].test(opening)).sort((a,b)=>opening.search(inText[a])-opening.search(inText[b]));
     if(!country.length||!human.test(content))return null;
@@ -35,6 +42,68 @@ export function sheetsFrom(entries){
     const found=new Map();
     for(const entry of entries||[]){const p=person(entry);if(p&&!found.has(p.name))found.set(p.name,p)}
     return [...found.values()];
+}
+// ---- The council roster ----
+const nationsIn=text=>Object.keys(inText).filter(n=>inText[n].test(text));
+// 太子 扶餘義慈, 淵蓋蘇文(연개소문) or Yeon Gaesomun (淵蓋蘇文). A title stands before the name.
+function namesOf(raw){
+    const text=raw.replace(/[†‡*]/g,'').trim(),inside=text.match(/[(（]([^()（）]+)[)）]/)?.[1]||'';
+    return [text.replace(/\s*[(（].*$/,''),...inside.split(/[,，/·]/)].map(s=>s.trim()).filter(Boolean)
+        .map(s=>/[a-z]/i.test(s)?s:s.split(/\s+/).at(-1)).filter(s=>Array.from(s).length>1);
+}
+function seatsIn(entry){
+    const lines=String(entry?.content||'').split(/\r?\n/).map(s=>s.trim()),title=String(entry?.comment||'')+' '+(lines.find(Boolean)||'');
+    const only=nationsIn(title),whole=only.length===1?only[0]:'',rows=[];
+    let country=whole,faction='',factions=0;
+    for(const line of lines){
+        const heading=line.match(/^(#+)\s*(.+?)\s*#*$/),group=line.match(/^[\[［]([^\[\]［］]+)[\]］]$/);
+        if(heading){
+            const land=nationIn(heading[2].replace(/\s*[(（].*$/,''));
+            if(land){country=land;faction=''}else if(heading[1].length<3){country=whole;faction=''}else faction=heading[2];
+        }else if(group){faction=group[1].trim();if(/[派파]$|faction/i.test(faction))factions++}
+        else{
+            const row=line.match(/^(?:[-*•]\s*)?([^|｜:：<>{}◆]{2,40}?)\s*[|｜]\s*([^|｜]+)$/),names=row&&country?namesOf(row[1]):[];
+            if(names.length)rows.push({country,faction,names,traits:row[2].trim()});
+        }
+    }
+    const told=/군의|인물|명단|신하|council|roster|ministers?\b|courtiers?\b|personalit/i.test(title);
+    return rows.length>1&&(factions||told)?rows:[];
+}
+// Everybody on the active rosters, whichever entry or entries they are written in.
+export const rosterFrom=entries=>[...entries||[]].flatMap(seatsIn);
+// The same man written in Chinese characters and in Hangul, or twice alike.
+export function sameName(a,b){
+    const x=plain(a),y=plain(b);
+    if(!x||!y)return false;
+    if(x===y)return true;
+    const [hanja,hangul]=[...x].every(isHanja)?[[...x],[...y]]:[[...y],[...x]];
+    if(hanja.length<2||hanja.length!==hangul.length||!hanja.every(isHanja)||!hangul.every(ch=>/[가-힣]/.test(ch)))return false;
+    const read=hanja.map((ch,i)=>readsAs(ch,hangul[i]));
+    // One character the table does not know may pass when the others agree.
+    return !read.includes(false)&&read.filter(r=>r===null).length<=(hanja.length>2?1:0);
+}
+// The people of one country who may speak in council, each with the one name used for them
+// everywhere. An active sheet of the same person gives that name and its other spellings.
+export function seats(roster,sheets,country,{persona='',korean=true}={}){
+    const out=[];
+    for(const {names,faction,traits} of (roster||[]).filter(r=>r.country===country)){
+        const sheet=sheets.find(p=>p.country===country&&[p.name,...p.aliases].some(n=>names.some(m=>sameName(m,n))));
+        const hanja=names.find(n=>[...n].every(isHanja))||'',known=names.find(n=>/^[가-힣\s]+$/.test(n));
+        const name=sheet?.name||(korean?known||hanja&&readName(hanja):hanja||known)||names[0];
+        const all=[...new Set([name,...names,...(sheet?[sheet.name,...sheet.aliases]:[])])];
+        // The king and the persona are never ministers.
+        if(sheet?.ruler||persona&&all.some(n=>sameName(n,persona))||out.some(p=>p.name===name))continue;
+        out.push({name,hanja,names:all,faction,traits,sheet:sheet||null});
+    }
+    return out;
+}
+function seatOf(speaker,list){
+    const whole=speaker.replace(/\s*[(（][^()（）]*[)）]/g,'').trim(),words=[whole,...speaker.split(/[\s()（）·,，/]+/)].filter(Boolean);
+    const exact=list.filter(p=>p.names.some(n=>words.some(w=>sameName(n,w))||[...n].every(isHanja)&&plain(speaker).includes(plain(n))));
+    if(exact.length)return exact.length===1?exact[0]:null;
+    // 의자 for 부여의자, 복신 for 귀실복신.
+    const given=list.filter(p=>p.names.some(n=>/^[가-힣]{4,}$/.test(n)&&words.some(w=>w===n.slice(-2))));
+    return given.length===1?given[0]:null;
 }
 const alias=(p,text)=>[p.name,...p.aliases].find(n=>plain(text).includes(plain(n)));
 export const personIn=(text,sheets=[])=>sheets.find(p=>alias(p,text));
@@ -78,11 +147,21 @@ function holds(p,titles,evidence){
 const stems=['갑','을','병','정','무','기','경','신','임','계'];
 export const markOf=speaker=>speaker.match(/\S\s*[(（]\s*([^()（）\s]{1,12})\s*[)）]\s*$/)?.[1]||'';
 // Decides who a speaker is. null: this person may not speak here as our minister.
-// A sheeted courtier keeps the name, a marked one stays as written, and anybody else who was
-// given a bare name becomes 신하 with a mark.
-export function casting(speaker,{sheets,home,persona='',evidence=''}){
-    const known=personIn(speaker,sheets),post=office(speaker);
+// Where a roster is active, only the people on it speak, always under their own name. A title
+// before the name stays only if the active sheet or the record bears it out.
+// Without a roster a sheeted courtier keeps the name, a marked one stays as written, and anybody
+// else who was given a bare name becomes 신하 with a mark.
+export function casting(speaker,{sheets,home,persona='',evidence='',court=[],taken=[]}){
     if(persona&&Array.from(persona).length>1&&plain(speaker).includes(plain(persona)))return null;
+    if(court.length){
+        const seat=seatOf(speaker,court);
+        // Whoever already spoke about this matter without a name goes on as before.
+        if(!seat)return taken.includes(speaker.trim())&&stems.includes(markOf(speaker))?{speaker:speaker.trim()}:null;
+        const title=speaker.replace(/\s*[(（][^()（）]*[)）]/g,'').split(/\s+/).filter(w=>!seat.names.some(n=>sameName(n,w)||plain(n).includes(plain(w)))).join(' ').trim();
+        const proven=title&&seat.sheet&&holds(seat.sheet,[title,...(office(title)||[])],evidence);
+        return {speaker:proven?title+' '+seat.name:seat.name,name:seat.name};
+    }
+    const known=personIn(speaker,sheets),post=office(speaker);
     if(known){
         if(known.country!==home||known.ruler||post&&!holds(known,post,evidence))return null;
         const bare=speaker.replace(/\s*[(（][^()（）]*[)）]\s*$/,'').trim();
