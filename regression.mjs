@@ -340,20 +340,20 @@ const book={world:'t',uid:'r',comment:'왕명 640 군의 인물성격',content:'
     const look=async(w,id)=>{await w.ask('debate',w.session(id),{country:'백제',messages:two});return w.last.user};
     const begin=async w=>{const id=w.turn('본문',tag('상소','NEW','세곡')).n;await w.read(w.session(id),'상소원문');await w.talk(w.session(id),'open','듣겠소.',says);return id};
     let w=make(),id=await begin(w),q=await look(w,id);has(q,'아주옛본문','아주옛입력');no(q,'이전 줄거리 요약');
-    // 코끼리 hides what it has summarised
+    // the first summary extension hides what it has summarised
     const hide=(w,n,mark)=>w.c.chat.slice(0,n).forEach(m=>{m.is_system=true;(m.extra??={})[mark]=true});
-    const slots=w.c.extensionPrompts;Object.assign(slots,{long_memory_main:{value:'코끼리본문'},long_memory_anchor:{value:'코끼리닻'},long_memory_recall:{value:''}});
-    globalThis.Elephant={getMemory:()=>({}),getPromptText:()=>({main:'코끼리본문',anchor:'코끼리닻',recall:'코끼리회상'})};
+    const slots=w.c.extensionPrompts;Object.assign(slots,{long_memory_main:{value:'외부갑본문'},long_memory_anchor:{value:'외부갑닻'},long_memory_recall:{value:''}});
+    globalThis.Elephant={getMemory:()=>({}),getPromptText:()=>({main:'외부갑본문',anchor:'외부갑닻',recall:'외부갑회상'})};
     try{
-        hide(w,3,'lm_hidden');q=await look(w,id);order(q,'<이전 줄거리 요약>','코끼리본문','코끼리닻','코끼리회상','<본 RP 채팅>');no(q,'아주옛본문','아주옛입력');for(const t of ['코끼리본문','코끼리닻'])assert.equal(q.split(t).length,2);
+        hide(w,3,'lm_hidden');q=await look(w,id);order(q,'<이전 줄거리 요약>','외부갑본문','외부갑닻','외부갑회상','<본 RP 채팅>');no(q,'아주옛본문','아주옛입력');for(const t of ['외부갑본문','외부갑닻'])assert.equal(q.split(t).length,2);
         has(q,'상소원문','신이 말합니다.');assert.equal(w.view.letters.length,1);
-        w.c.extensionSettings.long_memory={enabled:false};no(await look(w,id),'코끼리');w.c.extensionSettings.long_memory={enabled:true};
-        globalThis.Elephant.getMemory=()=>null;slots.long_memory_main.value=slots.long_memory_anchor.value='';no(await look(w,id),'코끼리');
+        w.c.extensionSettings.long_memory={enabled:false};no(await look(w,id),'외부갑');w.c.extensionSettings.long_memory={enabled:true};
+        globalThis.Elephant.getMemory=()=>null;slots.long_memory_main.value=slots.long_memory_anchor.value='';no(await look(w,id),'외부갑');
     }finally{delete globalThis.Elephant}
-    pass('코끼리: 요약 세 갈래를 한 번씩, 숨긴 채팅은 제외, 꺼져 있거나 이 채팅의 것이 아니면 제외, 기록은 그대로');
-    w=make();id=await begin(w);hide(w,2,'memoria_hidden');w.c.extensionPrompts.memoria_ledger={value:'메모리아장부'};q=await look(w,id);has(q,'메모리아장부','아주옛입력');no(q,'아주옛본문');
-    w.c.extensionPrompts.memoria_archive={value:'메모리아서고'};order(await look(w,id),'메모리아서고','메모리아장부');w.c.extensionPrompts['1_memory']={value:'기본요약'};no(await look(w,id),'기본요약');
-    w.c.extensionSettings.memoria={enabled:false};q=await look(w,id);no(q,'메모리아');has(q,'기본요약');pass('메모리아: 장부만 있을 때와 나뉘어 있을 때, 끄면 읽지 않음');
+    pass('요약 확장 1: 요약 세 갈래를 한 번씩, 숨긴 채팅은 제외, 꺼져 있거나 이 채팅의 것이 아니면 제외, 기록은 그대로');
+    w=make();id=await begin(w);hide(w,2,'memoria_hidden');w.c.extensionPrompts.memoria_ledger={value:'외부을장부'};q=await look(w,id);has(q,'외부을장부','아주옛입력');no(q,'아주옛본문');
+    w.c.extensionPrompts.memoria_archive={value:'외부을서고'};order(await look(w,id),'외부을서고','외부을장부');w.c.extensionPrompts['1_memory']={value:'기본요약'};no(await look(w,id),'기본요약');
+    w.c.extensionSettings.memoria={enabled:false};q=await look(w,id);no(q,'외부을');has(q,'기본요약');pass('요약 확장 2: 장부만 있을 때와 나뉘어 있을 때, 끄면 읽지 않음');
     // a letter opened late
     w=make();const late=w.turn('본문',tag('상소','NEW','늦은 서신')).n;w.user('뒤입력');w.turn('뒤본문');w.c.extensionPrompts.memoria_ledger={value:'뒷일까지 담은 요약'};w.c.extensionPrompts['1_memory']={value:'기본요약 뒷일'};w.c.chat[1].extra={memory:'그때까지의 기본요약'};
     q=(await w.read(w.session(late),'원문')).user;no(q,'뒷일','뒤본문','뒤입력');has(q,'그때까지의 기본요약');q=(await w.talk(w.session(late),'open','듣겠소.',says)).user;has(q,'뒷일까지 담은 요약','뒤본문');pass('늦게 펼친 서신에는 그 뒤의 채팅도, 뒷일이 섞일 수 있는 요약도 넣지 않음');

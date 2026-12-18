@@ -20,7 +20,7 @@ export const visible=(chat,end=chat.length)=>chat.slice(0,end).flatMap((m,i)=>{
     const body=spoken(m)&&clean(m.mes);
     return body?[{번호:i,화자:m.is_user?'사용자 입력':'본 RP',본문:body}]:[];
 });
-// The finished text of 코끼리 and 메모리아, and of nobody who is switched off. Both empty their
+// The finished text of the two summary extensions read here, unless switched off. Both empty their
 // slots when the chat changes. Their settings, the chat and what is hidden are left alone.
 function summaries(c){
     const slot=id=>text(c.extensionPrompts?.[id]?.value),out=[];

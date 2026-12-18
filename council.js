@@ -279,7 +279,7 @@ export function parseAnswer(raw,task,country,numeric,count,from='',cast={}){
 // Shown in the request viewer and on the progress line.
 export const taskNames={country:'국적 확인',translate:'번역',test:'연결 시험',petition:'서신 작성',edict:'왕의 문서 발신',open:'군의 시작',debate:'군의 지속',speak:'왕의 발언 전송',draft:'의견 제시 대필',
     ministers:'신하들의 예상 반응',forecast:'백성들의 예상 반응',plans:'책략 생성',review:'책략 검토',parley:'설전',battle:'전투',settle:'결착'};
-// Both checks come from st-community as well. A Vertex profile loses its sign-in fields when
+// Two checks before a request. A Vertex profile loses its sign-in fields when
 // the preset is merged in, and a preset made for another service brings the wrong ones.
 function vertexFields(c,profile){
     if(c.CONNECT_API_MAP?.[profile.api]?.source!=='vertexai')return null;

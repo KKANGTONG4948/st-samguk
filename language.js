@@ -50,9 +50,8 @@ export function parseTranslation(raw,original){
     }
     return values;
 }
-// Separate translation. The batches and the answer format come from st-community by keror01108,
-// used and changed here with the author's permission. One request carries up to 30 texts or
-// about 5,000 characters, so one bad answer cannot spoil a long scene.
+// Separate translation. One request carries up to 30 texts or about 5,000 characters, so one
+// bad answer cannot spoil a long scene.
 export function batches(fields){
     const out=[];
     let size=Infinity;
