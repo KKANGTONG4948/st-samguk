@@ -12,7 +12,7 @@
 </div>
 <section role="tabpanel" class="sgk-panel" id="sgk-p0" aria-labelledby="sgk-t0">
 <div class="sgk-bar"><h2>보조 모델</h2><button class="sgk-help" aria-expanded="false" aria-label="보조 모델 도움말"></button></div>
-<p hidden class="sgk-tip">규약은 현재 채팅의 QR에서 바꿀 수 있어요. 생성 프로필에는 봇카드·페르소나·활성 월드 인포·요약 확장의 요약·숨기지 않은 본 RP 채팅 전체·같은 현안의 기록과 이 확장의 프롬프트를 보냅니다. 본 RP 프리셋의 지시문은 보내지 않아요. 서신은 도착한 때까지의 내용만 보고 씁니다. 채팅을 임의로 자르지 않으니 길이가 모델의 한도를 넘으면 오류가 날 수 있어요. 번역 프로필을 따로 고르면 번역할 글만 그 연결로 보냅니다.</p>
+<p hidden class="sgk-tip">왕명은 국가·책략 규약과 최신 5국 상태창이 필요합니다. QR에서 바꿀 수 있어요. 생성 프로필에는 봇카드·페르소나·활성 월드 인포·요약 확장의 요약·숨기지 않은 본 RP 채팅 전체·같은 현안의 기록과 이 확장의 프롬프트를 보냅니다. 본 RP 프리셋의 지시문은 보내지 않아요. 서신은 도착한 때까지의 내용만 보고 씁니다. 채팅을 임의로 자르지 않으니 길이가 모델의 한도를 넘으면 오류가 날 수 있어요. 번역 프로필을 따로 고르면 번역할 글만 그 연결로 보냅니다.</p>
 <label>생성 연결 프로필<select class="text_pole" id="sgk-profile"><option value="">보조 프로필 선택</option></select></label>
 <div class="sg-probe"><span role="status" aria-live="polite" id="sgk-test-result"></span><button type="button" class="menu_button" id="sgk-test" disabled title="보조 프로필에 짧은 요청을 한 번 보냅니다.">연결 테스트</button></div>
 <label>번역 연결 프로필<select class="text_pole" id="sgk-tr-profile"></select></label>
@@ -77,9 +77,9 @@
 <label class="sgk-line sgk-count">군의 시작<span><input class="text_pole" data-task="open" type="number" inputmode="numeric" min="2" max="16" step="1" required value="5" aria-describedby="sgk-count-hint">개</span></label>
 <label class="sgk-line sgk-count">회의 지속 ( &gt; )<span><input class="text_pole" data-task="debate" type="number" inputmode="numeric" min="2" max="16" step="1" required value="4" aria-describedby="sgk-count-hint">개</span></label>
 <label class="sgk-line sgk-count">왕의 발언을 전송한 뒤<span><input class="text_pole" data-task="speak" type="number" inputmode="numeric" min="2" max="16" step="1" required value="3" aria-describedby="sgk-count-hint">개</span></label>
-<label class="sgk-line sgk-count">신하들의 예상 반응<span><input class="text_pole" data-task="ministers" type="number" inputmode="numeric" min="2" max="16" step="1" required value="4" aria-describedby="sgk-count-hint">개</span></label>
+<label class="sgk-line sgk-count">지배층의 예상 반응<span><input class="text_pole" data-task="ministers" type="number" inputmode="numeric" min="2" max="16" step="1" required value="4" aria-describedby="sgk-count-hint">개</span></label>
 <label class="sgk-line sgk-count">백성들의 예상 반응<span><input class="text_pole" data-task="forecast" type="number" inputmode="numeric" min="2" max="16" step="1" required value="4" aria-describedby="sgk-count-hint">개</span></label>
-<small>신하나 백성의 새 발언 수입니다. 왕의 말은 세지 않습니다. 예상 반응은 &gt;를 누를 때마다 같은 수만큼 추가합니다.</small>
+<small>신하·지배층·백성의 새 발언 수입니다. 왕의 말은 세지 않습니다. 예상 반응은 &gt;를 누를 때마다 같은 수만큼 추가합니다.</small>
 <small hidden id="sgk-count-hint" role="alert">발언 수는 2~16 사이의 정수로 입력하세요.</small>
 </div>
 </div></div>
@@ -94,17 +94,20 @@
 <div class="range-block-range"><input type="range" id="sgk-rate-petition" min="0" max="100" step="1" value="100" aria-label="상소 발동 확률"></div>
 <div class="range-block-counter"><input type="number" inputmode="numeric" min="0" max="100" step="1" value="100" required aria-label="상소 확률 직접 입력"><span>%</span></div>
 </div>
-<div class="range-block sgk-rate" data-kind="국서">
-<label for="sgk-rate-state">국서</label>
-<div class="range-block-range"><input type="range" id="sgk-rate-state" min="0" max="100" step="1" value="100" aria-label="국서 발동 확률"></div>
-<div class="range-block-counter"><input type="number" inputmode="numeric" min="0" max="100" step="1" value="100" required aria-label="국서 확률 직접 입력"><span>%</span></div>
+<small>기존 현안의 후속 보고는 확률과 관계없이 받습니다.</small>
+</div></div>
 </div>
-<div class="range-block sgk-rate" data-kind="밀서">
-<label for="sgk-rate-secret">밀서</label>
-<div class="range-block-range"><input type="range" id="sgk-rate-secret" min="0" max="100" step="1" value="100" aria-label="밀서 발동 확률"></div>
-<div class="range-block-counter"><input type="number" inputmode="numeric" min="0" max="100" step="1" value="100" required aria-label="밀서 확률 직접 입력"><span>%</span></div>
+<div class="inline-drawer sgk-group">
+<div class="inline-drawer-toggle inline-drawer-header" role="button" tabindex="0" aria-controls="sgk-gamble" aria-expanded="true">
+<b>책략 · 승부수</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-up up" aria-hidden="true"></div>
 </div>
-<small>기존 현안의 후속 보고와 답신은 항상 받습니다.</small>
+<div class="inline-drawer-content" id="sgk-gamble" style="display:block"><div class="sgk-lines">
+<div class="range-block sgk-rate" data-kind="승부수">
+<label for="sgk-rate-gamble">승부수 실패 확률</label>
+<div class="range-block-range"><input type="range" id="sgk-rate-gamble" min="0" max="100" step="1" value="50" aria-label="승부수 실패 확률"></div>
+<div class="range-block-counter"><input type="number" inputmode="numeric" min="0" max="100" step="1" value="50" required aria-label="승부수 실패 확률 직접 입력"><span>%</span></div>
+</div>
+<small>승부수를 담은 문서를 삽입해 집행을 확정하는 순간의 값으로 한 번만 판정합니다. 이미 확정된 결과는 이 값을 바꿔도 달라지지 않습니다.</small>
 </div></div>
 </div>
 <div class="inline-drawer sgk-group">

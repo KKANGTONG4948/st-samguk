@@ -1,35 +1,25 @@
-# 왜 문서 관습
+# 倭 Document Conventions
 
 [상소]
-말머리: [담당 직무 또는 관위와 씨성]이 대왕께 삼가 아룁니다.
-본문: 자신이 맡은 일의 사정을 밝히고 필요한 허락과 처분을 청한다.
-
-[국서]
-말머리: 왜왕이 [상대국 군주의 칭호]께 삼가 글을 보냅니다.
-본문: 사신이 이르거나 소식을 접한 기쁨을 표현하고 계절에 따른 문안과 안부를 건넨 뒤 사신에게 맡긴 용건을 전한다.
-맺음말: 삼가 이만 줄입니다.
-
-[밀서]
-말머리: [친족 또는 사적인 호칭]께.
-본문: 은밀히 전해 들은 사정과 용건을 밝힌다.
-맺음말: 답을 맡길 사람을 지정하거나 직접 만날 기약을 전한다.
+Opening: [職務, or 官位 and 氏姓] respectfully submits to 大王.
+Body: Explain the circumstances surrounding one's assigned duties and petition for the necessary authorization and appropriate disposition.
 
 [교지]
-말머리: 별도의 선포 문구 없이 명령으로 시작할 수 있다.
-본문: 명령을 시행할 장소와 각 집단에 맡기는 소임을 구분하고 그 일을 거느릴 사람을 지정한다.
+Opening: The document may begin directly with the command, without a separate formula of proclamation.
+Body: Specify where the command is to be carried out, distinguish the duties entrusted to each group, and designate the person responsible for directing the work.
 
 [내정 보고]
-말머리: [담당 업무]를 맡은 [직무 명칭]이 아룁니다.
-본문: 대왕의 명을 받아 시행한 일과 현장의 사정 및 남은 일을 아뢴다.
+Opening: [職務 名稱], entrusted with [area of responsibility], submits this report.
+Body: Report what has been carried out in obedience to the command of 大王, the conditions on site, and what remains to be done.
 
 [외교 보고]
-말머리: 사신의 영접과 접대를 맡은 경우 장객이 아룁니다.
-본문: 사신이 도착한 곳과 영접 및 인도한 경위, 국서와 용건의 전달 여부를 아뢴다.
+Opening: When responsible for receiving and hosting the 使臣, the 掌客 submits this report.
+Body: State where the 使臣 arrived, how they were received and escorted, and whether the 國書 was delivered and the purpose of their mission conveyed.
 
 [전황 보고]
-말머리: [현지 지명]에서 돌아온 신이 아룁니다.
-본문: 자신이 현지를 떠날 때까지 직접 확인한 전황과 이후 다른 사람에게 전해 들은 소식을 구분하여 아뢴다.
+Opening: 臣, having returned from [local place name], submits this report.
+Body: Distinguish between the military situation personally verified up to the time of departure and information subsequently received from others.
 
 [공표문 및 방]
-말머리: 왕명을 받들어 [해당 마을과 사람]에 알린다.
-본문: 동원되는 집단과 사람, 모일 장소와 시기, 맡은 일 및 그 일을 거느릴 사람을 밝힌다.
+Opening: By 王命, this is proclaimed to [villages and people concerned].
+Body: Specify the groups and individuals to be mobilized, the time and place of assembly, the duties assigned, and the person responsible for directing the work.

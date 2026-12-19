@@ -1,7 +1,7 @@
 import {languages} from './language.js';
 import {key,prefs,waitSeconds,lineCounts,testProfile,profileModel,taskNames} from './council.js';
-import {fields,groups,defaults,stamps,leftovers,rpPrompt,usedBy,outline,macrosOf,problems} from './prompts.js';
-import {activeSheets} from './rp.js';
+import {failRate} from './power.js';
+import {fields,groups,defaults,stamps,textOf,leftovers,rpPrompt,usedBy,outline,macrosOf,problems} from './prompts.js';
 import {recipes} from './recipes.js';
 import {sent,asText} from './requests.js';
 import {activeFlags,replay,passage,scope,stageInjection,signature,getStore,unresolved,matter,missedFollowup,receive,mailRates} from './ledger.js';
@@ -9,7 +9,7 @@ const ctx=()=>SillyTavern.getContext();
 function el(tag,name,text){
     const n=document.createElement(tag);n.className=name;n.textContent=text??'';return n;
 }
-function renderList(container,total,blocking,refresh,transact){
+function renderList(container,total,blocking,refresh,transact,mend){
     const c=ctx(),now=scope(c),box=container;
     box.replaceChildren();
     if(!c.getCurrentChatId()||c.groupId){
@@ -25,14 +25,16 @@ function renderList(container,total,blocking,refresh,transact){
             const live=ctx();
             if(blocking()||stamp!==signature(live)||missed!==missedFollowup(live))return refresh();
             repair.disabled=true;
-            const sheets=/밀서/.test(live.chat.at(-1).mes)?await activeSheets(live):[];
-            if(await transact(live,temp=>receive(temp,temp.chat.length-1,view,{sheets}))&&stamp===signature(ctx()))
+            const fixed=mend(live.chat.length-1);
+            const current=signature(live);
+            const received=await transact(live,temp=>receive(temp,temp.chat.length-1,replay(live,live.chat.length-1)));
+            if((received||fixed)&&current===signature(ctx()))
                 window.toastr?.success?.('마지막 응답을 반영했어요.');
         };
         box.append(el('p','sg-empty','미반영 · '+missed),repair);
     }
     total.textContent='미결 '+count+' · 경과 '+view.pending.length;
-    if(!activeFlags(c)[0])box.append(el('p','sg-empty','책략 호출 해제 · 전달 일시정지'));
+    if(!activeFlags(c).every(Boolean))box.append(el('p','sg-empty','국가·책략 규약 모두 필요 · 전달 일시정지'));
     else{
         const preview=el('details','sg-record');
         preview.append(el('summary','','본 RP 주입문 미리보기'));
@@ -79,7 +81,7 @@ function renderList(container,total,blocking,refresh,transact){
         box.append(bin);
     }
 }
-export async function mountSettings({blocked,saveHook,transact}){
+export async function mountSettings({blocked,saveHook,transact,mend}){
     const path=new URL('./settings.html',import.meta.url);
     const result=await fetch(path);
     if(!result.ok)throw Error('설정 파일을 불러오지 못했습니다.');
@@ -92,7 +94,8 @@ export async function mountSettings({blocked,saveHook,transact}){
     const $=s=>root.querySelector(s),all=s=>[...root.querySelectorAll(s)];
     const tabs=all('[role=tab]'),panels=all('[role=tabpanel]'),profile=$('#sgk-profile'),probe=$('#sgk-test'),status=$('#sgk-test-result');
     const limit=$('#sgk-limit'),wait=$('#sgk-wait'),effort=$('#sgk-p2 select');
-    const menu=$('#sgk-which'),text=$('textarea'),conf=prefs(ctx()),draft={...defaults,...conf.pieces};
+    const promptView=saved=>Object.fromEntries(Object.keys(fields).map(k=>[k,textOf(saved,k)]));
+    const menu=$('#sgk-which'),text=$('textarea'),conf=prefs(ctx()),draft=promptView(conf.pieces);
     const depth=$('#sgk-depth'),reserve=$('#sgk-reserve');
     // SillyTavern handles the drawer animation and icon. Keep each section independent.
     for(const header of all('.sgk-group > .inline-drawer-toggle')){
@@ -103,7 +106,7 @@ export async function mountSettings({blocked,saveHook,transact}){
             if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();if(!e.repeat)header.click()}
         };
     }
-    const rates=all('.sgk-rate').map(row=>{
+    const sliders=all('.sgk-rate').map(row=>{
         const [range,number]=row.querySelectorAll('input');
         const set=n=>{
             range.value=number.value=String(n);
@@ -120,8 +123,10 @@ export async function mountSettings({blocked,saveHook,transact}){
         };
         return {kind:row.dataset.kind,number,set};
     });
-    function showRates(values){for(const row of rates)row.set(values[row.kind])}
-    showRates(conf.mailRates);
+    // The chance that a gamble fails is one more slider of the same make, kept apart from the letters.
+    const gamble=sliders.find(row=>row.kind==='승부수'),rates=sliders.filter(row=>row!==gamble);
+    function showRates(values,fail){for(const row of rates)row.set(values[row.kind]);gamble.set(failRate(fail))}
+    showRates(conf.mailRates,conf.failRate);
     const counts=all('.sgk-count input'),whole=box=>box.validity.valid&&Number.isSafeInteger(box.valueAsNumber);
     function checkCounts(){
         for(const box of counts)box.setAttribute('aria-invalid',String(!whole(box)));
@@ -174,6 +179,7 @@ export async function mountSettings({blocked,saveHook,transact}){
         }
         copy.waitSeconds=waitSeconds(copy.waitSeconds);
         copy.mailRates=mailRates(source?.mailRates);
+        copy.failRate=failRate(source?.failRate);
         copy.lineCounts=lineCounts(source?.lineCounts);
         // Texts of older versions are kept as well, even where no request reads them any more.
         copy.pieces=Object.fromEntries(Object.entries(source?.pieces||{}).filter(([,v])=>typeof v==='string'));
@@ -248,7 +254,7 @@ export async function mountSettings({blocked,saveHook,transact}){
         if(!$('#sgk-injections').hidden){
             const revision=signature(c)+':'+(getStore(c).journal.at(-1)?.n??0)+':'+!!(blocked()||checking);
             if(lastList!==revision){
-                renderList($('.sg-list'),$('.sg-total'),()=>blocked()||checking,refresh,transact);
+                renderList($('.sg-list'),$('.sg-total'),()=>blocked()||checking,refresh,transact,mend);
                 lastList=revision;
             }
         }else lastList=undefined;
@@ -273,7 +279,7 @@ export async function mountSettings({blocked,saveHook,transact}){
         if(!window.confirm(new Date(saved.time).toLocaleString()+'에 이 브라우저에 보관된 삼국시대 설정을 복원할까요?\n보조 프로필 · '+(name||'연결 확인 필요')+'\n저장한 프롬프트와 이 확장의 설정을 교체합니다.'))return;
         dirtyProfile=dirtyTr=false;options='';status.textContent=trResult.textContent='';
         limit.value=next.maxTokens;wait.value=next.waitSeconds;depth.value=next.depth;reserve.value=next.reserve;
-        showRates(next.mailRates);showCounts(next.lineCounts);
+        showRates(next.mailRates,next.failRate);showCounts(next.lineCounts);
         effort.selectedIndex=Math.max(0,efforts.indexOf(next.effort));
         when.value=next.translateWhen;mode.value=next.trDisplay;model.value=next.translateModel;
         for(const [id,v] of [['#sgk-lang',next.language],['#sgk-target',next.translateTo]]){
@@ -281,7 +287,7 @@ export async function mountSettings({blocked,saveHook,transact}){
             $(id).value=manual?custom:v;
             $(id+'-custom').hidden=!manual;$(id+'-custom').value=manual?v:'';
         }
-        Object.assign(draft,defaults,next.pieces);
+        Object.assign(draft,promptView(next.pieces));
         persist(c,$('#sgk-p0'),{...prefs(c),...next});display();refresh();
     };
     checkRecovery();
@@ -394,7 +400,7 @@ export async function mountSettings({blocked,saveHook,transact}){
         }
         $('#sgk-stale').textContent='기본 문안이 바뀌기 전에 고쳐 저장한 글이 쓰이고 있습니다. ‘기본값으로’를 누르면 새 기본 문안을 볼 수 있고, 저장하기 전까지는 바뀌지 않습니다. 지금 글을 그대로 쓰려면 ‘이 항목 저장’을 누르세요.';
         text.value=draft[menu.value];text.scrollTop=0;
-        $('#sgk-p1 .sgk-note').textContent=text.value===(prefs(ctx()).pieces[menu.value]||defaults[menu.value])?'저장됨':'수정 중';
+        $('#sgk-p1 .sgk-note').textContent=text.value===textOf(prefs(ctx()).pieces,menu.value)?'저장됨':'수정 중';
         const macros=macrosOf(menu.value);
         $('#sgk-used').textContent='쓰이는 곳: '+(menu.value==='translate_together'?'번역을 함께 받는 모든 생성 요청의 출력 형식':
             usedBy(menu.value).map(t=>({main:'본 RP 주입',main_idle:''}[t]??taskNames[t])).filter(Boolean).join(', '))+
@@ -416,7 +422,7 @@ export async function mountSettings({blocked,saveHook,transact}){
                 dirtyProfile=dirtyTr=false;next.profile=profile.value;
                 next.translateConn=trProfile.value;next.translateModel=model.value.trim();
             }else if(panel.id==='sgk-p2'){
-                const invalid=[limit,wait,...counts,...rates.map(r=>r.number),depth,reserve].find(b=>!whole(b));
+                const invalid=[limit,wait,...counts,...sliders.map(r=>r.number),depth,reserve].find(b=>!whole(b));
                 if(invalid){
                     const header=invalid.closest('.sgk-group').querySelector('.inline-drawer-toggle');
                     if(header.getAttribute('aria-expanded')==='false')header.click();
@@ -425,6 +431,7 @@ export async function mountSettings({blocked,saveHook,transact}){
                     return;
                 }
                 next.mailRates=mailRates(Object.fromEntries(rates.map(r=>[r.kind,r.number.valueAsNumber])));
+                next.failRate=failRate(gamble.number.valueAsNumber);
                 next.lineCounts=lineCounts(Object.fromEntries(counts.map(b=>[b.dataset.task,b.valueAsNumber])));
                 next.maxTokens=Number(limit.value);next.waitSeconds=wait.valueAsNumber;next.effort=efforts[effort.selectedIndex];
                 next.depth=depth.valueAsNumber;next.reserve=reserve.valueAsNumber;

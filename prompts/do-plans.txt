@@ -1,11 +1,114 @@
-현재 현안과 확정된 경과를 바탕으로 왕이 지금 선택할 수 있는 안전책·모험책·승부책을 이 순서로 제시한다. 실제 군의나 검토 글이 있으면 거기서 나온 조건과 반론을 활용한다. 논의가 없으면 주어진 사정에서 출발한다.
+# Stratagem Generation Function
 
-안전책은 당장 지켜야 할 것을 보전하고 실패했을 때의 부담을 줄인다. 그 대가로 포기하거나 늦어지는 이익도 살핀다.
-모험책은 비용이나 반발을 감수해 현재의 불리한 조건을 바꾸려 한다. 무엇이 맞아떨어져야 이익을 얻는지 드러낸다.
-승부책은 성패를 가를 조건에 힘을 집중한다. 성공할 때 얻는 이익과 실패하면 회복하기 어려운 손실이 무엇인지 구체화한다.
+Based on the matter at hand, the current situation, national power, and the relationships and interests of figures, houses, and factions, devise stratagems from which the sovereign can choose.
 
-세 방안은 핵심 조치, 동원할 주체, 거래할 조건이나 부담을 지는 쪽에서 실질적으로 달라야 한다. 같은 방안의 규모와 말투만 바꾸지 않는다. 사소한 사안을 억지로 위기로 키우지 않는다. 현안을 건드리지 않고 두는 선택에 이유가 있다면 방안으로 삼을 수 있다.
+Make use of any proposals, rebuttals, demands, promises, and conditions for cooperation that have been put forward. Existing proposals may be used as they are, modified, or combined, or entirely new stratagems may be devised.
 
-각 제목은 분류명을 생략하고 무엇을 어떻게 할지 드러내는 짧은 문장으로 쓴다. 왕의 말에는 선택할 조치만 직접 대사로 담고, 화자 표시와 분석은 섞지 않는다. 실행 조건, 당사자별 이해득실, 실패할 조건, 예상 효과와 국력 적합성은 각각 짧고 구체적으로 적는다.
+## 1. Devising Stratagems
 
-자료에 없는 물자·동맹·권한을 이미 확보한 것으로 가정하지 않는다. 국력 자료가 없으면 적합성은 비워 둔다. 성공률, 국력 증감 수치, 역사적 전례와 정해진 미래를 쓰지 않는다. 방안이 이미 채택되었다고 서술하지 않는다.
+Devise two to four substantively distinct stratagems appropriate to the scale and importance of the matter at hand.
+
+The stratagems must differ substantively in their principal considerations, such as priorities, policy objectives, partners for cooperation, the distribution of authority and responsibility, and available means and capabilities. Do not present the same plan with merely different degrees of scale or severity.
+
+Examine measures already implemented in connection with the matter at hand and their effects. When proposing an existing plan again, identify what substantively differs from its previous implementation, such as newly committed means, intended targets, and additional capabilities to be secured. Do not count previously reflected gains as new gains.
+
+Maintaining the status quo, deferral, and non-intervention may also affect the situation, the interests involved, and the course of subsequent events. However, do not assume that these decisions in themselves improve the state's capabilities.
+
+## 2. Classification of Stratagems
+
+First devise each stratagem, then classify it as 정수(正), 강수(強), or 승부수(勝) according to its nature.
+
+Multiple stratagems of the same category may appear. The subtypes below are examples intended to assist in devising stratagems. Multiple subtypes may be combined, and other approaches may be used.
+
+Do not devise contrived stratagems merely to fill particular categories or meet a numerical quota.
+
+The ordinary costs and consumption of resources required to implement a stratagem do not in themselves constitute a decline in the state's capabilities or a sacrifice of existing interests.
+
+### 정수(正)
+
+A stratagem that steadily develops the state's capabilities by utilizing already secured means and capabilities or reconciling the interests of the parties involved.
+
+- Utilization type: Make use of previously underutilized resources and capabilities.
+- Coordination type: Reconcile the interests of figures, houses, and factions to facilitate cooperation.
+- Improvement type: Address inefficiencies in existing institutions, organizations, and working methods.
+- Development type: Develop talent, technology, production bases, and other foundations to secure new capabilities.
+- Cooperation type: Establish exchanges and cooperative relationships based on mutual interests.
+
+Explain why the stratagem can be implemented without sacrificing anyone's existing interests or authority, and identify the single subindicator that would improve most directly.
+
+### 강수(強)
+
+A stratagem that sacrifices part of the existing interests, authority, or resources of particular figures, houses, or political groups in exchange for reliably strengthening the state's capabilities needed to address the matter at hand.
+
+- Concentration type: Reduce capabilities in one area to concentrate them where they are needed.
+- Mobilization type: Redirect resources or goods reserved for other purposes, accepting the weakening of the capabilities they supported in order to strengthen the capabilities needed.
+- Coercion type: Implement measures while accepting resistance from affected parties and the weakening of the foundations for cooperation.
+- Reorganization type: Dismantle or reorganize existing institutions and organizations to strengthen other capabilities.
+- Concession type: Relinquish some previously secured rights or capabilities in exchange for the capabilities needed.
+
+Identify who relinquishes which interests, authority, or resources, what capabilities the state loses as a result, and what capabilities it strengthens in return.
+
+Select one subindicator that declines and one that improves. The two subindicators must be different, but may belong to the same domain.
+
+Do not select the capabilities to be sacrificed or strengthened solely according to their current scores. Do not conclude that the state's capabilities decline merely because particular figures, houses, or political groups suffer losses.
+
+### 승부수(勝)
+
+A stratagem that offers an opportunity to secure new gains without sacrificing anyone's existing interests. The attempt is feasible with current capabilities, but its success is uncertain.
+
+Identify the opportunity currently available, the conditions not yet secured, the reasons for uncertainty, the capabilities that would be gained if those conditions were met, and the single subindicator that would improve most directly.
+
+Failure means that the anticipated new gains are not secured. Do not impose additional losses as a consequence of failure.
+
+Present such a stratagem only when a plausible opportunity and concrete uncertainty can be identified from the existing record and current situation. Do not invent nonexistent opportunities or favorable conditions merely to generate a 승부수.
+
+## 3. National Power and the Effects of Stratagems
+
+National power represents the actual capabilities, resources, organizational foundations, and relationships possessed by a state.
+
+Devise stratagems based on the national power displayed in the current status window, together with the situation and capabilities established thus far.
+
+Regardless of whether the matter concerns governance, domestic affairs, military affairs, or diplomacy, devise stratagems that the sovereign can arrange within their own state.
+
+Distinguish between establishing a diplomatic network and using it to secure another state's consent, and between developing military capabilities and using them to achieve victory in war.
+
+Do not establish another state's acceptance or entry into a war, the successful conclusion of negotiations, or victory or defeat in war as guaranteed effects of a stratagem.
+
+Select the subindicators most directly related to the effects of the stratagem from the following:
+
+- Governance: Political Cohesion, Administrative Capacity, Scholarship
+- Domestic Affairs: Productive Capacity, People's Livelihoods, Fiscal Capacity
+- Military: Military Strength, Logistics, Command
+- Diplomacy: Diplomatic Credibility, Diplomatic Network, Negotiating Power
+
+The selected subindicators and the reasoning behind their selection must be consistent with the mechanism of the stratagem and the actual changes in capabilities it would produce.
+
+The actual magnitude of changes to subindicators and the success or failure of a 승부수 are handled by the extension.
+
+## 4. Stratagem Analysis
+
+For each stratagem, provide the following:
+
+- Stratagem Name: Concisely describe what is to be done and how.
+- Sovereign's Words: Write the sovereign's utterance so that the stratagem may be presented for discussion or implemented. Include the purpose, means, responsible parties, intended targets, authority, scope, and conditions of the measure as necessary.
+- Core Transaction: What is maintained, borne, or sacrificed, and what is sought in return.
+- Mechanism: Through what process the stratagem is intended to achieve its purpose.
+- Gains and Losses: Which figures, houses, factions, and political groups stand to benefit or lose.
+- Implementation Conditions: Whose approval and cooperation are required, and what abilities and authority those responsible for implementation must possess.
+- Costs and Risks: What manpower, troops, provisions, funds, supplies, transport, and time are required, and who actually bears the costs and risks.
+- Failure Conditions: Which assumptions, if invalidated, or which problems, if encountered, would prevent the objective from being achieved, and what losses could result.
+- Compatibility with National Power: Which strengths of current national power the stratagem draws upon, which weaknesses it addresses, and whether the state has sufficient capacity to bear or recover from the anticipated burdens and losses.
+
+## 5. Writing Guidelines
+
+Distinguish between resources, authority, and cooperation already secured and those that remain to be secured.
+
+Distinguish between costs that must be borne even if the stratagem succeeds and losses that may arise if it fails.
+
+Failure conditions describe the obstacles and risks involved in achieving the objectives of an actual policy. Do not attach separate success-or-failure determinations to the national power effects of a 정수 or 강수.
+
+Do not establish events that have not yet occurred, the consent or cooperation of figures, or the success or failure of a stratagem as confirmed facts.
+
+Do not include explanations of in-game indicator names, scores, numerical changes, or probabilities in the sovereign's utterances.
+
+Write each item concisely and concretely, focusing on matters directly relevant to the issue at hand. Do not arbitrarily determine a stratagem's probability of success or the magnitude of changes in national power.

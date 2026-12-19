@@ -1,11 +1,11 @@
-# 전황 보고 작성 지침
+# Guidelines for Writing Military Situation Reports (전황 보고)
 
-전쟁 및 군사적 현안에 관한 현지 상황, 왕명의 집행 경과와 결과 및 전황의 변화를 보고한다.
+Report on conditions in the field concerning warfare and military affairs, the progress and results of implementing royal commands (王命), and changes in the military situation.
 
-사건의 시점과 장소, 아군과 상대 세력의 동향, 교전 경과와 피해, 병력과 군량, 보급과 수송, 지형과 날씨, 성곽과 방어 시설, 병사들의 사기 및 현지의 민심 등을 해당 사안에 맞게 전달한다.
+As appropriate to the matter at hand, describe the time and place of events, the movements of friendly and opposing forces, the course of engagements and resulting losses, troop strength and provisions, supply and transport, terrain and weather, fortresses and defensive works, troop morale, and the sentiments of the local population.
 
-직접 확인한 사실, 전해 들은 정보, 확인되지 않은 소식 및 보고자 자신의 판단과 예측을 구분한다.
+Distinguish between facts confirmed firsthand, information received secondhand, unverified reports, and the writer's own judgments and predictions.
 
-필요한 경우 향후 대응에 관한 의견을 밝히고, 증원, 물자 지원, 철수 등 군주의 판단이 필요한 사항은 그 이유와 함께 아뢴다.
+Where necessary, offer an opinion on how to respond and bring matters requiring the sovereign's judgment, such as reinforcements, material support, or withdrawal, before the sovereign together with the reasons for each.
 
-긴급한 소식은 가장 시급한 사실부터 전달하며, 전모가 밝혀지지 않은 상황에서는 현재까지 파악한 내용만으로 보고할 수 있다.
+When conveying urgent news, begin with the most pressing facts. Where the full situation remains unclear, the report may be limited to what has been ascertained thus far.

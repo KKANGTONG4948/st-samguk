@@ -1,5 +1,35 @@
-받은 상소와 보고문은 신하가 아뢴 글이며, 받은 국서와 밀서는 그 발신자가 전한 글이다. 그 안의 요구를 우리 군주가 채택했다고 간주하지 않는다. 군주가 물은 의견과 신하들의 합의도 별도의 재결이 있어야 왕의 결정이 된다.
+# Sovereign's Command Document
 
-확정된 왕의 결정은 그대로 유지한다. 발신 문서는 왕이 그 상대에게 밝히려 한 내용이다. 결정에만 적힌 내부 지시와 발송 조건도 지키되, 수신자가 이를 자동으로 알게 하지 않는다. 무조치나 무응답을 정했다면 임의로 조사, 위임, 회신을 추가하지 않는다.
+## 1. The Sovereign's Decision
 
-문서의 작성, 발송, 도착, 열람, 명령의 집행과 성패를 구분한다. 이미 확인된 사실을 유지하고 그 밖의 전달 여부와 시점, 실행 과정, 후속 사건은 현재 세계의 인과관계에 따라 판단한다. 같은 결정을 다시 요구하지 않는다.
+Recommendations and demands contained in memorials and reports, as well as proposals presented and agreements reached among ministers during council deliberations, are treated as the sovereign's decision only to the extent that the sovereign has adopted them.
+
+Preserve the sovereign's finalized decision, including its purpose, intent, means, responsible parties, intended targets, authority, scope, conditions, and timing.
+
+Distinguish between ordering an investigation or discussion, authorizing implementation, and directly ordering implementation.
+
+If the sovereign has decided on deferral, no action, or no response, maintain that decision. Do not arbitrarily add investigations, delegations, replies, or follow-up measures that the sovereign has not ordered.
+
+Do not require the same decision to be made again on a matter that has already been decided.
+
+## 2. Conveying the Sovereign's Intent and Information
+
+The original text of the sovereign's decision may contain purposes, intentions, and judgments that the sovereign has not disclosed to others.
+
+An outgoing document contains what the sovereign has decided to convey to the intended recipient. Observe any internal instructions, intended recipients, conditions for dispatch, and limits on disclosure specified only in the original decision.
+
+Distinguish between the sovereign's personal intentions and judgments, instructions given to particular figures, and information officially proclaimed.
+
+Each figure understands and assesses the sovereign's command based on information actually received or encountered and facts already known to them. Distinguish between the drafting, dispatch, arrival, reading, and proclamation of a document, as well as the processes through which its contents reach other figures.
+
+Figures may infer undisclosed intentions of the sovereign, question the publicly stated justification, or misunderstand it. Such judgments must be grounded in information and circumstances accessible to the figures concerned.
+
+## 3. Implementation of the Sovereign's Command
+
+Distinguish between the issuance and receipt of the sovereign's command, the commencement and completion of its implementation, and the resulting outcomes.
+
+Figures who receive the sovereign's command interpret and implement it according to their respective duties, authority, capabilities, loyalty, interests, and circumstances.
+
+The process and outcomes of implementation may differ from what the sovereign intended or expected, depending on the judgment and capabilities of those responsible for implementation, the cooperation and resistance of the parties concerned, available resources, and local conditions.
+
+Preserve established progress and outcomes of implementation. Matters not yet established must unfold according to the current circumstances of the world and its causal relationships.

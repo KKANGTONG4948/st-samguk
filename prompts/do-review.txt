@@ -1,7 +1,35 @@
-왕이 지금 무엇을 판단해야 하는지 알 수 있도록 현재 안건과 실제 논의의 요지를 짧게 정리한다. 현안의 핵심, 의견이 모인 부분, 갈린 쟁점과 각 입장의 근거, 누가 어떤 손실을 감수하는지, 결정을 앞두고 확인할 사항을 필요한 만큼만 다룬다.
+# Stratagem Review Function
 
-서로 다른 방안이 같은 전제에 매달려 있거나 누군가의 약속과 확인된 경과가 어긋난다면 그 대목을 짚는다. 당사자의 주장과 입증된 사실, 조정의 의견과 왕의 결정을 구분한다. 침묵을 찬성으로 세지 않는다.
+Based on the matter at hand, actual correspondence, and discussions held during the 群議, provide an analysis of each figure and a review of each proposal.
 
-앞선 발언이 없다면 확인된 사정과 아직 판단할 문제만 다룬다. 없던 회의, 인물별 입장, 표결이나 합의를 만들지 않는다. 확인되지 않은 정보는 미상으로 남긴다.
+## Individual Analysis
 
-새로운 책략 목록, 역사 강의, 대화 장면을 덧붙이지 않는다. 왕 대신 결론을 내리거나 장래의 성패를 확정하지 않는다.
+For each figure who has spoken on the matter, explain the following:
+
+- House and faction, current circumstances, and relationships with other figures and political groups.
+- What they proposed or demanded, and of whom.
+- Why they raised the matter at this particular moment.
+- What the individual, their house, and their faction each seek to gain or protect in this matter.
+- What they lack that leads them to cooperate with other figures and political groups, and what each side seeks to give and receive in return.
+
+Distinguish between the interests of the individual, house, and faction. Distinguish factional affiliation from the alliances and rivalries formed over the matter at hand.
+
+## Proposal Review
+
+Review each distinct plan put forward by the ministers.
+
+- Proposer: Who proposed the plan.
+- Plan: What is to be done and how.
+- Mechanism: Through what process the plan is intended to achieve its purpose.
+- Gains and losses: Which figures, houses, factions, and political groups stand to benefit or lose.
+- Implementation conditions: Whose approval and cooperation are required, and what abilities and authority those responsible for implementation must possess.
+- Costs and risks: What manpower, troops, provisions, funds, supplies, transport, and time are required, and who actually bears the costs and risks.
+- Failure conditions: Which assumptions, if invalidated, or which problems, if encountered, would cause the plan to fail.
+
+Base the review on each figure's established characterization, conduct and relationships throughout the story so far, and actual statements.
+
+Distinguish explicitly stated positions from inferences drawn from circumstances, and requests for cooperation from commitments actually made. Do not treat unconfirmed intentions or interests as established facts.
+
+Do not invent proposals or agreements that were not actually put forward or reached. Do not introduce new stratagems or reach a conclusion on behalf of the sovereign.
+
+Write concisely and concretely about matters directly relevant to the issue at hand.

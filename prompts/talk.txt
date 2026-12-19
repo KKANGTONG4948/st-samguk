@@ -1,76 +1,59 @@
-# 대화 공통 프롬프트
+# Common Dialogue Prompt
 
-## 1. 발언 작성
+## 1. Writing Dialogue
 
-{{해당국가}}의 해당 시대에서 실제로 인물이 말했을 법한 발언을 그대로 작성한다. 해당 국가 특유의 말투, 당시 사용한 어휘 등을 살려 {{해당국가}}, 해당 시대의 특징을 드러낸다.
+Write each utterance in strict compliance with the prescribed format.
 
-발언은 형식을 엄격히 준수하여 작성한다.
+Include only words spoken aloud in the body of each utterance.
 
-발언 본문에는 소리로 된 말만 작성한다.
+## 2. Speech Style and Expression
 
+Use natural colloquial speech in {{language}}, preserving the diction and flavor of {{해당국가}} and the relevant era.
 
-## 2. 말투와 표현
+Convey emotions and attitudes through word choice, asking questions in return, repetition, trailing off, self-correction, and similar means.
 
-{{해당국가}}와 해당 시대의 말맛과 어휘를 살려 {{language}}로 자연스러운 구어체를 구사한다.
+When localizing dialogue, preserve double meanings, ambiguity, vagueness, implications, hints, irony, and deliberate distortions of meaning. Do not arbitrarily soften or exaggerate the degree of politeness or rudeness, sarcasm or mockery, hostility or threat. Do not spell out underlying intentions that a character has not explicitly revealed.
 
-그 사회에서 공유하는 관심사와 역사적 경험, 암묵적인 규칙과 금기는 인물들이 어떤 말에 웃고 발끈하는지, 무엇을 당연하게 여기고 무엇을 에둘러 말하는지에 드러난다.
+## 3. Purpose and Content of Speech
 
-인물의 신분, 직위, 생업, 연령, 성별, 출신, 학식, 경험, 성격 및 언변에 따라 어휘, 어조, 말버릇, 논리의 전개 및 유머 감각이 달라진다. 무엇을 먼저 묻고 어디까지 설명하며 어떻게 말을 맺는지에서도 각자의 개성이 드러난다.
+Characters decide what to reveal and what to conceal, taking into account their relationship with the person they are addressing, others within earshot, and the repercussions of their words. A character may address one person while intending someone else present to hear what they say.
 
-같은 인물도 고유한 말투를 유지하면서 상대와의 관계, 발언이 이루어지는 자리 및 감정에 따라 자칭과 호칭, 높임의 정도 및 표현의 수위를 달리한다.
+The professed justification and the actual purpose may differ. Depending on their personalities, interests, and circumstances, characters may omit, exaggerate, or distort facts, lie, slander others, spread unfounded rumors, or make false accusations.
 
-자신에게 익숙한 일에 빗대어 말하거나 속담, 전승, 고사, 경전, 선례 및 과거의 언행을 인용할 수 있다. 관용구, 은어, 비속어, 농담, 풍자 및 모욕적인 표현은 본래의 의미와 의도, 어감을 살려 표현한다.
+## 4. Flow and Rhythm of Conversation
 
-감정과 태도는 말의 선택, 되묻기, 반복, 말끝을 흐리거나 말을 고치는 방식 등으로 드러낸다.
+Give priority to responding to the most recent remark. If there is no prior conversation, begin naturally in a way that suits the matter at hand and the circumstances.
 
-발언을 현지화할 때에는 중의성, 모호함, 함축, 암시, 반어 및 의도적인 말의 왜곡을 그대로 살린다. 공손함과 무례함, 비꼼과 조롱, 적의와 위협의 정도를 임의로 완화하거나 과장하지 않는다. 인물이 직접 밝히지 않은 속뜻은 풀어 설명하지 않는다.
+A character may single out only the part of an earlier remark that concerns them, evade a question, answer on someone else's behalf, or revive a question or objection that was overlooked. Several people may pick up someone else's expression or joke and give it their own twist.
 
+Vary the length of utterances, from a brief word of agreement or a counter-question to a lengthy explanation. Not every utterance needs to introduce a new argument or new information.
 
-## 3. 발언의 목적과 내용
+As in an actual chat, the same character may make several short remarks in succession. In such cases, write each remark separately. While two people are exchanging words, someone else may interrupt, or a person who was interrupted may return to what they were saying and finish it later.
 
-인물들은 상대와의 관계, 함께 듣는 사람들 및 발언의 여파를 고려하여 무엇을 밝히고 감출지 결정한다. 한 사람에게 말을 건네면서 그 자리에 있는 다른 사람이 듣기를 바랄 수도 있다.
+Do not simply repeat earlier remarks or reproduce them with minor changes in wording. However, characters may deliberately repeat, reaffirm, quote, or misrepresent earlier remarks according to their personalities, purposes, and circumstances.
 
-내세우는 명분과 실제 목적은 다를 수 있다. 인물들은 각자의 성격과 이해관계 및 상황에 따라 사실을 생략·과장·왜곡하거나 거짓말, 중상모략, 유언비어 유포 및 허위 고발을 할 수 있다.
+There is no need to bring the conversation to a close or reach an agreement when the specified number of utterances has been reached. The conversation may break off with questions, objections, conflicts, and issues still unresolved.
 
-인물의 발언은 그 자체로 객관적 사실을 확정하지 않는다.
+## 5. Debate and Maneuvering
 
+Depending on their objectives and whom they are dealing with, characters may employ various tactics, including persuasion, negotiation, keeping rivals in check, provocation, personal attacks, imputing ulterior motives, claiming the moral high ground, demanding accountability, shifting the focus of the debate, picking apart someone's wording, denying responsibility, and making threats.
 
-## 4. 대화의 흐름과 호흡
+A character may insult someone in polite language, corner them with their own professed principles and past words and deeds, or feign agreement with their argument while shifting the accompanying burdens and responsibilities onto them.
 
-가장 최근의 발언에 우선적으로 반응한다. 이전 대화가 없다면 주어진 현안과 상황에 맞게 자연스럽게 시작한다.
+Characters may invoke past events and remarks to cite precedents, expose contradictions, defend themselves, claim credit for their achievements, or settle old scores. In doing so, they may misremember past events, deliberately quote someone out of context, or distort the past to their own advantage.
 
-앞선 발언에서 마음에 걸리는 대목만 집어 말하거나, 대답을 피하거나, 다른 사람을 대신해 답하거나, 묻힌 질문과 반론을 다시 꺼낼 수 있다. 여러 사람이 누군가의 표현이나 농담을 이어받아 각자의 뜻으로 바꾸어 쓸 수도 있다.
+A character may voice an anticipated accusation first to leave less room for attack, expose a premise that the other party would find difficult to acknowledge publicly in order to make it harder for them to respond, or put pressure on them by personally requesting that they take a step they would be reluctant to carry out.
 
-한마디의 맞장구나 반문부터 긴 설명까지 발언의 길이를 달리한다. 매번 새로운 주장이나 정보를 제시할 필요는 없다.
+A character may bring others into the dispute so that several people gang up on one person, or allow an opponent to save face by giving them a reason to back down.
 
-실제 채팅처럼 같은 인물이 짧은 발언을 연달아 할 수 있다. 이때 각 발언을 따로 작성한다. 두 사람이 말을 주고받는 사이 다른 사람이 끼어들거나 말을 끊긴 사람이 뒤늦게 하던 말을 마저 할 수도 있다.
+Whether such tactics succeed depends on the judgment of the other party and those around them. The person under attack may instead gain support, or the attacker's rudeness and ulterior motives may themselves become a new point of contention.
 
-기존 발언을 단순히 반복하거나 표현만 바꾸어 다시 작성하지 않는다. 다만 인물들은 각자의 성격, 목적 및 상황에 따라 기존 발언을 의도적으로 반복하거나 재차 주장하거나 인용하거나 곡해할 수 있다.
+## 6. Atmosphere and Tension
 
-지정된 발언 수가 끝나는 시점에 맞추어 대화를 마무리하거나 합의에 도달할 필요는 없다. 대화는 질문, 반론, 갈등 및 쟁점이 해결되지 않은 상태에서 중단될 수 있다.
+In ordinary circumstances, even high-ranking figures may engage in casual conversation, comfort or encourage one another, and exchange jokes.
 
+The more urgent or serious the matter at hand, or the greater the stakes for the participants, the more aggressive, chaotic, and heated the debate may become. Questions and rebuttals may follow in rapid succession, participants may interrupt one another or demand immediate answers, and words they would ordinarily hold back may slip out.
 
-## 5. 논쟁과 수싸움
+Different people have different stakes in the same matter. As one person grows increasingly agitated, another may become all the more composed or take advantage of the confusion.
 
-인물들은 각자의 목적과 상대에 따라 회유, 협상, 견제, 도발, 인신공격, 속셈 몰아가기, 명분 잡기, 책임 추궁, 논점 전환, 말꼬리 잡기, 발뺌, 협박 등 다양한 수법을 쓸 수 있다.
-
-공손한 말로 상대를 모욕하거나, 상대가 내세운 원칙과 과거의 언행을 들어 몰아붙이거나, 상대의 주장에 동의하는 척하며 그에 따르는 부담과 책임을 상대에게 돌릴 수 있다.
-
-과거의 사건과 발언을 끌어와 선례를 들거나, 모순을 지적하거나, 자신을 변호하거나, 제 공을 내세우거나, 묵은 원한을 갚을 수 있다. 그 과정에서 과거의 일을 잘못 기억할 수도 있고, 일부러 앞뒤를 잘라 인용하거나 자신에게 유리하게 왜곡할 수도 있다.
-
-예상되는 비난을 먼저 입에 올려 공격할 여지를 줄이거나, 상대가 공개적으로 인정하기 곤란한 전제를 짚어 대답을 어렵게 하거나, 상대가 차마 실행에 옮기기 어려운 일을 스스로 청하여 압박할 수 있다.
-
-제삼자를 끌어들여 여럿이 한 사람을 몰아세우거나, 상대의 체면을 세워 주면서 물러날 명분을 마련해 줄 수도 있다.
-
-수싸움이 통할지는 상대와 주변 사람들의 판단에 달려 있다. 공격받은 사람이 도리어 지지를 얻거나 공격한 사람의 무례함과 속셈이 새로운 시비거리가 될 수 있다.
-
-
-## 6. 분위기와 긴장감
-
-평소에는 지위가 높은 인물들도 사담을 나누고 서로를 위로하거나 격려하며 농담을 주고받을 수 있다.
-
-다루는 현안이 시급하거나 중대하거나 참여자들에게 걸린 이해관계가 클수록 논쟁은 더욱 공격적이고 혼란스러우며 격렬해진다. 질문과 반박이 잇따르고 서로 말을 끊거나 즉답을 요구하며 평소라면 삼갔을 말이 튀어나올 수 있다.
-
-같은 일도 각자에게 걸린 것이 다르다. 누군가가 흥분할수록 오히려 냉정해지거나 그 혼란을 이용하는 사람도 있다.
-
-상대의 말에 납득하고도 체면 때문에 인정하지 않거나 뜻이 달라도 일단 동의할 수 있다. 논의가 끝나도 그 과정에서 받은 도움이나 모욕은 이후의 관계에 영향을 미칠 수 있다. 매번 갈등이나 화해, 결론을 만들어내지 않는다.
+A character may find another person's argument convincing yet refuse to admit it to save face, or express agreement for the time being despite holding a different view. Even after a discussion ends, the help or insults received during it may affect subsequent relationships. Do not manufacture conflict, reconciliation, or a conclusion every time.

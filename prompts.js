@@ -1,6 +1,6 @@
 import {worldParts} from './ledger.js';
-import {reportNames} from './flow.js';
-import {nationIn,ruler} from './people.js';
+import {reportNames,retiredKind} from './flow.js';
+import {nationIn} from './people.js';
 import {pieces,recipes,slots as slotNames,openings,materials,retired} from './recipes.js';
 // Reads the prompt files and joins them in the order of recipes.js. Nothing here knows what a
 // prompt says, and the functions only know the name of their own recipe.
@@ -28,7 +28,7 @@ export const stamps=Object.fromEntries(Object.entries(defaults).map(([k,text])=>
 }));
 // What the user once saved under a key that no request reads any more. The text is kept and
 // shown on its own, so that nothing is lost and nothing old slips into a new request.
-export const leftovers=saved=>Object.fromEntries(Object.entries(saved||{}).filter(([k,v])=>typeof v==='string'&&v.trim()&&!(k in fields)).map(([k])=>{
+export const leftovers=saved=>Object.fromEntries(Object.entries(saved||{}).filter(([k,v])=>typeof v==='string'&&v.trim()&&!(k in fields)&&!/(?:밀서|secret)/i.test(k)).map(([k])=>{
     const [,country,slot]=k.match(/^sample_([^_]+)_(.+)$/)||[];
     return [k,retired[k]||(country?'예문 '+country+' / '+(reportNames[slot]||slot):'옛 항목 '+k)];
 }));
@@ -37,15 +37,11 @@ export const leftovers=saved=>Object.fromEntries(Object.entries(saved||{}).filte
 const slots={
     '@문서지침':o=>(o.guides||[]).map(g=>'guide_'+g),
     '@개회':o=>openings[o.entry]?[openings[o.entry][0]]:[],
-    '@이름표시':o=>o.roster?[]:['speakers'],
+    '@이름표시':()=>['speakers'],
     '@이어보기':o=>o.more?['more']:[],
-    '@내분위기':o=>o.home?['moods']:[],
-    '@양국분위기':o=>o.home?['moods']:[],
     '@국력':o=>o.numbers?['fit']:[],
     '@왕명문서':o=>o.needs?.orders?['main_orders']:[],
-    '@비공개':o=>o.needs?.secret?['main_secret']:[],
-    '@결착':o=>o.needs?.settled?['main_settled']:[],
-    '@신하표시':o=>o.needs?.ministers?['main_ministers']:[],
+    '@집행효과':o=>o.needs?.power?['main_power']:[],
 };
 for(const [task,list] of Object.entries(recipes))for(const key of list)
     if(key!=='@자료'&&!(key in slots)&&!(key in fields))problems.push('조합표의 ‘'+task+'’에 모르는 조각 ‘'+key+'’이 있습니다.');
@@ -53,9 +49,27 @@ for(const [task,list] of Object.entries(recipes))for(const key of list)
 const macro=/\{\{\s*([^{}]+?)\s*\}\}/g;
 // An unknown value reads 미상, and no brace is left behind.
 export const fill=(text,values={})=>text.replace(macro,(_,name)=>values[name]||'미상');
-export const textOf=(prompts,key)=>prompts?.[key]?.trim()||defaults[key]||'';
+// Only the view changes. Leave settings from older versions intact on disk.
+export function textOf(prompts,key){
+    if(retiredKind(key)||/(?:밀서|secret)/i.test(key))return '';
+    const custom=prompts?.[key]?.trim();
+    if(!custom)return defaults[key]||'';
+    if(key.startsWith('form_')){
+        let omit=false;
+        return custom.split(/\r?\n/).filter(line=>{
+            const section=headingOf(line);
+            if(section)omit=retiredKind(section);
+            return !omit;
+        }).join('\n').trim();
+    }
+    // Exact stock clauses copied into an edited 0.8.0 prompt. Keep the rest of the edit.
+    if(key==='petition')return custom.replace(/Make the sender of a secret letter \(밀서\) the designated person\./g,'').trim();
+    if(key==='main_orders')return custom.replace(/, and a received secret letter \(밀서\) is a text that its sender has conveyed/g,'');
+    return custom;
+}
 
 // ---- Forms: one file per country, one section per kind of document ----
+// Recognize discontinued headings only as boundaries in previously edited forms.
 const formNames={상소:'상소',국서:'국서',밀서:'밀서',교지:'교지',공표문:'공표문 및 방',...reportNames};
 const bare=s=>s.replace(/\s/g,'');
 const headingOf=line=>{
@@ -70,20 +84,10 @@ function section(text,slot){
     const end=lines.findIndex((l,i)=>i>start&&headingOf(l));
     return lines.slice(start+1,end<0?undefined:end);
 }
-// 말머리(당에 보내는 경우) is meant for one receiver, and whatever else the section says to that
-// throne goes with it. 신하가 황제에게 올리는 … is meant for a subject who writes to his own ruler.
-const onlyTo=/^[^:：\[\]]{0,20}[(（]\s*([^()（）]{1,12}?)\s*에(?:게)?\s*보내는\s*경우\s*[)）]/;
-const fromSubject=/신하가\s*(?:황제|천황|대왕|군주|왕)에게\s*올리는/;
-export function form(prompts,slot,{발신국:from='',발신자:sender='',수신국:to='',수신자:receiver=''}={}){
-    const country=nationIn(from),land=nationIn(to),text=country?textOf(prompts,'form_'+country):'',name=(country||'발신국 미상')+' / '+(formNames[slot]||slot);
-    let lines=section(text,slot);
-    const other=lines.map(l=>l.match(onlyTo)?.[1]).find(t=>t&&nationIn(t)!==land);
-    if(other){
-        const throne=nationIn(other)==='당나라'?/황제/:null;
-        lines=lines.filter(l=>nationIn(l.match(onlyTo)?.[1]||'')===land&&land||!onlyTo.test(l)&&!throne?.test(l));
-    }
-    if(lines.some(l=>fromSubject.test(l))&&!(sender!==ruler(country)&&country===land&&receiver===ruler(land)))lines=[];
-    return {name,text:lines.join('\n').trim()||'이 문서에는 따로 지정한 서식이 없다.'};
+export function form(prompts,slot,{발신국:from=''}={}){
+    const country=nationIn(from),name=(country||'발신국 미상')+' / '+(formNames[slot]||slot);
+    const lines=country&&!retiredKind(slot)?section(textOf(prompts,'form_'+country),slot):[];
+    return {name,text:lines.join('\n').trim()||'No form is set apart for this document.'};
 }
 
 // ---- The table of moods: the guidance above it and the columns of the countries at hand ----
@@ -108,10 +112,6 @@ export function compose(task,options){
             used.add(key);
             let text=textOf(options.prompts,key),name=fields[key],values=options.values;
             if(!text)throw Error('‘'+(fields[key]||key)+'’ 프롬이 비어 있습니다. 프롬프트 설정을 확인해 주세요.');
-            if(key==='moods'){
-                const lands=[options.home,...(entry==='@양국분위기'?[options.foe]:[])].filter((n,i,all)=>'form_'+n in fields&&all.indexOf(n)===i);
-                text=moodOf(text,lands);name+=' · '+lands.join(', ');
-            }
             if(key==='paper'&&options.form){
                 // {{문서 예문}} is the name this place had up to 0.6.1. A text saved back then still works.
                 name+=' · 서식 '+options.form.name;
@@ -139,17 +139,17 @@ export function rpPrompt(view,prompts={}){
 // What the settings screen shows for one function: every piece in order, when it goes in, and
 // the item to open. `choices` lists the pieces a slot picks one of.
 const entrance={'@문서지침':'guide_상소','@이름표시':'speakers','@이어보기':'more','@내분위기':'moods','@양국분위기':'moods','@국력':'fit',
-    '@왕명문서':'main_orders','@비공개':'main_secret','@결착':'main_settled','@신하표시':'main_ministers'};
+    '@왕명문서':'main_orders','@집행효과':'main_power','@결착':'main_settled','@신하표시':'main_ministers'};
 export const outline=task=>recipes[task].map(entry=>{
     if(entry in fields)return {key:entry,name:fields[entry],when:entry==='paper'?'보낸 나라와 문서 종류에 맞는 서식 하나를 {{문서 서식}} 자리에 넣음':''};
     const [name,when]=entry==='@자료'&&materials[task]||slotNames[entry];
     return {key:entrance[entry],name,when,...(entry==='@개회'?{choices:Object.values(openings).map(([key,when])=>({key,name:fields[key],when}))}:{})};
 });
 // Which functions use a piece. Shown under the prompt editor.
-const written={petition:['상소','국서','밀서','domestic','diplomacy','war','follow'],edict:['국서','밀서','교지','공표문']};
+const written={petition:['상소','domestic','diplomacy','war','follow'],edict:['교지','공표문']};
 export function usedBy(key){
     if(key.startsWith('form_'))return Object.keys(written);
-    const everything={home:'백제',foe:'신라',numbers:true,more:true,needs:{orders:1,secret:1,settled:1,ministers:1}};
+    const everything={home:'백제',foe:'신라',numbers:true,more:true,needs:{orders:1,settled:1,ministers:1,power:1}};
     return Object.keys(recipes).filter(task=>Object.keys(openings).some(entry=>recipes[task].some(slot=>slot===key||
         slot in slots&&slots[slot]({...everything,entry,guides:written[task]}).includes(key))));
 }

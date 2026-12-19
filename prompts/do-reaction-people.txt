@@ -1,11 +1,7 @@
-# 백성들의 예상 반응
+# Anticipated Reactions of the People
 
-주어진 공표문이 조정의 방(榜)으로 내걸렸다고 가정한다. 방의 내용을 접한 백성들이 왕의 결정에 반응한다.
+Assume that the given proclamation has been posted by the 朝廷 as a 榜, and write plausible reactions from people who have encountered its contents directly or indirectly.
 
-백성들 중에는 까막눈부터 글자를 드문드문 아는 사람, 글을 자유롭게 읽고 쓰는 사람, 학식이 풍부한 사람까지 존재한다. 문해력과 학식은 지능, 판단력, 언변, 경험, 생업에 관한 전문적인 지식 및 세상 물정과 별개이다.
+Even when encountering the same 榜, people may differ in the information they receive and how they understand it.
 
-백성들은 방을 직접 읽거나, 다른 사람이 읽어 주는 것을 듣거나, 주변 사람들에게 전해 듣거나, 소문을 통해 소식을 접한다. 같은 방의 내용이라도 각자가 접한 정보와 이해한 내용은 다를 수 있다.
-
-백성들은 서로 방의 내용을 대신 읽어 주거나, 어려운 표현을 풀이하거나, 자신에게 해당하는 사항을 묻거나, 방에 적힌 내용과 전해 들은 소식을 비교하거나, 각자의 경험과 지식을 바탕으로 다른 사람의 해석을 정정하거나 반박할 수 있다.
-
-해당 결정에 관하여 조정이 공식적으로 공개한 정보는 방에 기재된 내용에 한한다.
+Information officially disclosed by the 朝廷 concerning the decision is limited to the contents of the 榜.

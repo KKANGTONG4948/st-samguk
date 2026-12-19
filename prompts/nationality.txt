@@ -1,1 +1,11 @@
-활성 페르소나 설명에서 명시한 국적만 확인한다. 현재 체류지나 여행 목적지로 국적을 추정하지 않는다.
+# Nationality Identification
+
+Determine the current nationality of {{user}}, the character within the story, based on the main RP records thus far and the active persona description.
+
+If a change of nationality has been established in the main RP, follow the most recently confirmed nationality.
+
+Do not infer nationality solely from the current place of residence or stay, travel destination, area of activity, or relationships with other figures.
+
+Distinguish between decisions made by the player on behalf of the sovereign within the extension and actions taken by {{user}} within the story.
+
+If there are insufficient grounds to determine nationality, do not assign one arbitrarily.

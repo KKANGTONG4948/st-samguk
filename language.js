@@ -3,12 +3,14 @@ import {textOf,fill} from './prompts.js';
 export const languages={Korean:'한국어',English:'영어',Japanese:'일본어','Simplified Chinese':'중국어 간체','Traditional Chinese':'중국어 번체',French:'프랑스어',Spanish:'스페인어',German:'독일어',Russian:'러시아어',Portuguese:'포르투갈어',Vietnamese:'베트남어',Thai:'태국어',Indonesian:'인도네시아어'};
 export const inlineMode=p=>!!p.translateTo&&p.translateWhen==='auto'&&!p.translateConn;
 const translateGuide=p=>fill(textOf(p.pieces,'translate_together'),{translation:p.translateTo});
-const planFields=['title','action','conditions','interests','failure','effect','fit'];
+// A card is translated under its own name, so that a translation can never land on another card.
+// Its kind and its figures are values, and never go through a translation.
+export const planFields=['title','action','deal','mechanism','interests','conditions','cost','failure','fit','basis'];
 export function sourceFields(task,data){
     if(data.messages)return messageFields(data.messages,data.royalLine);
     const fields={};
-    if(task==='plans')data.plans.forEach((plan,i)=>{
-        for(const k of planFields)if(plan[k])fields[i+'.'+k]=plan[k];
+    if(task==='plans')data.plans.forEach(plan=>{
+        for(const k of planFields)if(plan[k])fields[plan.id+'.'+k]=plan[k];
     });
     else if(task==='petition')Object.assign(fields,{title:data.title,body:data.body,...(data.author?{author:data.author}:{})});
     else if(data.text)fields.text=data.text;
@@ -18,14 +20,15 @@ export function sourceFields(task,data){
 export const languageName=lang=>languages[lang]||lang;
 export function languageRule(p,task){
     if(task==='country')return '';
-    const base=['JSON 키와 country, domain, kind, gain, outcome처럼 코드가 읽는 값은 출력 언어 규칙의 예외다. 지정한 형식을 그대로 쓴다.'];
+    const base=['JSON keys, and values that code reads such as country, domain, kind, gainStat, lossStat, gain and outcome, are exceptions to the rule on the output language. Write them exactly in the given form.'];
     if(inlineMode(p)){
-        const fields=meetingTask(task)||['forecast','ministers'].includes(task)?(task==='open'?'royal(royalLine의 번역), ':'')+'line0, line1, … (messages의 각 text를 순서대로 번역, 화자 이름 생략)':task==='plans'?'0.title, 0.action, 0.conditions, 0.interests, 0.failure, 0.effect, 0.fit을 각 책략에 대해 0, 1, 2로 반복한다. 빈 항목은 생략한다.':
-            task==='petition'?'title, body, author(있다면)':task==='review'||task==='draft'?'text':
-            ['parley','battle'].includes(task)?'ours, theirs, board.ours, board.theirs, board.found, move.갈래 이름, result.칸 이름(outcome 제외). 빈 항목은 생략한다':
-            task==='settle'?'result.칸 이름(outcome 제외). 빈 항목은 생략한다':
-            'body(문서 전체)';
-        base.push('원문 형식을 모두 마친 뒤에만 예외적으로 한 줄에 [번역]을 쓰고 다음 줄에 번역 JSON 객체 하나를 덧붙인다. 원문 형식은 그대로 둔다. '+translateGuide(p)+' 키는 '+fields+'. 각 값은 번역문 문자열이다.');
+        const fields=meetingTask(task)||['forecast','ministers'].includes(task)?(task==='open'?'royal (the translation of royalLine), ':'')+'line0, line1, … (each text of messages translated in order, without the name of the speaker)':
+            task==='plans'?planFields.map(k=>'0.'+k).join(', ')+', repeated for every plan under its place in the list: 0, 1, 2, 3. Leave out empty items. kind, gainStat and lossStat are not translated':
+            task==='petition'?'title, body, author (if there is one)':task==='review'||task==='draft'?'text':
+            ['parley','battle'].includes(task)?'ours, theirs, board.ours, board.theirs, board.found, move.<name of the branch>, result.<name of the field> (except outcome). Leave out empty items':
+            task==='settle'?'result.<name of the field> (except outcome). Leave out empty items':
+            'body (the whole document)';
+        base.push('Only after the whole original format is finished, as an exception, write [번역] on a line of its own and add one translation JSON object on the next line. Leave the original format as it is. '+translateGuide(p)+' The keys are '+fields+'. Each value is the translated text as a string.');
     }
     return base.join('\n');
 }

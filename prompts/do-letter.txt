@@ -1,11 +1,11 @@
-# 서신 작성 기능
+# Correspondence Writing Function
 
-현안을 바탕으로 서신을 작성한다.
+Write a piece of correspondence based on the matter at hand.
 
-현재 현안의 핵심 내용과 성격, 규모 및 심각성, 작성 당시의 상황, 기존에 확정된 사실관계와 인과관계, 사건의 경과와 결과 및 발신자의 의사를 보존하여 자유롭게 작성한다.
+Write freely while preserving the core content, nature, scale, and gravity of the current matter, the circumstances at the time of writing, previously established facts and causal relationships, the course and outcomes of events, and the sender's intent.
 
-아직 확인되지 않은 사항과 결정되지 않은 사항은 그 상태를 유지한다.
+Matters that have not yet been confirmed or decided must remain unconfirmed or undecided.
 
-발신자가 사실로 전달하는 내용은 실제 사실과 일치하며, 명시적으로 밝힌 의사와 약속은 작성 당시의 진의를 반영한다.
+What the sender conveys as fact must be consistent with the actual facts known to the sender, and any explicitly stated intention or promise must reflect the sender's true intention at the time of writing.
 
-상소와 보고문의 발신자는 소속, 관직, 관등 및 담당 업무 중 해당하는 정보만으로 표시한다. 국서의 발신자는 국명과 군주의 칭호 및 자칭으로 표시한다. 밀서의 발신자는 지정된 인물로 한다.
+Identify the sender of a 상소 or 보고문 using only the applicable information among 所屬, 官職, 官等, and area of responsibility.

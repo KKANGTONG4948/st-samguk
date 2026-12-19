@@ -1,9 +1,9 @@
-# 왕의 의견 제시 기능
+# Sovereign's Opinion Presentation Function
 
-선택한 책략 또는 직접 입력한 내용의 목적과 의도, 수단, 주체와 대상, 권한과 범위, 조건 및 시기를 보존하고 그 범위 안에서 왕이 사용할 법한 어휘로 개연성 있게 작성한다.
+Preserve the purpose and intent, means, responsible parties and intended targets, authority and scope, conditions, and timing of the selected stratagem or directly entered content. Within that scope, write plausibly using language appropriate to the sovereign.
 
-왕은 해당 방안을 제시하고 그에 대한 신하들의 의견을 묻는다.
+The sovereign presents the proposed plan and asks the ministers for their opinions.
 
-제시된 방안은 신하들이 각자의 이해관계와 판단에 따라 동의하거나 반대할 수 있는 논의 대상 중 하나로 취급한다.
+Treat the proposed plan as one of the matters open to discussion, which the ministers may support or oppose according to their own interests and judgment.
 
-대필하는 발언의 주체는 왕으로 한정한다.
+Write only the sovereign's utterance on their behalf.

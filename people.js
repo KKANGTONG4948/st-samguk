@@ -2,8 +2,7 @@ import {isHanja,readsAs,readName} from './hanja.js';
 // Who may appear by name. Nobody is listed here: people come from the world info that is really
 // active. It speaks of them in two ways, and each gives a right of its own.
 // A character sheet is an entry titled "# 이름" whose opening lines name one country, for example
-// "Goguryeo | Dongbu Daein" or "General of Baekje". Only a sheet lets someone write or receive a
-// secret letter and carry an office that one man holds at a time.
+// "Goguryeo | Dongbu Daein" or "General of Baekje". A sheet also identifies unique offices.
 // A council roster has "## 나라", "[파벌]" and "이름 | 성격" lines. It says who may speak in council.
 const nations={
     고구려:['고구려','Goguryeo','Koguryo','高句麗','高句丽'],
@@ -51,25 +50,33 @@ function namesOf(raw){
     return [text.replace(/\s*[(（].*$/,''),...inside.split(/[,，/·]/)].map(s=>s.trim()).filter(Boolean)
         .map(s=>/[a-z]/i.test(s)?s:s.split(/\s+/).at(-1)).filter(s=>Array.from(s).length>1);
 }
-function seatsIn(entry){
-    const lines=String(entry?.content||'').split(/\r?\n/).map(s=>s.trim()),title=String(entry?.comment||'')+' '+(lines.find(Boolean)||'');
-    const only=nationsIn(title),whole=only.length===1?only[0]:'',rows=[];
-    let country=whole,faction='',factions=0;
-    for(const line of lines){
-        const heading=line.match(/^(#+)\s*(.+?)\s*#*$/),group=line.match(/^[\[［]([^\[\]［］]+)[\]］]$/);
-        if(heading){
-            const land=nationIn(heading[2].replace(/\s*[(（].*$/,''));
-            if(land){country=land;faction=''}else if(heading[1].length<3){country=whole;faction=''}else faction=heading[2];
-        }else if(group){faction=group[1].trim();if(/[派파]$|faction/i.test(faction))factions++}
-        else{
-            const row=line.match(/^(?:[-*•]\s*)?([^|｜:：<>{}◆]{2,40}?)\s*[|｜]\s*([^|｜]+)$/),names=row&&country?namesOf(row[1]):[];
-            if(names.length)rows.push({country,faction,names,traits:row[2].trim()});
+const known=v=>v.trim()==='—'?'':v.replace(/[†‡*]/g,'').trim();
+export function seatsIn(entry){
+    if(entry?.disable||entry?.enabled===false)return [];
+    const lines=String(entry?.content||'').split(/\r?\n/).map(v=>v.trim()),first=lines.find(Boolean);
+    const country=nationIn(first?.match(/^#+\s*([^\s·]+)/)?.[1]);
+    const start=lines.findIndex(v=>/^#+\s*(?:[\d.]+\s*)?Houses and Council Members/i.test(v));
+    if(!country||start<0)return [];
+    const cells=v=>v.replace(/^\||\|$/g,'').split('|').map(known);
+    const heading=lines.findIndex((v,i)=>i>start&&cells(v).includes('Council members'));
+    if(heading<0)return [];
+    const keys=cells(lines[heading]),out=[];
+    for(const line of lines.slice(heading+1)){
+        if(/^#/.test(line))break;
+        const values=cells(line);
+        if(values.length!==keys.length)continue;
+        const get=k=>values[keys.indexOf(k)]||'';
+        const [group,...exceptions]=get('Initial faction').split(/,\s*/);
+        for(const name of get('Council members').split(/,\s*/).map(known).filter(Boolean)){
+            const faction=known(exceptions.find(v=>v.startsWith(name+' with '))?.slice(name.length+6)||group);
+            const parts=get('Council personalities').split(/\s*\/\s*/);
+            const t=parts.find(v=>v.startsWith(name+' '))||(parts.length===1?parts[0]:'');
+            const traits=/individual character sheet/i.test(t)?'':known(t.startsWith(name+' — ')?t.slice(name.length+3):t);
+            out.push({country,house:get('House'),faction,names:[name],traits});
         }
     }
-    const told=/군의|인물|명단|신하|council|roster|ministers?\b|courtiers?\b|personalit/i.test(title);
-    return rows.length>1&&(factions||told)?rows:[];
+    return out;
 }
-// Everybody on the active rosters, whichever entry or entries they are written in.
 export const rosterFrom=entries=>[...entries||[]].flatMap(seatsIn);
 // The same man written in Chinese characters and in Hangul, or twice alike.
 export function sameName(a,b){
@@ -86,14 +93,14 @@ export function sameName(a,b){
 // everywhere. An active sheet of the same person gives that name and its other spellings.
 export function seats(roster,sheets,country,{persona='',korean=true}={}){
     const out=[];
-    for(const {names,faction,traits} of (roster||[]).filter(r=>r.country===country)){
+    for(const {names,faction,house,traits} of (roster||[]).filter(r=>r.country===country)){
         const sheet=sheets.find(p=>p.country===country&&[p.name,...p.aliases].some(n=>names.some(m=>sameName(m,n))));
         const hanja=names.find(n=>[...n].every(isHanja))||'',known=names.find(n=>/^[가-힣\s]+$/.test(n));
         const name=sheet?.name||(korean?known||hanja&&readName(hanja):hanja||known)||names[0];
         const all=[...new Set([name,...names,...(sheet?[sheet.name,...sheet.aliases]:[])])];
         // The king and the persona are never ministers.
         if(sheet?.ruler||persona&&all.some(n=>sameName(n,persona))||out.some(p=>p.name===name))continue;
-        out.push({name,hanja,names:all,faction,traits,sheet:sheet||null});
+        out.push({name,hanja,names:all,country,house,faction,traits,sheet:sheet||null});
     }
     return out;
 }
@@ -112,23 +119,6 @@ export function nationIn(text){
     return Object.keys(nations).find(n=>nations[n].some(a=>plain(a)===bare))||'';
 }
 export const ruler=country=>country?country+(country==='당나라'?' 황제':' 왕'):'';
-// Who may write or receive a secret letter: a person with an active sheet, or a ruler.
-// The home ruler is the player's side, and an envoy or an unnamed man is nobody in particular.
-export function correspondent(text,sheets,home){
-    const known=personIn(text,sheets),king=country=>country&&country!==home?{from:ruler(country),fromCountry:country}:null;
-    if(known)return known.ruler?king(known.country):{from:known.name,fromCountry:known.country};
-    if(/(?:조정|사신|관리|court|envoy)\s*$/i.test(text))return null;
-    return king(nationIn(text)||(new RegExp('(?:'+throne+'|태종|고조)$','i').test(text.trim())?Object.keys(inText).find(n=>inText[n].test(text)):''));
-}
-export function correspondents(sheets,home){
-    // A throne is addressed by its title, whether or not its holder has a sheet.
-    const kings=Object.keys(nations).filter(n=>n!==home).map(n=>{
-        const p=sheets.find(p=>p.ruler&&p.country===n);
-        return {to:ruler(n),toCountry:n,label:ruler(n)+(p?' ('+p.name+')':'')};
-    });
-    const known=sheets.filter(p=>!p.ruler).map(p=>({to:p.name,toCountry:p.country,label:p.name+' ('+p.country+')'}));
-    return [...kings,...known];
-}
 // Ministers who may speak under their own name in this request.
 export const courtiers=(sheets,country,persona='')=>sheets.filter(p=>p.country===country&&!p.ruler&&!(persona&&alias(p,persona)));
 
@@ -156,10 +146,10 @@ export function casting(speaker,{sheets,home,persona='',evidence='',court=[],tak
     if(court.length){
         const seat=seatOf(speaker,court);
         // Whoever already spoke about this matter without a name goes on as before.
-        if(!seat)return taken.includes(speaker.trim())&&stems.includes(markOf(speaker))?{speaker:speaker.trim()}:null;
+        if(!seat)return null;
         const title=speaker.replace(/\s*[(（][^()（）]*[)）]/g,'').split(/\s+/).filter(w=>!seat.names.some(n=>sameName(n,w)||plain(n).includes(plain(w)))).join(' ').trim();
         const proven=title&&seat.sheet&&holds(seat.sheet,[title,...(office(title)||[])],evidence);
-        return {speaker:proven?title+' '+seat.name:seat.name,name:seat.name};
+        return {speaker:seat.name,name:seat.name,house:seat.house,faction:seat.faction,country:seat.country};
     }
     const known=personIn(speaker,sheets),post=office(speaker);
     if(known){

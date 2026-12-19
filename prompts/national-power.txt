@@ -1,1 +1,7 @@
-비용과 지출 여력에는 국고·세수, 귀족 및 지방 세력과의 공조에는 정치적 결속을 참고한다. 전력과 지휘력은 군사 영역에서, 신뢰도·외교망·교섭력은 대외 관계에서만 사용한다. 주민의 순응이나 일반 행정 능력을 군사 수치로 환산하지 않는다. 비용을 교섭력이나 군량으로 설명하지 않는다. 직접 관련된 지표 한두 개만 고르고 금액이 없으면 비용을 얼마까지 감당할지 단정하지 않는다. 관련 지표가 없으면 근거가 부족하다고 밝힌다.
+# Assessment of Compatibility with National Power
+
+Assess whether implementation conditions are met and the extent of costs and risks based on the currently confirmed national power subindicators of {{해당국가}} that are directly relevant to the matter at hand and each proposed course of action.
+
+Based on confirmed information, estimate the manpower, supplies, funds, and time required to implement each course of action, and assess the extent to which the state's current capabilities can accommodate these requirements.
+
+Where information is insufficient, specify which aspects lack sufficient grounds for assessment.

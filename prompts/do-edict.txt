@@ -1,7 +1,7 @@
-# 왕의 문서 발신 기능
+# Sovereign's Document Dispatch Function
 
-왕이 최종적으로 결정한 내용을 바탕으로 해당 문서의 형식에 맞게 작성한다.
+Write the document based on the sovereign's final decision, following the format appropriate to the document type.
 
-왕이 최종적으로 결정한 내용의 목적과 의도, 수단, 주체와 대상, 권한과 범위, 조건 및 시기를 보존한다.
+Preserve the purpose and intent, means, responsible parties and intended targets, authority and scope, conditions, and timing of the sovereign's final decision.
 
-왕이 수신자에게 전달하기로 한 내용만을 빠짐없이 반영하고 주어진 의도의 범위에서 개연성 있게 작성한다.
+Include all and only the content that the sovereign has decided to convey to the recipient, and write plausibly within the scope of the stated intent.
