@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {parseAnswer} from './council.js';
 import {linkOf,settle} from './power.js';
-import {sourceFields} from './language.js';
+import {sourceFields,displayMailTitle} from './language.js';
 import {labelKo,familyMark,factionColor,storageKey,remember,restore,forget} from './court-ui.js';
 
 const home='고구려';
@@ -57,3 +57,27 @@ assert.notEqual(storageKey('chat',s),s.storage);
 forget(s);restore(s);
 assert.equal(s.plans,undefined);
 console.log('PASS — strategy cards, review, effects, translations, affiliations and cache');
+
+// The recipient, subject and original event must agree before using display_text.
+const mail={id:7,uid:7,event:'DOMESTIC',kind:'상소',title:'Repair the canal'};
+const incoming='Story\n[EVENT:DOMESTIC]\n[SGK:MAIL|NEW|상소|Repair the canal|Before spring]\n<choices>\n...\n</choices>';
+const translated=incoming.replace('Repair the canal','수로 보수');
+const subject=(display,tr,mode='replace',m=mail)=>displayMailTitle(m,
+    {mes:incoming,extra:{display_text:display}},tr,{language:'English',translateTo:'Korean',trDisplay:mode});
+const stored={target:'Korean',values:{title:'수로 정비'}};
+assert.equal(subject(''),mail.title);
+assert.equal(subject(translated),'수로 보수');
+assert.equal(subject(translated.replaceAll('|',' ｜ ')),'수로 보수');
+assert.equal(subject(translated,stored),'수로 정비');
+assert.equal(subject(translated,stored,'source'),mail.title);
+assert.equal(subject(translated,stored,'both'),mail.title+'\n\n수로 정비');
+assert.equal(subject(translated,{...stored,target:'Japanese'}),'수로 보수');
+assert.equal(subject('',null,'replace',{...mail,displayTitle:{language:'Korean',text:'수로 공사'}}),'수로 공사');
+for(const wrong of [translated.replace('NEW','9'),translated.replace('DOMESTIC','WAR'),
+    translated.replace('상소','보고문'),translated.replace('수로 보수','<b>수로</b>'),
+    translated.replace('[SGK:MAIL','[SGK:MAIL|NEW|상소|중복|오늘]\n[SGK:MAIL')]){
+    assert.equal(subject(wrong),mail.title);
+}
+assert.equal(subject(translated,null,'replace',{...mail,kind:'제안'}),mail.title);
+assert.equal(mail.title,'Repair the canal');
+console.log('PASS — original and translated mail titles, display modes and unrelated signals');

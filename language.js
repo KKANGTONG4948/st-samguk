@@ -1,5 +1,6 @@
 import {messageFields,meetingTask} from './flow.js';
 import {textOf,fill} from './prompts.js';
+import {controlZone} from './affairs.js';
 export const languages={Korean:'한국어',English:'영어',Japanese:'일본어','Simplified Chinese':'중국어 간체','Traditional Chinese':'중국어 번체',French:'프랑스어',Spanish:'스페인어',German:'독일어',Russian:'러시아어',Portuguese:'포르투갈어',Vietnamese:'베트남어',Thai:'태국어',Indonesian:'인도네시아어'};
 export const inlineMode=p=>!!p.translateTo&&p.translateWhen==='auto'&&!p.translateConn;
 const translateGuide=p=>fill(textOf(p.pieces,'translate_together'),{translation:p.translateTo});
@@ -85,4 +86,27 @@ export function parseItems(raw,keys,fields){
 export function renderText(original,translated,mode){
     if(!translated||translated===original||mode==='source')return original;
     return mode==='both'?original+'\n\n'+translated:translated;
+}
+
+// Interpres can finish after the notice opens. Its copy is for display only.
+// Never use translated control lines for receiving mail or identifying a case.
+function interpresTitle(m,msg){
+    const display=msg?.extra?.display_text;
+    if(!display||typeof display!=='string'||msg.is_user||msg.is_system)return '';
+    const original=controlZone(msg.mes).pair;
+    if(!original||original.title!==m.title||original.kind!==m.kind||original.event!==m.event)return '';
+    if(original.id==='NEW'?m.id!==m.uid:Number(original.id)!==m.id)return '';
+    const translated=controlZone(display.replace(/^[ \t]*[\[［][ \t]*(?:EVENT|SGK)[^\r\n]*$/gmi,
+        line=>line.replaceAll('［','[').replaceAll('］',']').replaceAll('：',':')
+            .replace(/[ \t]*[|｜][ \t]*/g,'|'))).pair;
+    if(!translated||translated.id!==original.id||translated.kind!==original.kind||
+        translated.event!==original.event||/[<>{}]/.test(translated.title))return '';
+    return translated.title!==m.title?translated.title:'';
+}
+export function displayMailTitle(m,msg,tr,p){
+    if(p.trDisplay==='source'||!['상소','보고문'].includes(m.kind))return m.title;
+    const stored=p.translateTo&&tr?.target===p.translateTo&&tr.values?.title;
+    const generated=m.displayTitle?.language===(p.translateTo||p.language)&&m.displayTitle?.text;
+    const title=(stored&&stored!==m.title&&stored)||interpresTitle(m,msg)||generated;
+    return renderText(m.title,title,p.trDisplay);
 }

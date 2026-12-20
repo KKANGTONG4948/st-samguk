@@ -1,6 +1,6 @@
 import {routes,category,mailTitle,mailSeal,forms,formsFor,firstDecision,simKind,retiredKind,orderName,meetingTask,thread,describe,suggestion,linesOf,messageFields,summons} from './flow.js';
 import * as host from '../../../../script.js';
-import {sourceFields,renderText,inlineMode} from './language.js';
+import {sourceFields,renderText,inlineMode,displayMailTitle} from './language.js';
 import {prepareInsert,prepareDiscard,commit,persist,changeInjection,getSim,setSim,reconcile} from './ledger.js';
 import {prefs,ask,latest,standing,hasNumbers,crown,speech,checkSpace,translate,checkProfile,taskNames} from './council.js';
 import {HANJA,MEASURES,linkOf,flaw,preview,settle,changeText,effectText,recordText} from './power.js';
@@ -138,7 +138,7 @@ function home(){
     panelId=signature(context());dismiss();session=null;
     const nation=latest(context())?.nation;
     const body=sheet(countries.includes(nation)?nation+' 조정':'조정','삼국시대','朝廷');
-    body.append(route('서신함','書函',()=>openBox()),route('내정','內政',propose));
+    body.append(route('서신함','書函',()=>openBox()),route('내정','內政',()=>propose(true)));
     dialogBack=close;
 }
 function openBox(uid){
@@ -151,9 +151,9 @@ function openBox(uid){
     if(!inbox.length)body.append(node('p','sgc-hint','아직 도착한 서신이 없습니다.'));
     for(const m of [...inbox].reverse()){
         const a=view.cases.get(m.id),{awaiting,newest,due}=describe(a,m);
-        const title=mailTitle(m)+'　'+m.title;
         const phase=awaiting?'삽입 대기':!newest?'이전 서신':a.phase;
-        const link=route(title,[m.royal?routes[category(m)]:from(m),phase,due].filter(Boolean).join(' · '),()=>selectMail(m.uid,openBox));
+        const link=route('',[m.royal?routes[category(m)]:from(m),phase,due].filter(Boolean).join(' · '),()=>selectMail(m.uid,openBox));
+        mailHeading(link.firstChild,m,a,mailTitle(m)+'　');
         if(!awaiting&&(!newest||a.phase==='종결'))link.classList.add('sgc-past');
         body.append(link);
     }
@@ -162,14 +162,18 @@ function openBox(uid){
 }
 // 고구려에서, 연개소문에게서
 const from=m=>m.from?m.from===ruler(m.fromCountry)?m.fromCountry+'에서':m.from+'에게서':['국서','밀서'].includes(m.kind)?'보낸 이 미상':'';
-function propose(){
+function propose(focusInput=false){
     const back=home,royal=true;
     const body=sheet('내정','조정','內政');
     const field=input('조정에 올릴 안건','',5);
     field.maxLength=12000;
-    field.disabled=!ready();
+    field.inputMode='text';
     body.append(field);
     field.placeholder='내정·전쟁·외교 등 논의할 안건을 적어 주세요.';
+    if(!ready())body.append(node('p','sgc-hint','지금은 초안만 작성할 수 있습니다. 명령 하달에는 국가·책략 규약과 최신 5국 상태창이 필요합니다. 창을 닫으면 초안은 사라집니다.'));
+    // Focus during the original tap, before rebuilding history. Returning from
+    // an existing motion should leave the keyboard closed.
+    if(focusInput===true)field.focus();
     const view=replay(context());
     const motions=view.letters.filter(m=>m.royal||m.kind==='제안').reverse();
     if(motions.length){
@@ -248,7 +252,7 @@ function detail(){
     if(m.royal){
         // Nothing has been said or decided yet. In council the king puts this into words.
         body.append(node('p','sgc-sender','왕이 올리는 안건'),node('div','sgc-text sgc-edict',m.body));
-    }else body.append(live(node('h3','sgc-issue'),m.source,src,'title'));
+    }else body.append(mailHeading(node('h3','sgc-issue'),m,a));
     if(!retired&&!m.royal&&m.kind==='제안'&&!a.world&&!a.through){
         body.append(node('p','sgc-hint','구버전 제안 · 현재 본 RP에 전달되지 않습니다.'),btn('미결 현안으로 등록',()=>{
             if(!usable()||busy()||active||replay(context()).version!==s.version)return tell('응답이 끝난 뒤 서신함에서 다시 열어 주세요.');
@@ -265,7 +269,12 @@ function detail(){
         if(prior)body.append(prior);
         if(m.body&&m.context&&newest&&!tail&&!retired)(prior||body).append(btn('후속 서신 다시 작성',()=>run('petition'),'sgc-link'));
     }
-    if(!newest)body.append(route('최근 서신 · '+a.mail.at(-1).title,mailTitle(a.mail.at(-1)),()=>selectMail(a.mail.at(-1).uid,openBox)));
+    if(!newest){
+        const latestMail=a.mail.at(-1);
+        const link=route('',mailTitle(latestMail),()=>selectMail(latestMail.uid,openBox));
+        mailHeading(link.firstChild,latestMail,a,'최근 서신 · ');
+        body.append(link);
+    }
     if(!m.royal||tail)body.append(node('p','sgc-hint',[awaiting?'삽입 대기':newest?a.phase:'이전 서신',due].filter(Boolean).join(' · ')));
     const talk=lastTalk();
     if(tail?.order)body.append(btn('내린 문서  〉',()=>edictView(tail.uid),'sgc-link'));
@@ -859,6 +868,39 @@ const attach=(uid,translation)=>append(context(),{kind:'translation',id:session.
 // text changes: what is being typed, opened or asked for meanwhile is left alone.
 let watched=[];
 const partial=new Map(),jobs=new Map(),troubles=new Map();
+// An inbox has no active session. Keep the translation associated with each
+// letter's own read operation, including jobs completed after leaving detail.
+const headings=new Map();
+let headingTimer;
+function paintHeading(el,row,c,p){
+    const msg=c.chat[row.mail.at-1],display=msg?.extra?.display_text;
+    const tr=partial.get(row.mail.source)||row.saved;
+    if(row.painted&&row.display===display&&row.tr===tr&&row.mode===p.trDisplay&&
+        row.target===p.translateTo&&row.lang===p.language)return;
+    Object.assign(row,{painted:true,display,tr,mode:p.trDisplay,target:p.translateTo,lang:p.language});
+    const text=row.prefix+displayMailTitle(row.mail,msg,tr,p);
+    if(el.textContent!==text)el.textContent=text;
+}
+function refreshHeadings(){
+    const c=context(),p=prefs(c);
+    for(const [el,row] of headings){
+        if(!el.isConnected)headings.delete(el);
+        else paintHeading(el,row,c,p);
+    }
+    if(!headings.size){clearInterval(headingTimer);headingTimer=null}
+}
+function mailHeading(el,mail,item,prefix=''){
+    const row={mail,prefix,saved:item?.translations.get(mail.source)};
+    const c=context();
+    paintHeading(el,row,c,prefs(c));
+    if(['상소','보고문'].includes(mail.kind)){
+        headings.set(el,row);
+        // display_text may change without a SillyTavern event. Observe only
+        // mounted titles and stop once the last one disappears.
+        headingTimer??=setInterval(refreshHeadings,500);
+    }
+    return el;
+}
 function watch(el,uid,draw){
     const entry={el,uid,draw,fresh:true};
     // A new element is not on the page yet. Give it a moment before it counts as gone.
@@ -901,7 +943,11 @@ function keepTranslation({uid,id,owner,target,round},values){
         round.tr=tr;
         const slot=getSim(context()),kept=slot?.uid===owner.sim.uid&&simRound(slot,uid);
         if(kept)kept.tr=structuredClone(tr);
-    }else append(context(),{kind:'translation',id,uid,...tr});
+    }else{
+        append(context(),{kind:'translation',id,uid,...tr});
+        for(const row of headings.values())if(row.mail.id===id&&row.mail.source===uid)row.saved=tr;
+        refreshHeadings();
+    }
     save();
     if(session?.item.id===id)reloadSession(false);
 }
@@ -1201,6 +1247,8 @@ function record(task,data,value,order){
     let ref,fields=data;
     if(task==='petition'){
         const {translation,translationFailed,...letter}=data;
+        // Preserve the localized rendering independently of the canonical RP subject.
+        letter.displayTitle=letter.title!==s.mail.title?{language,text:letter.title}:null;
         if(s.mail.context){
             letter.title=s.mail.context.title;
             letter.due=s.mail.context.due||s.mail.due;
@@ -1331,7 +1379,7 @@ function notify(op){
     notice=node('div','sgc-note');notice.setAttribute('role','status');
     const panel=node('div','sgc-notice-text');
     const show=btn('펼쳐보기 〉',()=>{if(id===signature(context()))openBox(op.n);else dismiss()});
-    panel.append(node('span','',m.kind==='보고문'?mailTitle(m)+'가 올라왔습니다.':NOTICE[m.kind]),node('small','',m.title),row(show,btn('미루기',dismiss)));
+    panel.append(node('span','',m.kind==='보고문'?mailTitle(m)+'가 올라왔습니다.':NOTICE[m.kind]),mailHeading(node('small'),m),row(show,btn('미루기',dismiss)));
     notice.append(node('span','sgc-knot'),panel);document.body.append(notice);
 }
 const insertion='samguk_royal_progress';
@@ -1441,7 +1489,14 @@ track('GENERATION_ENDED',()=>{
 });
 track('CHAT_CHANGED',()=>{generation=waitingReply=null;inject();settings?.abort();reset();sync()});
 for(const name of ['MESSAGE_EDITED','MESSAGE_DELETED','MESSAGE_SWIPED','MESSAGE_SWIPE_DELETED','MESSAGE_UPDATED']){
-    track(name,()=>{waitingReply=null;reset();sync()});
+    track(name,()=>{
+        // A display-only translation update must not dismiss a notice or erase a draft.
+        if(name==='MESSAGE_UPDATED'&&(notice||dialog.open)&&
+            signature(context())===(dialog.open?panelId:lastNotice)){
+            refreshHeadings();sync();return;
+        }
+        waitingReply=null;reset();sync();
+    });
 }
 // Closing the tab in the middle of a debate loses the round being asked for.
 window.addEventListener('beforeunload',e=>{if(guard&&active)e.preventDefault()});
