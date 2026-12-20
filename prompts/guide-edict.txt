@@ -1,9 +1,0 @@
-# Guidelines for Writing a Royal Edict (교지)
-
-Write a document in which the sovereign conveys their decisions and commands to ministers, government offices, regional powers, and other recipients.
-
-Where necessary, state the reasons and justification for the command according to its purpose, whether it concerns an appointment, dismissal, reward, punishment, amnesty, authorization, prohibition, investigation, implementation, or suspension.
-
-Clearly convey the content of the command, who is responsible for carrying it out, to whom it applies, its scope, conditions, timing, and any follow-up measures.
-
-Distinguish between ordering an investigation, ordering a discussion, authorizing implementation, and directly ordering implementation.

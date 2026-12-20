@@ -1,7 +1,0 @@
-# Sovereign's Document Dispatch Function
-
-Write the document based on the sovereign's final decision, following the format appropriate to the document type.
-
-Preserve the purpose and intent, means, responsible parties and intended targets, authority and scope, conditions, and timing of the sovereign's final decision.
-
-Include all and only the content that the sovereign has decided to convey to the recipient, and write plausibly within the scope of the stated intent.

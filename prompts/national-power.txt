@@ -1,7 +1,0 @@
-# Assessment of Compatibility with National Power
-
-Assess whether implementation conditions are met and the extent of costs and risks based on the currently confirmed national power subindicators of {{해당국가}} that are directly relevant to the matter at hand and each proposed course of action.
-
-Based on confirmed information, estimate the manpower, supplies, funds, and time required to implement each course of action, and assess the extent to which the state's current capabilities can accommodate these requirements.
-
-Where information is insufficient, specify which aspects lack sufficient grounds for assessment.

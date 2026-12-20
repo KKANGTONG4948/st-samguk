@@ -1,3 +1,0 @@
-# >
-
-The existing participants continue the conversation from where it previously left off, and new participants may also join.
