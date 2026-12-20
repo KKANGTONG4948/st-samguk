@@ -2,6 +2,14 @@
 <div class="inline-drawer">
 <div class="inline-drawer-toggle inline-drawer-header"><b>삼국시대</b><div class="inline-drawer-icon fa-solid fa-circle-chevron-down down"></div></div>
 <div id="sgk-content" class="inline-drawer-content">
+<div class="sgk-switch-row">
+<label for="sgk-enabled"><span>왕명 사용</span>
+<span class="sgk-note" role="status"></span><span class="sgk-switch-value" aria-hidden="true"></span>
+<input id="sgk-enabled" type="checkbox" role="switch" aria-label="왕명 사용" aria-controls="sgk-controls" disabled><span class="sgk-switch" aria-hidden="true"></span>
+</label>
+<small id="sgk-off-hint" hidden>命 버튼, 서신 수신, 본 RP 주입을 멈췄어요. 기존 기록과 채팅의 QR 규약은 그대로 유지됩니다.</small>
+</div>
+<div id="sgk-controls">
 <div class="sg-state" title="규약은 현재 채팅의 QR에서 변경합니다."></div>
 <div class="sg-tabs" role="tablist" aria-label="삼국시대 설정">
 <button type="button" class="menu_button" role="tab" id="sgk-t0" aria-controls="sgk-p0" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h5m4 0h7M4 17h9m4 0h3"/><circle cx="11" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>기본</button>
@@ -122,5 +130,5 @@
 </div>
 <div class="sgk-actions"><button type="button" class="menu_button">저장</button><span role="status" class="sgk-note">저장됨</span></div>
 </section>
-</div></div></div>
+</div></div></div></div>
 

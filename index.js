@@ -2,29 +2,29 @@ import {routes,category,mailTitle,mailSeal,forms,formsFor,firstDecision,simKind,
 import * as host from '../../../../script.js';
 import {sourceFields,renderText,inlineMode,displayMailTitle} from './language.js';
 import {prepareInsert,prepareDiscard,commit,persist,changeInjection,getSim,setSim,reconcile} from './ledger.js';
-import {prefs,ask,latest,standing,hasNumbers,crown,speech,checkSpace,translate,checkProfile,taskNames} from './council.js';
-import {HANJA,MEASURES,linkOf,flaw,preview,settle,changeText,effectText,recordText} from './power.js';
+import {prefs,isEnabled,ask,latest,standing,hasNumbers,crown,speech,checkSpace,translate,checkProfile,taskNames} from './council.js';
+import {HANJA,MEASURES,linkOf,flaw,preview,settle,changeText,changeParts,effectText,recordText} from './power.js';
 import {rpPrompt} from './prompts.js';
 import {activeFlags as flags,scope,signature,chain,stateIn,append,replay,receive,freshStages,forecastUid,NOTICE,EVENTS} from './ledger.js';
 import {mountSettings} from './settings.js';
 import {countries} from './affairs.js';
 import {ruler,minister} from './people.js';
 import {sims,branch,score,boardOf,roundFields,finished,play,LAST,FULL} from './sim.js';
-import {labelKo,familyMark,factionColor,storageKey,restore,remember,forget,clearStrategyCache} from './court-ui.js';
+import {labelKo,familyMark,factionColor,reviewBlocks,storageKey,restore,remember,forget,clearStrategyCache} from './court-ui.js';
 const context=()=>SillyTavern.getContext();
 const {eventSource:bus,eventTypes:ev}=context();
 const dialog=document.createElement('dialog');
 dialog.className='sgc-paper';
 document.body.append(dialog);
 let saving=false,active=null,lastNotice='',notice=null,settings,generation,waitingReply,currentView,session,panelId,cacheVersion=0;
-const enabled=()=>(flags(context()).every(Boolean)||!!context().chatMetadata?.samguk_royal_030?.journal?.length)&&!context().groupId&&!!context().getCurrentChatId()&&context().characterId!=null;
+const canOpen=(c=context())=>isEnabled(c)&&(flags(c).every(Boolean)||!!c.chatMetadata?.samguk_royal_030?.journal?.length)&&!c.groupId&&!!c.getCurrentChatId()&&c.characterId!=null;
 const ready=(country='')=>{
     const c=context(),current=latest(c);
     return flags(c).every(Boolean)&&!!current&&(!country||country===current.nation);
 };
 const blocked='국가·책략 규약과 최신 5국 상태창이 필요합니다. 이전 국적의 현안은 열람만 가능합니다.';
 const busy=()=>!!(host.isGenerating?.()||host.is_send_press||generation);
-const usable=()=>enabled()&&panelId===signature(context());
+const usable=()=>canOpen()&&panelId===signature(context());
 function node(tag,cls,text) {
     const n=document.createElement(tag);
     if(cls) n.className=cls;
@@ -124,7 +124,7 @@ function save(){
     });
 }
 async function transact(c,edit){
-    if(saving||busy()||active)return false;
+    if(!isEnabled(c)||saving||busy()||active)return false;
     const stamp=scope(c);
     saving=true;settings?.refresh();
     try{return await changeInjection(c,edit)}
@@ -134,7 +134,7 @@ async function transact(c,edit){
     }finally{saving=false;settings?.refresh()}
 }
 function home(){
-    if(active||!enabled())return;
+    if(active||!canOpen())return;
     panelId=signature(context());dismiss();session=null;
     const nation=latest(context())?.nation;
     const body=sheet(countries.includes(nation)?nation+' 조정':'조정','삼국시대','朝廷');
@@ -142,7 +142,7 @@ function home(){
     dialogBack=close;
 }
 function openBox(uid){
-    if(active||!enabled())return;
+    if(active||!canOpen())return;
     dismiss();panelId=signature(context());session=null;
     const view=replay(context());
     if(uid&&view.letters.some(m=>m.uid===uid))return selectMail(uid,close);
@@ -603,14 +603,16 @@ function edictView(uid){
     if(!retiredKind(o.form)&&!retiredKind(s.mail.kind))translationTools(body,src,uid,()=>edictView(uid));
 
     if(o.plan){
-        const box=note('',''),p=h.power;box.replaceChildren();
-        const head=node('h4','','책략 · ');head.append(kindMark(o.plan.kind),node('span','',' · '+o.plan.title));box.append(head);
+        const box=node('div','sgc-plan-note'),p=h.power;
+        const head=node('div','sgc-plan-head','책략');
+        head.append(kindMark(o.plan.kind));
+        box.append(head,node('h4','',o.plan.title));
         // Before the insertion this is a preview. After it, the record that was saved once.
-        if(!done)box.append(effectBox(o.plan,h.country||s.country).box);
+        if(!done)box.append(effectBox(o.plan,h.country||s.country,true).box);
         else if(!p)box.append(node('p','sgc-hint','국력 효과 기록이 없습니다.'));
         else if(p.void)box.append(node('p','sgc-warn','국력 효과 없음 · '+p.void));
         else{
-            box.append(node('p','sgc-fixed',(p.kind==='승부수'?(p.failed?'승부수 실패 · ':'승부수 성공 · '):'집행 확정 · ')+p.changes.map(changeText).join(' · ')));
+            box.append(changeRows(p.kind==='승부수'?(p.failed?'승부수 실패':'승부수 성공'):'집행 확정',p.changes));
             if(p.kind==='승부수')box.append(node('p','sgc-hint','실패 확률 '+p.failRate+'%'));
         }
         body.append(box);
@@ -1032,10 +1034,15 @@ function kindMark(kind){
     el.append(node('span',kind==='승부수'?'sgc-hanja sgc-gamble':'sgc-hanja',(HANJA[kind]||'')+')'));
     return el;
 }
-function note(title,hint){
-    const box=node('div','sgc-plan-note');
-    box.append(node('h4','',title),node('p','sgc-hint',hint));
-    return box;
+function changeRows(label,changes){
+    const row=node('div','sgc-change-row'),values=node('div');
+    for(const change of changes){
+        const [value,detail]=changeParts(change),line=node('div','',value);
+        if(detail)line.append(node('span','',detail));
+        values.append(line);
+    }
+    row.append(node('span','',label),values);
+    return row;
 }
 // The figures of one country as they hold now: the last status window with every execution
 // that it has not taken in yet.
@@ -1045,7 +1052,7 @@ function figures(country){
 }
 // What carrying out a card would do, as lines for the screen. Nothing here is fixed, drawn or
 // saved. `blocked` tells that the card cannot be carried out as it stands.
-function effectBox(link,country){
+function effectBox(link,country,inDocument=false){
     const box=node('div','sgc-effect'),{state,row}=figures(country),bad=flaw(link);
     if(bad){box.append(node('p','sgc-warn',bad));return {box,blocked:true}}
     if(!row){
@@ -1057,7 +1064,8 @@ function effectBox(link,country){
         box.append(node('p','',effectText(link)),node('p','sgc-warn',seen.reason+' 본 RP의 상태창에 그 지표가 적힌 뒤에 집행할 수 있습니다.'));
         return {box,blocked:true};
     }
-    box.append(node('p','sgc-expected','예상 국력 변화　'+seen.changes.map(changeText).join(' · ')));
+    box.append(inDocument?changeRows('예상 국력 변화',seen.changes):
+        node('p','sgc-expected','예상 국력 변화　'+seen.changes.map(changeText).join(' · ')));
     if(gamble)box.append(node('p','sgc-hint','실패 확률 '+prefs(context()).failRate+'%'));
     if(state.legacy)box.append(node('p','sgc-hint','기존 10점 기준 환산'));
     return {box};
@@ -1206,6 +1214,32 @@ function review(){
     if(!session.review||!session.plans||session.cache!==cacheVersion)return run('review','',reviewSheet);
     reviewSheet();
 }
+function personReview(src,key){
+    const body=node('div','sgc-commentary');
+    return watch(body,'review',()=>{
+        const original=src[key],text=shown(src,trOf('review'),key);
+        // Parse original and translation separately when both are visible.
+        const versions=text.startsWith(original+'\n\n')?[original,text.slice(original.length+2)]:[text];
+        body.replaceChildren();
+        for(const version of versions){
+            const copy=node('div');
+            for(const {heading,text,items} of reviewBlocks(version)){
+                if(heading)copy.append(node('h4','',heading));
+                if(text)copy.append(node('div','',text));
+                if(items.length){
+                    const list=node('ol');
+                    items.forEach((item,i)=>{
+                        const li=node('li','',item);
+                        li.dataset.number='一二三四五六七八九十'[i]||String(i+1);
+                        list.append(li);
+                    });
+                    copy.append(list);
+                }
+            }
+            body.append(copy);
+        }
+    });
+}
 function reviewSheet(){
     const s=session,r=s.review;
     if(!r||!s.plans)return;
@@ -1215,10 +1249,10 @@ function reviewSheet(){
     if(r.people.length)body.append(node('h3','','등장인물의 생각과 말'));
     r.people.forEach(({name},i)=>{
         const p=people.findLast(x=>x.name===name||x.hanja===name||labelKo(x.name)===labelKo(name));
-        const el=node('div','sgc-person'),title=node('b','',p?.name||name);
+        const el=node('div','sgc-person'),identity=node('div','sgc-identity'),title=node('b','',p?.name||name);
         title.style.color=factionColor(s.country,p?.faction,p?.name||name);
-        el.append(title,node('span','',[labelKo(p?.house),labelKo(p?.faction)].filter(Boolean).join(' · ')));
-        line(el,'person'+i);body.append(el);
+        identity.append(title,node('span','',[labelKo(p?.house),labelKo(p?.faction)].filter(Boolean).join(' · ')));
+        el.append(identity,personReview(src,'person'+i));body.append(el);
     });
     body.append(node('h3','','질문과 답'));
     r.qa.forEach((_,i)=>{
@@ -1228,12 +1262,10 @@ function reviewSheet(){
     s.plans.forEach((p,i)=>{
         const el=node('section','sgc-unit'),head=node('h3'),part=node('div','sgc-analysis');
         head.append(kindMark(p.kind),live(node('span'),'plans',titles,p.id+'.title'));
-        for(const [k,label] of [['how','내용과 작동 방식'],['interests','목표와 이해관계'],['cost','실행 조건과 대가']]){
+        for(const [k,label] of [['how','내용과 작동 방식'],['interests','목표와 이해관계'],['cost','실행 조건과 대가'],['failure','실패 조건']]){
             part.append(node('h4','',label));line(part,'analysis'+i+'.'+k);
         }
-        const risk=node('div','sgc-risk','실패 조건　');
-        risk.append(live(node('span'),'review',src,'analysis'+i+'.failure'));
-        part.append(risk);el.append(head,part);body.append(el);
+        el.append(head,part);body.append(el);
     });
     translationTools(body,src,'review',reviewSheet);
     if(!popup.open)popup.showModal();
@@ -1394,7 +1426,14 @@ function reset(){
 }
 function sync(){
     const c=context(),existing=document.querySelector('#chat .sgc-order');
-    const on=enabled();
+    listen(isEnabled(c));
+    if(!listening){
+        generation=waitingReply=null;
+        settings?.abort();reset();inject();
+        clearInterval(headingTimer);headingTimer=null;headings.clear();watched=[];
+        existing?.remove();settings?.refresh();return;
+    }
+    const on=canOpen(c);
     if(notice&&(!on||lastNotice!==signature(c)))dismiss();
     if(dialog.open&&!usable())close();
     if(!on){existing?.remove();inject();settings?.refresh();return}
@@ -1409,14 +1448,15 @@ function sync(){
     }
     settings?.refresh();
 }
-function track(name,fn){if(ev[name])bus.on(ev[name],fn)}
+const listeners=[];
+function track(name,fn){if(ev[name])listeners.push([ev[name],fn])}
 function markEligible(c,m){
     if(m&&m===c.chat.at(-1)&&!m.is_user&&!m.is_system&&flags(c).every(Boolean)&&stateIn(m))
         (m.extra??={}).samgukEligible=chain(c.chat).at(-1);
 }
 function accept(i,submitted){
     const c=context();
-    if(!flags(c).every(Boolean)||i!==c.chat.length-1)return;
+    if(!isEnabled(c)||!flags(c).every(Boolean)||i!==c.chat.length-1)return;
     mend(i);
     markEligible(c,c.chat[i]);
     const op=receive(context(),i,submitted);
@@ -1441,7 +1481,7 @@ track('GENERATION_STARTED',(type,options,dry)=>{
 track('GENERATION_AFTER_COMMANDS',(type,options,dry)=>{
     if(dry||type==='quiet'||type==='impersonate')return;
     const c=context();
-    if(!enabled()||!flags(c).every(Boolean))return;
+    if(!canOpen(c)||!flags(c).every(Boolean))return;
     const skip=['swipe','regenerate','continue'].includes(type)&&!c.chat.at(-1)?.is_user?1:0;
     const submitted=replay(c,Math.max(0,c.chat.length-skip));
     waitingReply=null;
@@ -1452,7 +1492,7 @@ track('GENERATION_AFTER_COMMANDS',(type,options,dry)=>{
 // unlocks. Pair both signals with this exact reply, never with the next one.
 function finishReply(g,m){
     const c=context();
-    if(g.scope!==scope(c)||!enabled()||!flags(c).every(Boolean)||!m||m!==c.chat.at(-1)||m.is_user||m.is_system)return;
+    if(g.scope!==scope(c)||!canOpen(c)||!flags(c).every(Boolean)||!m||m!==c.chat.at(-1)||m.is_user||m.is_system)return;
     accept(c.chat.length-1,g.submitted);
 }
 track('GENERATION_STOPPED',()=>{generation=waitingReply=null;inject();sync()});
@@ -1499,21 +1539,45 @@ for(const name of ['MESSAGE_EDITED','MESSAGE_DELETED','MESSAGE_SWIPED','MESSAGE_
     });
 }
 // Closing the tab in the middle of a debate loses the round being asked for.
-window.addEventListener('beforeunload',e=>{if(guard&&active)e.preventDefault()});
-let timer;
+function beforeUnload(e){if(guard&&active)e.preventDefault()}
+let timer,lateTimer,listening=false;
 function schedule(){clearTimeout(timer);timer=setTimeout(sync,80)}
-for(const name of ['CHAT_LOADED','CHARACTER_MESSAGE_RENDERED','USER_MESSAGE_RENDERED','MORE_MESSAGES_LOADED','APP_READY','SETTINGS_UPDATED'])track(name,schedule);
-document.addEventListener('click',e=>{
+for(const name of ['CHAT_LOADED','CHARACTER_MESSAGE_RENDERED','USER_MESSAGE_RENDERED','MORE_MESSAGES_LOADED','APP_READY'])track(name,schedule);
+function checkClick(e){
     if(e.target.closest?.('#qr--bar,.qr--button,.qr--buttons,#send_but,#options,[data-qr--key],.qr--buttons-container')){
-        schedule();setTimeout(sync,650);
+        schedule();clearTimeout(lateTimer);lateTimer=setTimeout(sync,650);
     }
-},true);
-const form=document.getElementById('form_sheld');
-if(form)new MutationObserver(()=>{if(form.classList.contains('script_success'))schedule()}).observe(form,{attributes:true,attributeFilter:['class']});
-new MutationObserver(list=>{
+}
+const formObserver=new MutationObserver(([change])=>{if(change.target.classList.contains('script_success'))schedule()});
+const toastObserver=new MutationObserver(list=>{
     if(list.some(change=>[...change.addedNodes].some(n=>n.id==='toast-container'||n.classList?.contains('toast'))))schedule();
-}).observe(document.body,{childList:true});
-mountSettings({blocked:()=>active||saving||busy(),transact,mend,saveHook:()=>{cacheVersion++;clearStrategyCache();if(session)clearCards(session)}})
+});
+// While paused, only settings remain live. Repeated toggles never duplicate subscriptions.
+function listen(on){
+    if(listening===on)return;
+    listening=on;
+    for(const [name,fn] of listeners){
+        if(on)bus.on(name,fn);
+        else bus.removeListener(name,fn);
+    }
+    if(on){
+        window.addEventListener('beforeunload',beforeUnload);
+        document.addEventListener('click',checkClick,true);
+        const form=document.getElementById('form_sheld');
+        if(form)formObserver.observe(form,{attributes:true,attributeFilter:['class']});
+        toastObserver.observe(document.body,{childList:true});
+    }else{
+        window.removeEventListener('beforeunload',beforeUnload);
+        document.removeEventListener('click',checkClick,true);
+        formObserver.disconnect();toastObserver.disconnect();
+        clearTimeout(timer);clearTimeout(lateTimer);
+    }
+}
+if(ev.SETTINGS_UPDATED)bus.on(ev.SETTINGS_UPDATED,schedule);
+mountSettings({blocked:()=>active||saving||busy(),transact,mend,saveHook:toggleOnly=>{
+    if(!toggleOnly){cacheVersion++;clearStrategyCache();if(session)clearCards(session)}
+    sync();
+}})
     .then(obj=>{settings=obj;sync()}).catch(e=>tell(e.message));
 sync();
 

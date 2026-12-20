@@ -1,9 +1,9 @@
 // Offline contract checks. Run with Node 22+ from the extension directory.
 import assert from 'node:assert/strict';
-import {parseAnswer} from './council.js';
-import {linkOf,settle} from './power.js';
+import {parseAnswer,prefs,isEnabled,key} from './council.js';
+import {linkOf,settle,changeParts,changeText} from './power.js';
 import {sourceFields,displayMailTitle} from './language.js';
-import {labelKo,familyMark,factionColor,storageKey,remember,restore,forget} from './court-ui.js';
+import {labelKo,familyMark,factionColor,reviewBlocks,storageKey,remember,restore,forget} from './court-ui.js';
 
 const home='고구려';
 const plans=['정수','강수','승부수','응수타진'].map((kind,i)=>({
@@ -81,3 +81,30 @@ for(const wrong of [translated.replace('NEW','9'),translated.replace('DOMESTIC',
 assert.equal(subject(translated,null,'replace',{...mail,kind:'제안'}),mail.title);
 assert.equal(mail.title,'Repair the canal');
 console.log('PASS — original and translated mail titles, display modes and unrelated signals');
+
+const account={extensionSettings:{[key]:{profile:'model',pieces:{review:'custom'}}}};
+assert.equal(isEnabled(account),true);
+assert.equal(prefs(account).enabled,true);
+account.extensionSettings[key]={...prefs(account),enabled:false};
+assert.equal(isEnabled(account),false);
+assert.equal(prefs(account).enabled,false);
+assert.equal(prefs(account).profile,'model');
+assert.equal(prefs(account).pieces.review,'custom');
+assert.equal(isEnabled({extensionSettings:{}}),true);
+
+const legacy='가문과 파벌: 서부연씨. 주장과 요구: 두 가지다. 첫째, 징발을 늦출 것. 둘째, 장부를 조사할 것. 제기 시점: 보름 전. 이해관계(개인·가문·파벌 구분): 공역. 부족한 점과 협력 조건: 왕의 위임.';
+const sections=reviewBlocks(legacy);
+assert.equal(sections.length,5);
+assert.deepEqual(sections[1],{heading:'주장과 요구',text:'두 가지다.',items:['징발을 늦출 것.','장부를 조사할 것.']});
+assert.equal(sections[3].heading,'이해관계(개인·가문·파벌 구분)');
+assert.equal(sections[4].text,'왕의 위임.');
+assert.deepEqual(reviewBlocks('【House】 The house.\n【Requests】\n1. One.\n2. Two.')[1],{heading:'Requests',text:'',items:['One.','Two.']});
+for(const text of ['자유로운 문장.\n다음 줄.','첫째, 하나뿐이다.','1. 하나\n3. 셋','연호: 정관 14년']){
+    assert.deepEqual(reviewBlocks(text),[{heading:'',text,items:[]}]);
+}
+const projected={stat:'행정력',before:17,after:18,delta:1,applied:1};
+assert.deepEqual(changeParts(projected),['행정력 17 → 18',' (+1)']);
+assert.equal(changeText({...projected,before:30,after:30,applied:0}),'행정력 30 유지 (한도에 걸려 +1 적용 안 됨)');
+assert.equal(changeText({...projected,delta:2}),'행정력 17 → 18 (+1, 한도에 걸려 +2 중 +1만 적용)');
+assert.equal(changeText({...projected,applied:0,delta:0}),'행정력 17 유지');
+console.log('PASS — extension preference, review sections and document change labels');

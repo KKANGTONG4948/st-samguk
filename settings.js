@@ -1,5 +1,5 @@
 import {languages} from './language.js';
-import {key,prefs,waitSeconds,lineCounts,testProfile,profileModel,taskNames} from './council.js';
+import {key,prefs,isEnabled,waitSeconds,lineCounts,testProfile,profileModel,taskNames} from './council.js';
 import {failRate} from './power.js';
 import {fields,groups,defaults,stamps,textOf,leftovers,rpPrompt,usedBy,outline,macrosOf,problems} from './prompts.js';
 import {recipes} from './recipes.js';
@@ -92,6 +92,7 @@ export async function mountSettings({blocked,saveHook,transact,mend}){
     if(!host||document.getElementById(root.id))return;
     host.append(root);
     const $=s=>root.querySelector(s),all=s=>[...root.querySelectorAll(s)];
+    const toggle=$('#sgk-enabled'),switchRow=$('.sgk-switch-row'),controls=$('#sgk-controls');
     const tabs=all('[role=tab]'),panels=all('[role=tabpanel]'),profile=$('#sgk-profile'),probe=$('#sgk-test'),status=$('#sgk-test-result');
     const limit=$('#sgk-limit'),wait=$('#sgk-wait'),effort=$('#sgk-p2 select');
     const promptView=saved=>Object.fromEntries(Object.keys(fields).map(k=>[k,textOf(saved,k)]));
@@ -203,8 +204,9 @@ export async function mountSettings({blocked,saveHook,transact,mend}){
         for(const entry of pendingSaves.values())entry.snapshot=JSON.stringify(next);
         pendingSaves.set(panel,{snapshot:JSON.stringify(next),account:backupKey()});
         note.textContent='저장 요청됨';
-        try{c.saveSettingsDebounced();saveHook()}
+        try{c.saveSettingsDebounced()}
         catch{pendingSaves.delete(panel);note.textContent='저장 요청 실패'}
+        saveHook(panel===switchRow);
     }
     const current=ctx();
     if(current.eventTypes?.SETTINGS_UPDATED)current.eventSource?.on(current.eventTypes.SETTINGS_UPDATED,()=>{
@@ -224,8 +226,21 @@ export async function mountSettings({blocked,saveHook,transact,mend}){
     });
     let dirtyTr=false;
     let checking,options='',lastChat,lastList,dirtyProfile=false;
+    // Save just this preference, independently of any unsaved panel edits.
+    toggle.onchange=()=>{
+        const c=ctx();
+        persist(c,switchRow,{...prefs(c),enabled:toggle.checked});
+        refresh();
+    };
+    toggle.disabled=false;
     function refresh(){
-        const c=ctx(),flag=activeFlags(c),chat=scope(c);
+        const c=ctx(),on=isEnabled(c);
+        toggle.checked=on;
+        controls.hidden=!on;
+        $('#sgk-off-hint').hidden=on;
+        $('.sgk-switch-value').textContent=on?'켜짐':'꺼짐';
+        if(!on){lastList=undefined;return}
+        const flag=activeFlags(c),chat=scope(c);
         if(lastChat!==chat){checking?.abort();status.textContent='';lastChat=chat}
         const state=$('.sg-state');
         state.replaceChildren();

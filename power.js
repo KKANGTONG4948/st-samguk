@@ -83,8 +83,13 @@ export function settle(link,nation,row,{rate=50,roll=0}={}){
 export const after=(row,record)=>record?.changes?applied(row,record.changes):row;
 const signed=n=>(n>0?'+':n<0?'−':'±')+Math.abs(n);
 // 병참력 18 → 19 (+1). At the edge of the scale the real change is said as well.
-export const changeText=c=>c.stat+' '+c.before+(c.applied?' → '+c.after+' ('+signed(c.applied)+(c.applied!==c.delta?', 한도에 걸려 '+signed(c.delta)+' 중 '+signed(c.applied)+'만 적용':'')+')':
-    c.delta?' 유지 (한도에 걸려 '+signed(c.delta)+' 적용 안 됨)':' 유지');
+export function changeParts(c){
+    const value=c.stat+' '+c.before+(c.applied?' → '+c.after:' 유지');
+    const detail=c.applied?signed(c.applied)+(c.applied!==c.delta?', 한도에 걸려 '+signed(c.delta)+' 중 '+signed(c.applied)+'만 적용':''):
+        c.delta?'한도에 걸려 '+signed(c.delta)+' 적용 안 됨':'';
+    return [value,detail?' ('+detail+')':''];
+}
+export const changeText=c=>changeParts(c).join('');
 export const gradeText=g=>g.before===g.after?g.area+' '+g.after+'등급 유지':g.area+' '+g.before+' → '+g.after+'등급';
 // 정치적 결속 −1 · 재정력 +2, without any score. Used where no figure is known.
 export const effectText=link=>flaw(link)?'':link.kind==='승부수'?'성공하면 '+link.gain+' +2 · 실패하면 변동 없음':

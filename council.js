@@ -18,9 +18,11 @@ export const lineCounts=input=>Object.fromEntries(Object.entries(lineDefaults).m
     const n=input?.[task];
     return [task,Number.isSafeInteger(n)&&n>=2&&n<=16?n:fallback];
 }));
+// The extension switch belongs to the user. QR contracts belong to the chat.
+export const isEnabled=c=>c.extensionSettings?.[key]?.enabled!==false;
 export const prefs=c=>({profile:'',maxTokens:10000,effort:'low',depth:0,reserve:5000,language:'Korean',
     translateTo:'',translateWhen:'auto',translateConn:'',translateModel:'',trDisplay:'replace',pieces:{},stamps:{},...c.extensionSettings[key],
-    waitSeconds:waitSeconds(c.extensionSettings[key]?.waitSeconds),mailRates:mailRates(c.extensionSettings[key]?.mailRates),
+    enabled:isEnabled(c),waitSeconds:waitSeconds(c.extensionSettings[key]?.waitSeconds),mailRates:mailRates(c.extensionSettings[key]?.mailRates),
     failRate:failRate(c.extensionSettings[key]?.failRate),
     lineCounts:lineCounts(c.extensionSettings[key]?.lineCounts)});
 export function requireThat(ok, message) { if (!ok) throw new Error(message); }
@@ -175,6 +177,7 @@ export function buildTask({task,input,session:s,settings,stats,talk=[],order,uid
         ['plans','review'].includes(task)&&(executed.length||/집행 확정 · 국력 반영/.test(record))?'Lines marked 집행 확정 · 국력 반영 and the entries of 다른현안의집행 are royal orders that were really carried out, with the change each one already made to national power.':'',
         ['ministers','forecast'].includes(task)?'The document and the reaction are a preview, not an accomplished event. Keep the earlier imagined dialogue separate from the actual record.':''],before],[
         shape+' '+once+' '+format,
+        task==='review'?'Keep each people[].text a single string. Use five paragraphs with short headings in the output language, formatted as 【heading】 text. For Korean use 【가문과 파벌】, 【주장과 요구】, 【제기 시점】, 【이해관계】, 【부족한 점과 협력 조건】. If there are multiple demands, put each on its own numbered line (1. , 2. , …). Use \\n for line breaks. Preserve this layout in translation.':'',
         task==='edict'&&order.plan?'선택한책략 fixes the substance. 왕이최종결정한내용 supplies the king’s phrasing. Preserve the original policy even if the phrasing changes.':'',
         doc?'Square brackets in the form are places to fill with real content. Leave no square brackets or blanks in the text of the document.':'',
         doc?'Do not invent prior correspondence, return, delegation, consent or events to fill a template. The decision maker, nominal authority, actual issuer, and recipient are separate. Only name an office as issuer when authorized. Leave unknown routing empty. Document preparation does not imply delivery or execution.':'',

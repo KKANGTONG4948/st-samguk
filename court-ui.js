@@ -33,6 +33,30 @@ export function factionColor(country,faction,person){
     return 'hsl('+(hash%360)+' 45% 32%)';
 }
 
+// The stored text and its translation keys stay intact. Older reviews ran the
+// Korean headings and the enumeration into a single paragraph.
+const headings=/(?:^|\s)(?:【([^【】\n]{1,60})】|((?:가문과 파벌|주장과 요구|제기 시점|이해관계|부족한 점과 협력 조건)(?:\s*[(（][^()（）\n]{1,48}[)）])?)\s*[:：])/gu;
+const ordinals=['첫째','둘째','셋째','넷째','다섯째','여섯째','일곱째','여덟째','아홉째','열째'];
+function section(heading,content){
+    const text=content.trim(),plain={heading,text,items:[]};
+    const marks=[...text.matchAll(/(?:^|\s)([가-힣]{1,2}째)[,，]|^[ \t]*(\d{1,2})[.)、][ \t]+/gmu)]
+        .filter(m=>m[2]||ordinals.includes(m[1]));
+    if(marks.length<2||marks.some((m,i)=>(m[2]?Number(m[2]):ordinals.indexOf(m[1])+1)!==i+1))return plain;
+    const items=marks.map((m,i)=>text.slice(m.index+m[0].length,marks[i+1]?.index).trim());
+    if(items.some(item=>!item))return plain;
+    return {heading,text:text.slice(0,marks[0].index).trim(),items};
+}
+export function reviewBlocks(text){
+    const parts=[];
+    let at=0,title='';
+    for(const m of text.matchAll(headings)){
+        if(title||m.index>at)parts.push(section(title,text.slice(at,m.index)));
+        title=(m[1]||m[2]).trim();at=m.index+m[0].length;
+    }
+    parts.push(section(title,text.slice(at)));
+    return parts;
+}
+
 // Only cache private UI state in this tab. Never append unselected plans to the RP journal.
 const prefix='sgc:strategy:091:';
 const keys=['plans','plansTr','review','reviewTr','trayOpen','chosen','trayTop','footerTop','reviewTop'];
