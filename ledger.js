@@ -354,7 +354,7 @@ export function replay(c,limit=c.chat.length,throughOp=Infinity){
                         stage.end=item.steps.length;
                     }
                 }
-                const summary=order.noDocument?'일반 결정 · '+order.general+' (새 명령 없음)':op.sim?.summary||ordered(order);
+                const summary=order.noDocument?(order.form==='응수타진'?'응수타진 · ':'일반 결정 · ')+order.general+' (새 명령 없음)':op.sim?.summary||ordered(order);
                 advance(item,{title:item.publicTitle||item.title,phase:'진행 중',due:item.due,summary},op.n);
                 if(item.world)item.world.proposal=false;
                 if(!order.noDocument)item.order={...order,body:stage.body,uid:stage.uid,at:op.at,...(op.sim?{outcome:op.sim.summary}:{})};

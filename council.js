@@ -113,7 +113,7 @@ export function buildTask({task,input,session:s,settings,stats,talk=[],order,uid
     if(court)requireThat(party.length,'자국 군의 명단을 읽을 수 없습니다. 해당 국가의 월드인포 활성화와 Council members 열, 페르소나를 확인해 주세요.');
     const about={...names,해당국가:land,language:languageName(lang),상대국:foe,'발언 수':count?String(count):'',
         ...(doc?{발신국:doc.fromCountry,발신자:doc.from,수신국:doc.toCountry,수신자:doc.to,문서종류:report?reportNames[type]:doc.kind}:{})};
-    const result=(material,format)=>assemble(task,{prompts:settings.pieces,home,foe,guides,numbers,entry,roster:party.length>0,more:talk.length>0,
+    const result=(material,format)=>assemble(task,{includePlans:task==='review'&&!s.plans,prompts:settings.pieces,home,foe,guides,numbers,entry,roster:party.length>0,more:talk.length>0,
         form:doc&&form(settings.pieces,report?type:doc.kind,about),values:about},material,format);
     const once='Return exactly one valid JSON object. Leave out code fences and any remark.';
     const shape='The output format of this request comes before any instruction on style.';
@@ -136,23 +136,25 @@ export function buildTask({task,input,session:s,settings,stats,talk=[],order,uid
         발화시점의소속:court?party.map(p=>[p.name,p.house,p.faction]):undefined,
         이미말한신하:court?spoke:undefined,
         왕이최종결정한내용:task==='edict'?order.decision:undefined,
+        선택한책략:task==='edict'&&order.plan?{title:order.plan.title,action:order.plan.source}:undefined,
         왕의문서:task==='ministers'?{종류:order.form,본문:input}:undefined,
         방:task==='forecast'?input:undefined,
         왕이올리는안건:letter.royal?letter.body:undefined,
         왕이방금한말:task==='speak'?input:undefined,
         왕이제시할방안:task==='draft'?input:undefined,
-        검토:task==='plans'?s.review||undefined:undefined,
-        다른현안의집행:task==='plans'&&executed.length?executed:undefined};
+        검토할책략:task==='review'?s.plans?.map(({title,kind,action,deal,fit},index)=>({index,title,kind,action,deal,fit})):undefined,
+        다른현안의집행:['plans','review'].includes(task)&&executed.length?executed:undefined};
+    const cards='{"country":"country name","plans":[{"kind":"정수","title":"title","action":"king’s proposed words","deal":"one sentence summary","fit":"short feasibility assessment","stats":["지휘력","병참력"],"gainStat":"지휘력","lossStat":"","basis":"grounds"}]}';
+    const cardRules=' Write 2–4 distinct cards total. Include exactly ONE 응수타진 tailored to this issue (maintain, defer, refuse or stay out, no new orders, no numerical effects, gainStat and lossStat both empty). Other cards: 정수, 강수 or 승부수. For these cards give one gainStat. Only 강수 has a different nonempty lossStat. Use exact names from '+MEASURES.join(', ')+' for nonempty indicators. stats: one or two distinct relevant indicators for each graph; never give scores. Give short deal and basis. '+(numbers?'Keep fit to one or two short sentences.':'Leave fit empty.');
+    const reviewFields='"people":[{"name":"speaker","text":"analysis"}],"qa":[{"q":"question","a":"answer"}],"analyses":[{"index":0,"how":"content and mechanism","interests":"goals and interests","cost":"conditions, resources and burdens","failure":"failure conditions"}]';
+    const reviewSchema=s.plans?'{"country":"country name",'+reviewFields+'}':cards.slice(0,-1)+','+reviewFields+'}'+cardRules;
     const format={
         petition:'{"country":"country name","title":"title of the letter","author":"office, duty and rank only, no personal name","body":"the letter itself","due":"deadline for the decision","domain":"domestic"} domain tells the field the matter really belongs to: domestic for domestic affairs, diplomacy for diplomacy, war for war. Put the deadline found in the material into due, and leave an empty string when there is none.',
         edict:'{"country":"country name","signer":"nominal authority","issuer":"issuing office","recipient":"addressee","body":"the document itself"} body holds nothing but the text of the document, from its opening to its closing.',
         // The answer of the plans request. The parser, the cards, the translation and the record of
         // an execution all hang on these keys and values, whatever the prompt above them says.
-        plans:'{"country":"country name","plans":[{"kind":"정수","title":"책략명","action":"왕의 말","deal":"핵심 거래","mechanism":"작동 방식","interests":"이해득실","conditions":"실행 조건","cost":"비용과 위험","failure":"실패 조건","fit":"국력 적합성","gainStat":"the sub-indicator that improves","lossStat":"the sub-indicator that falls","basis":"grounds for the kind and the sub-indicators"}]} '+
-            'plans holds 2 to 4 plans. kind is exactly one of 정수, 강수, 승부수. gainStat is exactly one of 정치적 결속, 행정력, 학술력, 생산력, 민생, 재정력, 전력, 병참력, 지휘력, 신뢰도, 외교망, 교섭력. '+
-            'lossStat is filled only for a 강수, with another one of those twelve names than gainStat. For a 정수 or a 승부수 it is an empty string. '+
-            'basis gives the political grounds for the kind and for the choice of sub-indicators in a sentence or two.'+(numbers?'':' Leave fit as an empty string.'),
-        review:'{"country":"country name","text":"the review"}',
+        plans:cards+cardRules,
+        review:reviewSchema+' Review every card exactly once in list order, with zero-based index. '+(s.plans?'Use only 검토할책략. Do not replace any card.':'Write plans and analysis in the same JSON object.')+' Include each relevant speaker once and 3–5 distinct Q&A pairs.',
         draft:'{"country":"country name","text":"the king\'s words"}',
         ministers:'{"messages":[{"speaker":"minister","house":"house","faction":"current faction","text":"utterance"}]}',
         forecast:'{"messages":[{"speaker":"name","text":"utterance"}]}',
@@ -169,10 +171,11 @@ export function buildTask({task,input,session:s,settings,stats,talk=[],order,uid
         party.length?'군의인물명단 carries only the names from the roster in World Info. For character and house follow World Info, and for present office and circumstances follow what has changed in the main RP. Do not assign these people an office that the material does not confirm.':'',
         entry==='motion'?'왕이올리는안건 is a course of action the king has not yet spoken aloud, and it is not a decision. Apply the instructions for presenting the king\'s opinion to royalLine only.':'',
         task==='speak'?'왕이방금한말 is already on screen. Do not rewrite or polish it. Put only the ministers\' utterances that follow it into messages.':'',
-        task==='plans'&&numbers?'최신상태 gives the figures that hold now, with every executed royal order already counted in.':'',
-        task==='plans'&&(executed.length||/집행 확정 · 국력 반영/.test(record))?'Lines marked 집행 확정 · 국력 반영 and the entries of 다른현안의집행 are royal orders that were really carried out, with the change each one already made to national power.':'',
+        ['plans','review'].includes(task)&&numbers?'최신상태 gives the figures that hold now, with every executed royal order already counted in.':'',
+        ['plans','review'].includes(task)&&(executed.length||/집행 확정 · 국력 반영/.test(record))?'Lines marked 집행 확정 · 국력 반영 and the entries of 다른현안의집행 are royal orders that were really carried out, with the change each one already made to national power.':'',
         ['ministers','forecast'].includes(task)?'The document and the reaction are a preview, not an accomplished event. Keep the earlier imagined dialogue separate from the actual record.':''],before],[
         shape+' '+once+' '+format,
+        task==='edict'&&order.plan?'선택한책략 fixes the substance. 왕이최종결정한내용 supplies the king’s phrasing. Preserve the original policy even if the phrasing changes.':'',
         doc?'Square brackets in the form are places to fill with real content. Leave no square brackets or blanks in the text of the document.':'',
         doc?'Do not invent prior correspondence, return, delegation, consent or events to fill a template. The decision maker, nominal authority, actual issuer, and recipient are separate. Only name an office as issuer when authorized. Leave unknown routing empty. Document preparation does not imply delivery or execution.':'',
         task==='petition'?'State only established facts and sincere intent as of receipt, including the original deadline. Give the duty or office in author. Do not invent personal names.':'',
@@ -211,7 +214,6 @@ export function string(value,limit=12000,optional=false){
 }
 // The written items of a card, in the order the cards show them, and the names they go by.
 export const planLabels={title:'책략명',action:'왕의 말',deal:'핵심 거래',mechanism:'작동 방식',interests:'이해득실',conditions:'실행 조건',cost:'비용과 위험',failure:'실패 조건',fit:'국력 적합성',basis:'분류 근거'};
-const planTexts=Object.keys(planLabels);
 // Every card gets a name of its own when it is made. Two cards of the same kind for the same
 // figure are still two cards, and a card made again is never taken for the one before.
 const cardId=()=>'c'+Array.from(crypto.getRandomValues(new Uint8Array(6)),b=>b.toString(16).padStart(2,'0')).join('');
@@ -258,7 +260,7 @@ export function parseAnswer(raw,task,country,numeric,count,from='',cast={}){
                 who.speaker=nameless.get(speaker);
             }
             if(who.name)named.add(who.name);
-            const identity=who.name?{house:who.house||'',country:nation,faction:who.faction||''}:{};
+            const identity=who.name?{house:who.house||'',country:nation,faction:who.faction||'',...(who.hanja?{hanja:who.hanja}:{})}:{};
             if(who.name&&m.faction&&m.faction!==who.faction&&m.faction!=='—'&&String(m.faction).length<35&&cast.history?.includes(m.faction))identity.faction=string(m.faction,35);
             const say=text.replace(/^([^：:\n]{1,48})[:：]\s*/, (s,n)=>[speaker,who.speaker].includes(n.trim())?'':s).trim();
             requireThat(say,'발언이 비었습니다.');
@@ -271,6 +273,20 @@ export function parseAnswer(raw,task,country,numeric,count,from='',cast={}){
         return {...base,domain:Object.hasOwn(routes,data.domain)?data.domain:'',title:string(data.title,180),author:string(data.author,100,true),body:string(data.body),due:string(data.due,180,true)};
     }
     if(task==='edict')return {...base,body:string(data.body),signer:string(data.signer,100,true),issuer:string(data.issuer,100,true),recipient:string(data.recipient,120,true)};
+    if(task==='review'){
+        const cards=cast.plans?null:parseAnswer(JSON.stringify(data),'plans',country,numeric);
+        const list=cast.plans||cards.plans;
+        requireThat(Array.isArray(data.people)&&data.people.length<=64&&Array.isArray(data.qa)&&data.qa.length>=3&&data.qa.length<=5,'인물 해설 또는 문답 형식이 올바르지 않습니다.');
+        requireThat(Array.isArray(data.analyses)&&data.analyses.length===list.length,'모든 책략의 검토가 필요합니다.');
+        const people=data.people.map(p=>({name:string(p?.name,80),text:string(p?.text,2000)}));
+        const qa=data.qa.map(p=>({q:string(p?.q,300),a:string(p?.a,2000)}));
+        const analyses=list.map((plan,index)=>{
+            const a=data.analyses.find(r=>r?.index===index||r?.index===String(index));
+            requireThat(a,'책략별 분석 순서가 잘못됐습니다.');
+            return {id:plan.id,how:string(a.how,2000),interests:string(a.interests,2000),cost:string(a.cost,2000),failure:string(a.failure,1000)};
+        });
+        return {...base,...cards,review:{people,qa,analyses}};
+    }
     if(task==='plans'){
         // Nothing is mended here. A list of the wrong length, a missing item, a kind or a figure
         // that is not one of the fixed values: each is said as it is, and no card is made.
@@ -283,16 +299,20 @@ export function parseAnswer(raw,task,country,numeric,count,from='',cast={}){
                 catch(e){throw Error(at+'의 ‘'+planLabels[k]+'’ 항목이 비었거나 형식이 다릅니다.'+again,{cause:e})}
             };
             const value=k=>typeof p?.[k]==='string'?p[k].trim():p?.[k]==null?'':null;
-            const kind=plainKind(value('kind')),gainStat=value('gainStat'),lossStat=value('lossStat');
-            requireThat(KINDS.includes(kind),at+'의 종류(kind)가 정수·강수·승부수 중 하나가 아닙니다. 받은 값: '+shown(p?.kind)+'.'+again);
-            requireThat(MEASURES.includes(gainStat),at+'의 개선 지표(gainStat)가 아홉 하위지표 중 하나가 아닙니다. 받은 값: '+shown(p?.gainStat)+'.'+again);
-            requireThat(lossStat!==null&&(!lossStat||MEASURES.includes(lossStat)),at+'의 저하 지표(lossStat)가 아홉 하위지표 중 하나가 아닙니다. 받은 값: '+shown(p?.lossStat)+'.'+again);
-            const reason=flaw({kind,gain:gainStat,loss:lossStat});
+            const kind=value('kind')==='응수타진'?'응수타진':plainKind(value('kind')),gainStat=value('gainStat'),lossStat=value('lossStat');
+            const passive=kind==='응수타진';
+            requireThat(passive||KINDS.includes(kind),at+'의 종류를 확인해 주세요.'+again);
+            requireThat(passive?gainStat===''&&lossStat==='':MEASURES.includes(gainStat),at+'의 국력 지표가 올바르지 않습니다.'+again);
+            requireThat(lossStat!==null&&(!lossStat||MEASURES.includes(lossStat)),at+'의 저하 지표가 올바르지 않습니다.'+again);
+            const reason=passive?'':flaw({kind,gain:gainStat,loss:lossStat});
             requireThat(!reason,at+': '+reason+again);
-            const plan={id:cardId(),kind,gainStat,lossStat,...Object.fromEntries(planTexts.map(k=>[k,k==='fit'&&!numeric?'':text(k)]))};
+            const stats=p.stats??[gainStat,lossStat].filter(Boolean);
+            requireThat(Array.isArray(stats)&&stats.length>=1&&stats.length<=2&&new Set(stats).size===stats.length&&stats.every(x=>MEASURES.includes(x)),at+'의 그래프 지표를 확인해 주세요.'+again);
+            const plan={id:cardId(),kind,gainStat,lossStat,stats,...Object.fromEntries(['title','action','deal','fit','basis'].map(k=>[k,k==='fit'&&!numeric?'':text(k)]))};
             plan.action=string(speech(nation,plan.action),1600);
             return plan;
         });
+        requireThat(plans.filter(p=>p.kind==='응수타진').length===1,'응수타진은 한 장이어야 합니다.'+again);
         requireThat(new Set(plans.map(p=>p.action)).size===plans.length,'왕의 말이 똑같은 책략이 둘 이상 있습니다.'+again);
         return {...base,plans};
     }
@@ -401,8 +421,8 @@ export function ask({context,session,task,input,signal,ensure,talk,order,uid}){
             const source=cutoff==null?session:{...session,item,mail,topic:mail.title};
             const {text:rp,sheets,roster}=await bundle(c,source,task==='petition'?'':input,end(c));
             const prompt=buildTask({session:source,task,input,settings,stats,talk,order,uid,names,rp,sheets,roster,
-                executed:task==='plans'?executedElsewhere(view,source.item.id):[]});
-            Object.assign(cast,{sheets,roster,history:JSON.stringify(visible(c.chat,end(c))),korean:(source.item?.language||settings.language)==='Korean',persona:c.name1||'',evidence:prompt.user,taken:[...(source.item.stages?speakersOf(source.item):[]),...(talk||[]).map(m=>m.speaker)]});
+                executed:['plans','review'].includes(task)?executedElsewhere(view,source.item.id):[]});
+            Object.assign(cast,{plans:session.plans,sheets,roster,history:JSON.stringify(visible(c.chat,end(c))),korean:(source.item?.language||settings.language)==='Korean',persona:c.name1||'',evidence:prompt.user,taken:[...(source.item.stages?speakersOf(source.item):[]),...(talk||[]).map(m=>m.speaker)]});
             return prompt;
         },
         parse:(raw,{settings,stats})=>task==='country'?parseAnswer(raw,task,session.country):

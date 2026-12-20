@@ -2,14 +2,15 @@ import {routes,category,mailTitle,mailSeal,forms,formsFor,firstDecision,simKind,
 import * as host from '../../../../script.js';
 import {sourceFields,renderText,inlineMode} from './language.js';
 import {prepareInsert,prepareDiscard,commit,persist,changeInjection,getSim,setSim,reconcile} from './ledger.js';
-import {prefs,ask,latest,standing,hasNumbers,crown,speech,checkSpace,translate,checkProfile,taskNames,planLabels} from './council.js';
-import {HANJA,MEASURES,AREAS,areaGrade,linkOf,flaw,preview,settle,changeText,gradeText,effectText,recordText} from './power.js';
+import {prefs,ask,latest,standing,hasNumbers,crown,speech,checkSpace,translate,checkProfile,taskNames} from './council.js';
+import {HANJA,MEASURES,linkOf,flaw,preview,settle,changeText,effectText,recordText} from './power.js';
 import {rpPrompt} from './prompts.js';
 import {activeFlags as flags,scope,signature,chain,stateIn,append,replay,receive,freshStages,forecastUid,NOTICE,EVENTS} from './ledger.js';
 import {mountSettings} from './settings.js';
 import {countries} from './affairs.js';
 import {ruler,minister} from './people.js';
 import {sims,branch,score,boardOf,roundFields,finished,play,LAST,FULL} from './sim.js';
+import {labelKo,familyMark,factionColor,storageKey,restore,remember,forget,clearStrategyCache} from './court-ui.js';
 const context=()=>SillyTavern.getContext();
 const {eventSource:bus,eventTypes:ev}=context();
 const dialog=document.createElement('dialog');
@@ -137,7 +138,7 @@ function home(){
     panelId=signature(context());dismiss();session=null;
     const nation=latest(context())?.nation;
     const body=sheet(countries.includes(nation)?nation+' 조정':'조정','삼국시대','朝廷');
-    body.append(route('서신함','書函',()=>openBox()),route('내정','內政',()=>propose(true)));
+    body.append(route('서신함','書函',()=>openBox()),route('내정','內政',propose));
     dialogBack=close;
 }
 function openBox(uid){
@@ -146,8 +147,9 @@ function openBox(uid){
     const view=replay(context());
     if(uid&&view.letters.some(m=>m.uid===uid))return selectMail(uid,close);
     const body=sheet('서신함','삼국시대','書');
-    if(!view.letters.length)body.append(node('p','sgc-hint','아직 도착한 서신이 없습니다.'));
-    for(const m of [...view.letters].reverse()){
+    const inbox=view.letters.filter(m=>!m.royal&&m.kind!=='제안');
+    if(!inbox.length)body.append(node('p','sgc-hint','아직 도착한 서신이 없습니다.'));
+    for(const m of [...inbox].reverse()){
         const a=view.cases.get(m.id),{awaiting,newest,due}=describe(a,m);
         const title=mailTitle(m)+'　'+m.title;
         const phase=awaiting?'삽입 대기':!newest?'이전 서신':a.phase;
@@ -155,40 +157,56 @@ function openBox(uid){
         if(!awaiting&&(!newest||a.phase==='종결'))link.classList.add('sgc-past');
         body.append(link);
     }
-    footer(btn('돌아가기',home,'sgc-light'),btn('제안',()=>propose(),'sgc-mid'));
+    footer(btn('돌아가기',home,'sgc-light'));
     dialogBack=home;
 }
 // 고구려에서, 연개소문에게서
 const from=m=>m.from?m.from===ruler(m.fromCountry)?m.fromCountry+'에서':m.from+'에게서':['국서','밀서'].includes(m.kind)?'보낸 이 미상':'';
-function propose(royal=false){
-    if(!ready())return tell(blocked);
-    const back=royal?home:openBox;
-    const body=sheet(royal?'내정':'제안',royal?'조정':'국정 안건',royal?'內政':'議');
-    const field=input(royal?'조정에 올릴 안건':'제안할 내용','',5);
+function propose(){
+    const back=home,royal=true;
+    const body=sheet('내정','조정','內政');
+    const field=input('조정에 올릴 안건','',5);
     field.maxLength=12000;
+    field.disabled=!ready();
     body.append(field);
-    if(royal)field.placeholder='내정·전쟁·외교 등 논의할 안건을 적어 주세요.';
-    if(!royal)body.append(node('p','sgc-hint','제안하면 본 RP에 미결 현안으로 전달됩니다.'));
+    field.placeholder='내정·전쟁·외교 등 논의할 안건을 적어 주세요.';
+    const view=replay(context());
+    const motions=view.letters.filter(m=>m.royal||m.kind==='제안').reverse();
+    if(motions.length){
+        const list=node('div');
+        for(const m of motions){
+            const a=view.cases.get(m.id);
+            list.append(route(m.title,a.phase||'왕명',()=>selectMail(m.uid,propose)));
+        }
+        body.append(disclosure('기존 안건',list));
+    }
     dialogBack=back;
-    footer(btn('돌아가기',back,'sgc-light'),btn(royal?'명령 하달':'제안하기',()=>{
+    footer(btn('돌아가기',back,'sgc-light'),btn('명령 하달',()=>{
         if(!usable())return close();
         if(!ready())return tell(blocked);
         const value=field.value.trim(),c=context(),nation=latest(c)?.nation;
         if(!value||unsafe(value))return tell('일반 문장으로 적어 주세요.');
         // A direct motion is open-ended. A later report supplies its own event domain.
-        const event=royal?'STRATEGY':'DOMESTIC';
-        const title=royal&&value.length>32?value.slice(0,31)+'…':value;
-        const letter={id:0,kind:'제안',title,event,due:'',...(royal?{royal,body:value}:{})};
+        const letter={id:0,kind:'제안',title:value.length>32?value.slice(0,31)+'…':value,event:'STRATEGY',due:'',royal,body:value};
         const submit=country=>{
             const op=append(c,{kind:'proposal',country,letter});
             save();selectMail(op.n,back);
         };
         if(countries.includes(nation))return submit(nation);
-        if(!royal)return submit('');
+
         // Resolve nationality before creating a private royal motion, with no state prompt required.
-        session={item:{id:0,title,mail:[letter],stages:[],steps:[],through:0},mail:letter,topic:title,country:'',version:replay(c).version};
+        session={item:{id:0,title:letter.title,mail:[letter],stages:[],steps:[],through:0},mail:letter,topic:letter.title,country:'',version:replay(c).version};
         run('country','',data=>submit(data.country));
     },'sgc-dark'));
+}
+function cacheAddress(s){
+    return storageKey(signature(context()),s);
+}
+function clearCards(s){
+    for(const uid of ['plans','review']){
+        jobs.get(uid)?.ac.abort();jobs.delete(uid);partial.delete(uid);troubles.delete(uid);
+    }
+    forget(s);s.cache=cacheVersion;
 }
 function selectMail(uid,back){
     if(!usable())return close();
@@ -196,7 +214,9 @@ function selectMail(uid,back){
     if(!mail)return openBox();
     const item=view.cases.get(mail.id),country=item.country||mail.country||'';
     session={item,mail,country,topic:mail.title,cache:cacheVersion,plans:null,review:'',version:view.version,back,unsent:''};
-    const {awaiting,tail}=describe(item,mail);
+    const {awaiting,tail,locked}=describe(item,mail);
+    session.storage=cacheAddress(session);
+    if(!locked)restore(session);
     if(awaiting&&ready(country)&&!retiredKind(mail.kind)&&!retiredKind(tail.order.form))return edictView(tail.uid);
     detail();
     if(ready()&&mail.kind!=='제안'&&!mail.body&&!mail.reopened&&!retiredKind(mail.kind))run('petition');
@@ -205,7 +225,8 @@ function reloadSession(invalidate=true){
     const view=replay(context()),s=session;
     s.mail=view.letters.find(m=>m.uid===s.mail.uid);s.item=view.cases.get(s.mail.id);s.topic=s.mail.title;
     s.version=view.version;
-    if(invalidate){s.review='';s.plans=null;s.plansTr=null;s.reviewTr=null;s.cache=cacheVersion}
+    if(invalidate)clearCards(s);
+    s.storage=cacheAddress(s);
 }
 function headerTool(label,fn){
     const h=dialog.querySelector('header');
@@ -253,7 +274,7 @@ function detail(){
     if(retired||locked||letter&&!m.body){bottom(footer(),'돌아가기',back,sent||retired?null:talk);return}
     const f=footer(btn('군의',callCouncil,'sgc-mid'));
     if(!m.royal)strategyToggle(f,false);
-    generalChoices(body);
+
     bottom(f,'돌아가기',back,talk);
 }
 function callCouncil(){
@@ -306,7 +327,7 @@ async function insertStage(stage,sim){
     const link=stage.order?.plan;
     let power=null,drawn='';
     if(link){
-        if(!link.source||link.source!==stage.order.decision){active=null;return tell('결정문과 카드 연결을 다시 확인해 주세요.')}
+        if(!link.card||!link.kind){active=null;return tell('책략 정보를 확인해 주세요.')}
         const nation=stage.country||s.country,{row}=figures(nation),gamble=link.kind==='승부수'&&!flaw(link)&&!!row;
         drawn=gamble?rollKey(c,s.item.id,stage):'';
         power=settle(link,nation,row,gamble?drawFor(drawn,prefs(c).failRate):{});
@@ -332,10 +353,11 @@ async function insertStage(stage,sim){
         const fixed=!power?'':power.void?' 국력 효과 없음 · '+power.void:' 집행 확정 · '+recordText(power);
         if(!usable()||session!==s)return;
         active=null;settings?.refresh();
-        if(candidate.finish){
+        if(candidate.finish||stage.order&&stage.uid===s.item.stages.at(-1)?.uid){
+            clearCards(s);
             close();window.toastr?.success('주입 관리에 반영했습니다.'+fixed);return;
         }
-        reloadSession();
+        reloadSession(false);
         if(stage.order){s.sim=null;s.decision=null;edictView(stage.uid)}
         else if(stage.mailUid&&stage.mailUid!==session.mail.uid)detail();
         else talkView(stage.uid);
@@ -347,22 +369,23 @@ async function insertStage(stage,sim){
 function bubble(list,who,value,kind='',note='',mark='',id={}){
     const line=node('div','sgc-bubble '+kind),text=node('div'),tag=node('b','',who),said=node('div','sgc-said',value);
     if(!kind){
-        let h=0;
-        for(const ch of [id.country||session?.country,id.faction||who].join(':'))h=(h*31+ch.codePointAt(0))>>>0;
-        line.style.color='hsl('+(h%360)+' 45% 32%)';
+        const house=labelKo(id.house),party=labelKo(id.faction);
+        line.style.color=factionColor(id.country||session?.country,party,who);
         line.classList.add('sgc-seat');
-        if(id.house)tag.append(node('small','sgc-house',id.house));
-        if(id.faction)tag.append(node('span','sgc-faction',id.faction));
+        mark=familyMark(id.house,id.hanja,who)||mark;
+        if(house)tag.append(node('small','sgc-house',house));
+        if(party)tag.append(node('span','sgc-faction',party));
     }
     if(note)tag.append(node('small','',note));
     const badge=node('span','sgc-badge',mark||(kind==='sgc-king'?'王':kind==='sgc-brief'?'報':Array.from(who)[0]));
+    if(badge.textContent.length>1)badge.classList.add('sgc-compound');
     badge.setAttribute('aria-hidden','true');
     text.append(tag,said);line.append(badge,text);list.append(line);
     return said;
 }
 function threadHeading(body,at){
     const c=context(),state=latest(at==null?c:{...c,chat:c.chat.slice(0,at)});
-    const date=[state?.date,session.country].filter(Boolean).join(' · ');
+    const date=[labelKo(state?.date?.replace(/年/g,'년').replace(/月/g,'월').replace(/日/g,'일')),session.country].filter(Boolean).join(' · ');
     body.append(node('div','sgc-ink',date));
 }
 function showSource(list,m){
@@ -472,7 +495,7 @@ function meeting(h,appendOnly=false){
         field.onkeydown=e=>{if(!e.isComposing&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();send.click()}};
         speech.append(field);f.insertBefore(speech,bar);bar.classList.add('sgc-three');bar.append(send);
         strategyToggle(f,true);
-        generalChoices(body);
+
         bar.append(btn('집행',()=>{
             if(!field.value.trim())return question('결정할 내용을 입력하세요.');
             decide(field.value.trim());
@@ -521,23 +544,12 @@ async function decide(text,link){
     if(retiredKind(m.kind))return detail();
     if(busy())return tell('현재 응답이 끝난 뒤 다시 시도해 주세요.');
     const d=s.decision??=awaiting?{...tail.order,text:tail.order.decision}:{...firstDecision(m),text:''};
-    if(text!=null){d.text=text;d.plan=link?.kind?link:undefined;d.general=link?.general||undefined}
-    if(!ready(s.country))return tell(blocked);
-    const selected=d.plan?.source?d.plan:null;
-    if(d.plan&&d.plan.source!==d.text.trim())d.plan=undefined;
-    const body=sheet('결정',[s.country,routes[d.type]].filter(Boolean).join(' · '),'決'),choices=node('div'),source=node('div');
-    // Where this decision comes from, and what goes with it. The king may cut a card loose.
-    function origin(){
-        source.replaceChildren();
-        if(d.general)source.append(note('일반 결정 · '+d.general,'책략이 아니므로 국력 효과와 추첨이 없습니다. 결정만 기록됩니다.'));
-        if(!d.plan){source.append(note('일반 결정 · 국력 효과 없음','카드 효과나 추첨을 적용하지 않습니다.'));if(selected)source.append(btn('카드 원안 복원',()=>decide(selected.source,selected),'sgc-link'));return;}
-        const box=note('','');box.replaceChildren();
-        const head=node('h4','','책략 · ');head.append(kindMark(d.plan.kind),node('span','',' · '+d.plan.title));
-        box.append(head,effectBox(d.plan,s.country).box,node('p','sgc-hint','문서를 삽입하는 순간 한 번 확정됩니다. 그 전에는 아무것도 바뀌지 않습니다.'),
-            btn('책략 연결 해제',()=>{d.plan=undefined;origin()},'sgc-link'));
-        source.append(box);
+    if(text!=null){
+        d.text=text;d.plan=link?.kind&&link.kind!=='응수타진'?link:undefined;
+        d.general=link?.kind==='응수타진'?link.title:undefined;
+        if(!formsFor(d.type).includes(d.form))d.form=firstDecision(m).form;
     }
-    origin();body.append(source);
+    const body=sheet('결정',[s.country,routes[d.type],towards(d)].filter(Boolean).join(' · '),'決'),choices=node('div');
     const back=()=>{
         const talk=lastTalk();
         if(talk)talkView(talk.uid);else if(s.opinion)meeting();else detail();
@@ -550,16 +562,20 @@ async function decide(text,link){
         }));
         choices.replaceChildren(node('h4','','문서 종류'),kinds);
     }
-    draw();body.append(choices);
-    const field=input('결정 내용',d.text,5);field.maxLength=2000;field.oninput=()=>{d.text=field.value;if(d.plan&&d.text.trim()!==d.plan.source){d.plan=undefined;origin()}};
+    if(!d.general){draw();body.append(choices)}
+    const field=input('결정 내용',d.text,5);field.maxLength=2000;field.oninput=()=>{d.text=field.value};
     body.append(node('h4','','결정 내용'),field);
     footer(btn('돌아가기',back,'sgc-light'),btn('결정',()=>{
         const value=d.text.trim();
         if(!value)return question('결정할 내용을 입력하세요.');
+        if(d.general){
+            if(!usable()||busy()||active||saving||!ready(s.country)||replay(context()).version!==s.version)return tell('현안 상태를 확인하세요.');
+            const order={form:'응수타진',general:d.general,decision:value,type:d.type,noDocument:true};
+            record('edict',{body:value,country:s.country},'',order);save();return;
+        }
         if(!formsFor(d.type).includes(d.form))return question('문서 종류를 고르세요.');
-        if(d.plan&&value!==d.plan.source){d.plan=undefined;origin();return tell('변경된 결정에서 책략 효과를 해제했습니다. 다시 확인하세요.')}
         const go=()=>run('edict',value,null,{order:{form:d.form,type:d.type,decision:value,
-            ...(d.plan?{plan:d.plan}:{}),...(d.general?{general:d.general}:{})}});
+            ...(d.plan?{plan:{...d.plan}}:{})}});
         const old=getSim(context());
         if(awaiting&&old?.uid===tail.uid)return question('이 문서로 진행한 '+sims[old.kind].name+' 기록이 지워집니다. 다시 결정하시겠습니까?',go);
         go();
@@ -576,22 +592,25 @@ function edictView(uid){
     if(!o.noDocument)body.append(node('p','sgc-hint',orderName(o,h.country)));
     body.append(live(node('div','sgc-text'),uid,src,'body'));
     if(!retiredKind(o.form)&&!retiredKind(s.mail.kind))translationTools(body,src,uid,()=>edictView(uid));
-    if(o.general)body.append(note('일반 결정 · '+o.general,'책략이 아니므로 국력 효과와 추첨이 없습니다.'));
+
     if(o.plan){
         const box=note('',''),p=h.power;box.replaceChildren();
         const head=node('h4','','책략 · ');head.append(kindMark(o.plan.kind),node('span','',' · '+o.plan.title));box.append(head);
         // Before the insertion this is a preview. After it, the record that was saved once.
-        if(!done)box.append(effectBox(o.plan,h.country||s.country).box,node('p','sgc-hint','삽입하는 순간 한 번 확정됩니다. 그 전에는 아무것도 바뀌지 않습니다.'));
+        if(!done)box.append(effectBox(o.plan,h.country||s.country).box);
         else if(!p)box.append(node('p','sgc-hint','국력 효과 기록이 없습니다.'));
         else if(p.void)box.append(node('p','sgc-warn','국력 효과 없음 · '+p.void));
         else{
             box.append(node('p','sgc-fixed',(p.kind==='승부수'?(p.failed?'승부수 실패 · ':'승부수 성공 · '):'집행 확정 · ')+p.changes.map(changeText).join(' · ')));
-            if(p.kind==='승부수')box.append(node('p','sgc-hint','확정 당시 실패 확률 '+p.failRate+'% · 한 번 판정해 저장한 결과입니다. 설정을 바꿔도 달라지지 않습니다.'));
+            if(p.kind==='승부수')box.append(node('p','sgc-hint','실패 확률 '+p.failRate+'%'));
         }
         body.append(box);
     }
+    if(o.noDocument){
+        footer(btn('돌아가기',done?detail:()=>decide(),'sgc-link'),btn(done?'삽입됨':'삽입',()=>!done&&insertStage(h),'sgc-dark')).querySelector('.sgc-dark').disabled=done;
+        return;
+    }
     body.append(disclosure('왕이 정한 내용',node('div','sgc-text',o.decision)));
-    if(o.noDocument){footer(btn('돌아가기',detail,'sgc-link'),btn(done?'삽입됨':'삽입',()=>!done&&insertStage(h),'sgc-dark')).querySelector('.sgc-dark').disabled=done;return}
     if(h.sim)showOutcome(body,h.sim,h.sim.beats[0]);
     const talk=lastTalk();
     if(talk)body.append(btn('군의 기록 〉',()=>talkView(talk.uid),'sgc-link'));
@@ -876,7 +895,7 @@ function translationTrouble(){
 }
 function keepTranslation({uid,id,owner,target,round},values){
     const tr={target,values};
-    if(uid==='plans'||uid==='review'){if(owner===session)owner[uid+'Tr']=tr;return}
+    if(uid==='plans'||uid==='review'){if(owner===session){owner[uid+'Tr']=tr;remember(owner)}return}
     if(isSim(uid)){
         if(!round||simRound(owner.sim,uid)!==round)return;
         round.tr=tr;
@@ -962,6 +981,7 @@ function editTranslation(parent,source,uid,back){
 // ---- Plans and national power --------------------------------------------------
 // 정수 正手. Only the hanja of a gamble is red.
 function kindMark(kind){
+    if(kind==='응수타진')return node('span','sgc-kind',kind);
     const el=node('span','sgc-kind',kind+'(');
     el.append(node('span',kind==='승부수'?'sgc-hanja sgc-gamble':'sgc-hanja',(HANJA[kind]||'')+')'));
     return el;
@@ -983,7 +1003,7 @@ function effectBox(link,country){
     const box=node('div','sgc-effect'),{state,row}=figures(country),bad=flaw(link);
     if(bad){box.append(node('p','sgc-warn',bad));return {box,blocked:true}}
     if(!row){
-        box.append(node('p','',effectText(link)),node('p','sgc-hint',(state?'상태창에 '+(country||'자국')+'의 국력 수치가 없습니다.':'유효한 상태창이 없어 국력 수치를 알 수 없습니다.')+' 수치를 지어내지 않으므로, 이대로 삽입하면 국력 효과 없이 기록됩니다.'));
+        box.append(node('p','sgc-warn','국력 수치를 확인할 수 없습니다.'));
         return {box};
     }
     const seen=preview(link,row),gamble=link.kind==='승부수';
@@ -991,9 +1011,9 @@ function effectBox(link,country){
         box.append(node('p','',effectText(link)),node('p','sgc-warn',seen.reason+' 본 RP의 상태창에 그 지표가 적힌 뒤에 집행할 수 있습니다.'));
         return {box,blocked:true};
     }
-    box.append(node('p','',(gamble?'성공하면 ':'')+seen.changes.map(changeText).join(' · ')),
-        node('p','sgc-hint',seen.grades.map(gradeText).join(' · ')+(gamble?' · 실패하면 변동 없음 · 현재 실패 확률 '+prefs(context()).failRate+'%':'')));
-    if(state.legacy)box.append(node('p','sgc-hint','상태창이 옛 10점 규격이어서 3배로 환산해 읽었습니다. 새 통합 QR의 ‘국가 규약 적용’을 다시 눌러 주세요.'));
+    box.append(node('p','sgc-expected','예상 국력 변화　'+seen.changes.map(changeText).join(' · ')));
+    if(gamble)box.append(node('p','sgc-hint','실패 확률 '+prefs(context()).failRate+'%'));
+    if(state.legacy)box.append(node('p','sgc-hint','기존 10점 기준 환산'));
     return {box};
 }
 // One draw for one execution. It is made when the document is inserted and kept until that
@@ -1017,43 +1037,53 @@ function forgetRoll(key){
     rolls.delete(key);
     try{localStorage.removeItem(key)}catch{}
 }
-// Keeping things as they are, putting a matter off and staying out of it are decisions of the
-// king's own. They are no cards: none is counted as a plan, and nothing of a card goes with them.
-const general={'현상 유지':'현상을 유지한다. 이 안건으로 새 조치를 내리지 않는다.',보류:'이 안건의 결정을 보류한다.',불개입:'이 일에 개입하지 않는다.'};
-function generalChoices(parent){
-    const panel=disclosure('일반 결정 · 국력 효과 없음',row(...Object.keys(general).map(name=>btn(name,()=>{
-        if(!ready(session.country)||busy()||active||saving)return tell(blocked);
-        const s=session;
-        question(general[name]+' 문서 없이 이 결정만 기록할까요?',async()=>{
-            if(!usable()||s!==session||!ready(s.country)||saving||active||busy()||s.version!==replay(context()).version)return;
-            const order={form:'일반 결정',general:name,decision:general[name],type:category(s.mail),noDocument:true};
-            record('edict',{body:general[name],country:s.country},'',order);
-            save();
-        });
-    },'sgc-light'))));
-    panel.classList.add('sgc-general');parent.append(panel);
+function indicators(plan,country){
+    const box=node('div','sgc-bars'),scores=figures(country).row;
+    for(const name of plan.stats){
+        const n=scores?.[MEASURES.indexOf(name)];
+        if(!Number.isInteger(n))continue;
+        const line=node('div','sgc-measure'),track=node('i'),fill=node('b');
+        fill.style.width=n/30*100+'%';track.append(fill);
+        line.append(node('span','',name),track,node('span','',n+' / 30'));box.append(line);
+    }
+    return box;
 }
 function withPlans(done){
     if(!session.plans||session.cache!==cacheVersion)return run('plans','',done);
     done();
 }
 function strategyToggle(f,meetingMode){
+    const s=session;
+    function savePosition(){
+        if(!panel.hidden&&panel.isConnected){
+            s.trayTop=panel.scrollTop;s.footerTop=f.scrollTop;remember(s);
+        }
+    }
     const toggle=btn('책략',()=>{
         if(!panel.hidden){hide();return}
         withPlans(draw);
     },'sgc-mid');
     toggle.setAttribute('aria-expanded','false');
     f.querySelector('.sgc-row').append(toggle);
-    const panel=node('div','sgc-strategies');panel.hidden=true;
-    f.append(panel);
+    const panel=node('div','sgc-strategies');panel.hidden=true;f.append(panel);
     function hide(){
+        savePosition();s.trayOpen=false;remember(s);
         panel.hidden=true;toggle.setAttribute('aria-expanded','false');panel.replaceChildren();
     }
+    function reposition(){
+        if(!panel.isConnected||panel.hidden)return;
+        const pick=panel.querySelector('[aria-expanded=true]');
+        if(s.trayTop!=null)panel.scrollTop=s.trayTop;
+        else if(pick)panel.scrollTop+=pick.getBoundingClientRect().top-panel.getBoundingClientRect().top-1;
+        f.scrollTop=s.footerTop||0;
+    }
+    panel.addEventListener('scroll',()=>{if(!panel.hidden&&panel.isConnected)s.trayTop=panel.scrollTop});
+    if(s.trayOpen&&s.plans&&s.cache===cacheVersion)draw();
     function draw(){
-        if(!panel.isConnected)return;
-        toggle.setAttribute('aria-expanded','true');
+        if(!panel.isConnected||s!==session||!s.plans)return;
+        s.trayOpen=true;toggle.setAttribute('aria-expanded','true');
         panel.hidden=false;panel.replaceChildren();
-        const s=session,src=sourceFields('plans',s);
+        const src=sourceFields('plans',s);
         // A card is told apart by its own name, never by its place, its kind or its figure.
         for(const p of s.plans){
             const link=linkOf(p),pick=btn('',()=>{
@@ -1061,13 +1091,12 @@ function strategyToggle(f,meetingMode){
                 for(const other of panel.querySelectorAll('.sgc-pick')){
                     other.setAttribute('aria-expanded','false');other.nextElementSibling.hidden=true;
                 }
-                if(opening){
-                    choices.hidden=false;pick.setAttribute('aria-expanded','true');
-                    choices.scrollIntoView({block:'nearest'});
-                }
+                s.chosen=opening?p.id:null;
+                if(opening){choices.hidden=false;pick.setAttribute('aria-expanded','true')}
+                s.trayTop=null;reposition();savePosition();
             },'sgc-pick');
             pick.append(kindMark(p.kind),live(node('span'),'plans',src,p.id+'.title'));
-            pick.setAttribute('aria-expanded','false');pick.dataset.card=p.id;
+            pick.setAttribute('aria-expanded',String(p.id===s.chosen));pick.dataset.card=p.id;
             const opinion=[btn('의견 제시',()=>run('draft',p.action,data=>{
                 // How the question ends is up to the prompt. Nothing is added to it here.
                 const tr=data.translation,translated=tr?.values?.text?{...tr,values:{text:speech(s.country,tr.values.text)}}:null;
@@ -1083,14 +1112,18 @@ function strategyToggle(f,meetingMode){
                 if(!meetingMode)callCouncil();
                 fill();
             }),'sgc-mid')];
-            const effect=effectBox(link,s.country),carry=btn('집행',()=>decide(p.action,link),'sgc-dark');
+            const passive=p.kind==='응수타진';
+            const effect=passive?{box:node('div','sgc-effect','예상 국력 변화　없음')}:effectBox(link,s.country);
+            const carry=btn('집행',()=>{savePosition();decide(p.action,link)},'sgc-dark');
             carry.disabled=!!effect.blocked;
-            const choices=node('div','sgc-card-body');
-            choices.append(effect.box,row(...opinion,carry));
-            choices.hidden=true;panel.append(pick,choices);
+            const choices=node('div','sgc-card-body'),main=node('div','sgc-analysis');
+            main.append(live(node('div'),'plans',src,p.id+'.deal'),indicators(p,s.country));
+            if(p.fit)main.append(live(node('div'),'plans',src,p.id+'.fit'));
+            choices.append(main,effect.box,row(...opinion,carry));
+            choices.hidden=p.id!==s.chosen;panel.append(pick,choices);
         }
-        if(s.plansBeforeReview)panel.append(node('p','sgc-hint','검토 전 책략'));
         translationTools(panel,src,'plans',()=>{if(panel.isConnected)draw();else returnToPlans()});
+        remember(s);requestAnimationFrame(reposition);
     }
     function returnToPlans(){
         if(!meetingMode)detail();
@@ -1124,45 +1157,42 @@ function popupSheet(title,stamp,kind=''){
 }
 function review(){
     if(!thread(session.item,session.mail).some(h=>meetingTask(h.task)))return;
-    if(!session.review||session.cache!==cacheVersion)return run('review','',review);
+    if(!session.review||!session.plans||session.cache!==cacheVersion)return run('review','',reviewSheet);
     reviewSheet();
 }
 function reviewSheet(){
-    const s=session,m=s.mail,src=s.plans?sourceFields('plans',s):{},body=popupSheet('책략 검토','檢討');
-    body.append(disclosure(s.topic,m.body&&!m.royal?live(node('div','sgc-text'),m.source,sourceFields('petition',m),'body'):node('div','sgc-text',m.body||s.topic)));
-    body.append(live(node('div','sgc-text'),'review',{text:s.review},'text'));
-    const spoken=thread(s.item,s.mail).filter(h=>h.task==='speak'&&h.royalLine);
-    for(const h of spoken)body.append(node('blockquote','sgc-quote','“'+h.royalLine+'”'));
-    const headings=Object.entries(planLabels).filter(([k])=>k!=='title');
-    if(!s.plans||s.plansBeforeReview){
-        body.append(node('p','sgc-hint',s.plans?'아래는 검토 전 책략입니다.':'검토한 내용을 바탕으로 책략을 구상할 수 있습니다.'),
-            btn(s.plans?'검토 반영 재구상':'책략 구상',()=>run('plans','',reviewSheet),'sgc-mid'));
-    }
-    for(const p of s.plans||[]){
-        const value=k=>live(node(k==='title'?'span':'div'),'plans',src,p.id+'.'+k),details=node('div','sgc-analysis');
-        details.append(node('h4','','국력 효과 · 집행 전 미리보기'),effectBox(linkOf(p),s.country).box);
-        for(const [k,label] of headings)if(p[k])details.append(node('h4','',label),value(k));
-        const entry=disclosure('',details),name=node('span');name.append(kindMark(p.kind),node('span','','  ·  '),value('title'));
-        entry.firstChild.append(name);body.append(entry);
-    }
-    // The figures that hold now, every settled execution counted in.
-    const current=standing(context());
-    if(hasNumbers(current)){
-        const box=node('div','sgc-analysis');
-        for(const [name,values] of Object.entries(current.scores)){
-            box.append(node('h4','',name));
-            for(const [area,at] of Object.entries(AREAS)){
-                const g=areaGrade(values,area);
-                box.append(label(area+(g?' '+g+'등급':'')+' · '+at.map(i=>MEASURES[i]).join(' · '),node('span','',at.map(i=>values[i]??'—').join(' / '))));
-            }
+    const s=session,r=s.review;
+    if(!r||!s.plans)return;
+    const body=popupSheet('책략 검토','檢討','sgc-review-all'),src=sourceFields('review',{review:r}),titles=sourceFields('plans',s);
+    const line=(parent,key)=>parent.append(live(node('div'),'review',src,key));
+    const people=thread(s.item,s.mail).flatMap(h=>(h.speakers||[]).map((name,i)=>({name,...h.identities?.[i]})));
+    if(r.people.length)body.append(node('h3','','등장인물의 생각과 말'));
+    r.people.forEach(({name},i)=>{
+        const p=people.findLast(x=>x.name===name||x.hanja===name||labelKo(x.name)===labelKo(name));
+        const el=node('div','sgc-person'),title=node('b','',p?.name||name);
+        title.style.color=factionColor(s.country,p?.faction,p?.name||name);
+        el.append(title,node('span','',[labelKo(p?.house),labelKo(p?.faction)].filter(Boolean).join(' · ')));
+        line(el,'person'+i);body.append(el);
+    });
+    body.append(node('h3','','질문과 답'));
+    r.qa.forEach((_,i)=>{
+        const el=node('div','sgc-qa');
+        el.append(live(node('strong'),'review',src,'q'+i));line(el,'a'+i);body.append(el);
+    });
+    s.plans.forEach((p,i)=>{
+        const el=node('section','sgc-unit'),head=node('h3'),part=node('div','sgc-analysis');
+        head.append(kindMark(p.kind),live(node('span'),'plans',titles,p.id+'.title'));
+        for(const [k,label] of [['how','내용과 작동 방식'],['interests','목표와 이해관계'],['cost','실행 조건과 대가']]){
+            part.append(node('h4','',label));line(part,'analysis'+i+'.'+k);
         }
-        body.append(disclosure('현재 국력 · 30점 기준',box));
-    }
-    const translation=node('div','sgc-review-translation');
-    translationTools(translation,{text:s.review},'review',reviewSheet);
-    body.append(translation);
+        const risk=node('div','sgc-risk','실패 조건　');
+        risk.append(live(node('span'),'review',src,'analysis'+i+'.failure'));
+        part.append(risk);el.append(head,part);body.append(el);
+    });
+    translationTools(body,src,'review',reviewSheet);
     if(!popup.open)popup.showModal();
-    body.scrollTop=0;
+    body.scrollTop=s.reviewTop||0;
+    body.onscroll=()=>{if(body.isConnected&&popup.open)s.reviewTop=body.scrollTop};
 }
 const unsafe=s=>/\{\{|<\/?(?:script|state)\b|\[(?:SGK|EVENT):|^\s*\//im.test(s);
 // Puts an answer on record and on screen. Returns what there is to translate.
@@ -1190,11 +1220,12 @@ function record(task,data,value,order){
         if(royalLine){beats.unshift(crown(data.country,royalLine));speakers.unshift(ruler(data.country))}
         if(task==='speak'){s.unsent='';s.opinion=null}
         ref=append(c,{kind:'scene',id:a.id,mailUid:s.mail.uid,name:taskNames[task],country:data.country,task,language,
-            beats,speakers,identities:[...(royalLine?[{}]:[]),...data.messages.map(({country,house,faction})=>({country,house,faction}))],royalLine,due:data.due,full:2,...(data.named.length?{named:data.named}:{})});
+            beats,speakers,identities:[...(royalLine?[{}]:[]),...data.messages.map(({country,house,faction,hanja})=>({country,house,faction,hanja}))],royalLine,due:data.due,full:2,...(data.named.length?{named:data.named}:{})});
     }
     const uid=ref.n;
     if(data.translation)attach(uid,data.translation);
-    reloadSession();
+    reloadSession(task!=='edict');
+    if(meetingTask(task))s.decision=null;
     if(task==='petition')detail();
     else if(task==='edict')edictView(uid);
     else talkView(uid,task==='speak'||task==='debate');
@@ -1251,11 +1282,16 @@ async function run(task,value='',after,options={}){
         let kept;
         if(data.country)s.country=data.country;
         s.cache=cacheVersion;
-        // Plans and reviews last as long as this window. Everything else goes on record.
+        // These are tab-local drafts, never world records.
         if(task==='plans'||task==='review'){
-            s.plansBeforeReview=task==='review'&&!!s.plans;
-            s[task]=task==='plans'?data.plans:data.text;s[task+'Tr']=data.translation;
-            kept={uid:task,source:sourceFields(task,data)};
+            if(data.plans){
+                s.plans=data.plans;s.plansTr=data.translation;s.chosen=null;s.trayTop=0;
+                s.review=null;s.reviewTop=0;s.reviewTr=null;
+                if(task==='review'&&apart&&!data.translation)queueTranslation('plans',sourceFields('plans',s));
+            }
+            if(task==='review'){s.review=data.review;s.reviewTr=data.translation}
+            remember(s);
+            kept={uid:task,source:sourceFields(task,task==='review'?{review:s.review}:data)};
         }else if(options.store||!['country','draft'].includes(task)){
             kept=options.store?options.store(data):record(task,data,value,options.order);
             save();
@@ -1422,7 +1458,7 @@ if(form)new MutationObserver(()=>{if(form.classList.contains('script_success'))s
 new MutationObserver(list=>{
     if(list.some(change=>[...change.addedNodes].some(n=>n.id==='toast-container'||n.classList?.contains('toast'))))schedule();
 }).observe(document.body,{childList:true});
-mountSettings({blocked:()=>active||saving||busy(),transact,mend,saveHook:()=>{cacheVersion++;if(session){session.review='';session.plans=null}}})
+mountSettings({blocked:()=>active||saving||busy(),transact,mend,saveHook:()=>{cacheVersion++;clearStrategyCache();if(session)clearCards(session)}})
     .then(obj=>{settings=obj;sync()}).catch(e=>tell(e.message));
 sync();
 

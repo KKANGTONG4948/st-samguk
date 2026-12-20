@@ -5,11 +5,16 @@ export const inlineMode=p=>!!p.translateTo&&p.translateWhen==='auto'&&!p.transla
 const translateGuide=p=>fill(textOf(p.pieces,'translate_together'),{translation:p.translateTo});
 // A card is translated under its own name, so that a translation can never land on another card.
 // Its kind and its figures are values, and never go through a translation.
-export const planFields=['title','action','deal','mechanism','interests','conditions','cost','failure','fit','basis'];
+export const planFields=['title','action','deal','fit','basis'];
 export function sourceFields(task,data){
     if(data.messages)return messageFields(data.messages,data.royalLine);
     const fields={};
-    if(task==='plans')data.plans.forEach(plan=>{
+    if(task==='review'){
+        data.review.people.forEach((r,i)=>fields['person'+i]=r.text);
+        data.review.qa.forEach((r,i)=>{fields['q'+i]=r.q;fields['a'+i]=r.a});
+        data.review.analyses.forEach((r,i)=>{for(const k of ['how','interests','cost','failure'])fields['analysis'+i+'.'+k]=r[k]});
+    }
+    if(data.plans)data.plans.forEach(plan=>{
         for(const k of planFields)if(plan[k])fields[plan.id+'.'+k]=plan[k];
     });
     else if(task==='petition')Object.assign(fields,{title:data.title,body:data.body,...(data.author?{author:data.author}:{})});
@@ -24,7 +29,7 @@ export function languageRule(p,task){
     if(inlineMode(p)){
         const fields=meetingTask(task)||['forecast','ministers'].includes(task)?(task==='open'?'royal (the translation of royalLine), ':'')+'line0, line1, … (each text of messages translated in order, without the name of the speaker)':
             task==='plans'?planFields.map(k=>'0.'+k).join(', ')+', repeated for every plan under its place in the list: 0, 1, 2, 3. Leave out empty items. kind, gainStat and lossStat are not translated':
-            task==='petition'?'title, body, author (if there is one)':task==='review'||task==='draft'?'text':
+            task==='petition'?'title, body, author (if there is one)':task==='review'?'person0, person1, … (people text only), q0, a0, q1, a1, …, analysis0.how, analysis0.interests, analysis0.cost, analysis0.failure etc. for each analysis. If plans are generated too, include '+planFields.map(k=>'0.'+k).join(', ')+' etc. for each plan, omitting empty items':task==='draft'?'text':
             ['parley','battle'].includes(task)?'ours, theirs, board.ours, board.theirs, board.found, move.<name of the branch>, result.<name of the field> (except outcome). Leave out empty items':
             task==='settle'?'result.<name of the field> (except outcome). Leave out empty items':
             'body (the whole document)';

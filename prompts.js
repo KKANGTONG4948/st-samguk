@@ -105,7 +105,7 @@ export function moodOf(text,countries){
 export function compose(task,options){
     const before=[],after=[],used=new Set();
     let side=before;
-    for(const entry of recipes[task]){
+    for(const entry of (options.includePlans?['plans',...recipes[task]]:recipes[task])){
         if(entry==='@자료'){side=after;continue}
         for(const key of entry in slots?slots[entry](options):[entry]){
             if(used.has(key))continue;

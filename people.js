@@ -149,7 +149,7 @@ export function casting(speaker,{sheets,home,persona='',evidence='',court=[],tak
         if(!seat)return null;
         const title=speaker.replace(/\s*[(（][^()（）]*[)）]/g,'').split(/\s+/).filter(w=>!seat.names.some(n=>sameName(n,w)||plain(n).includes(plain(w)))).join(' ').trim();
         const proven=title&&seat.sheet&&holds(seat.sheet,[title,...(office(title)||[])],evidence);
-        return {speaker:seat.name,name:seat.name,house:seat.house,faction:seat.faction,country:seat.country};
+        return {speaker:seat.name,name:seat.name,house:seat.house,faction:seat.faction,country:seat.country,hanja:seat.hanja};
     }
     const known=personIn(speaker,sheets),post=office(speaker);
     if(known){

@@ -2,6 +2,8 @@
 
 Based on the matter at hand, actual correspondence, and discussions held during the 群議, provide an analysis of each figure and a review of each proposal.
 
+First explain the actual speakers' words and motives. Then give three to five questions a reader would ask about this specific scene and answer each concisely. Finally analyze all candidate cards, including 응수타진. A card not yet raised by a speaker is hypothetical; never attribute it to anyone. If no cards have been supplied, devise them following the generation rules first. Do not add any more during review. Exclude historical precedents and numerical predictions.
+
 ## Individual Analysis
 
 For each figure who has spoken on the matter, explain the following:
@@ -30,6 +32,6 @@ Base the review on each figure's established characterization, conduct and relat
 
 Distinguish explicitly stated positions from inferences drawn from circumstances, and requests for cooperation from commitments actually made. Do not treat unconfirmed intentions or interests as established facts.
 
-Do not invent proposals or agreements that were not actually put forward or reached. Do not introduce new stratagems or reach a conclusion on behalf of the sovereign.
+Do not invent proposals or agreements that were not actually put forward or reached. During the analysis, do not introduce further stratagems or reach a conclusion on behalf of the sovereign.
 
 Write concisely and concretely about matters directly relevant to the issue at hand.

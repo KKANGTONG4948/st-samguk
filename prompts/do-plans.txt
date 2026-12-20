@@ -6,7 +6,7 @@ Make use of any proposals, rebuttals, demands, promises, and conditions for coop
 
 ## 1. Devising Stratagems
 
-Devise two to four substantively distinct stratagems appropriate to the scale and importance of the matter at hand.
+Devise two to four substantively distinct options, including exactly one 응수타진, appropriate to the scale and importance of the matter at hand.
 
 The stratagems must differ substantively in their principal considerations, such as priorities, policy objectives, partners for cooperation, the distribution of authority and responsibility, and available means and capabilities. Do not present the same plan with merely different degrees of scale or severity.
 
@@ -16,7 +16,9 @@ Maintaining the status quo, deferral, and non-intervention may also affect the s
 
 ## 2. Classification of Stratagems
 
-First devise each stratagem, then classify it as 정수(正), 강수(強), or 승부수(勝) according to its nature.
+For 응수타진, write one specific decision to maintain, defer, decline or abstain. It can have political consequences but carries no automatic stat changes or draw. Do not introduce a new instruction, investigation, deadline or duty.
+
+For the remaining options, first devise each stratagem, then classify it as 정수(正), 강수(強), or 승부수(勝) according to its nature.
 
 Multiple stratagems of the same category may appear. The subtypes below are examples intended to assist in devising stratagems. Multiple subtypes may be combined, and other approaches may be used.
 
@@ -92,11 +94,7 @@ For each stratagem, provide the following:
 - Stratagem Name: Concisely describe what is to be done and how.
 - Sovereign's Words: Write the sovereign's utterance so that the stratagem may be presented for discussion or implemented. Include the purpose, means, responsible parties, intended targets, authority, scope, and conditions of the measure as necessary.
 - Core Transaction: What is maintained, borne, or sacrificed, and what is sought in return.
-- Mechanism: Through what process the stratagem is intended to achieve its purpose.
-- Gains and Losses: Which figures, houses, factions, and political groups stand to benefit or lose.
-- Implementation Conditions: Whose approval and cooperation are required, and what abilities and authority those responsible for implementation must possess.
-- Costs and Risks: What manpower, troops, provisions, funds, supplies, transport, and time are required, and who actually bears the costs and risks.
-- Failure Conditions: Which assumptions, if invalidated, or which problems, if encountered, would prevent the objective from being achieved, and what losses could result.
+- Graph indicators: pick one or two relevant capabilities already tracked in this state.
 - Compatibility with National Power: Which strengths of current national power the stratagem draws upon, which weaknesses it addresses, and whether the state has sufficient capacity to bear or recover from the anticipated burdens and losses.
 
 ## 5. Writing Guidelines
