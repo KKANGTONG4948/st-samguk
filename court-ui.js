@@ -33,8 +33,7 @@ export function factionColor(country,faction,person){
     return 'hsl('+(hash%360)+' 45% 32%)';
 }
 
-// The stored text and its translation keys stay intact. Older reviews ran the
-// Korean headings and the enumeration into a single paragraph.
+// Keep original text and translation keys intact even if the model combines the headings.
 const headings=/(?:^|\s)(?:【([^【】\n]{1,60})】|((?:가문과 파벌|주장과 요구|제기 시점|이해관계|부족한 점과 협력 조건)(?:\s*[(（][^()（）\n]{1,48}[)）])?)\s*[:：])/gu;
 const ordinals=['첫째','둘째','셋째','넷째','다섯째','여섯째','일곱째','여덟째','아홉째','열째'];
 function section(heading,content){

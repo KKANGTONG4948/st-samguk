@@ -8,7 +8,6 @@ export const HANJA={정수:'正',강수:'強',승부수:'勝'};
 export const kindName=k=>HANJA[k]?k+'('+HANJA[k]+')':k;
 export const plainKind=v=>KINDS.find(k=>[k,kindName(k),HANJA[k]].includes(String(v).replace(/\s/g,'').replace('（','(').replace('）',')')))||'';
 export const SCALE=30;
-// The line that tells a status window of this scale from the 0–10 ones written before 0.8.0.
 export const MARK='◆scale:'+SCALE;
 export const marked=text=>new RegExp('^[ \\t]*'+MARK+'[ \\t]*$','m').test(String(text??''));
 export const clamp=n=>Math.min(SCALE,Math.max(1,n));
@@ -19,8 +18,6 @@ export function areaGrade(scores,area){
     return three.every(Number.isInteger)?grade(Math.min(...three)):null;
 }
 export const grades=scores=>Object.fromEntries(Object.keys(AREAS).map(area=>[area,areaGrade(scores,area)]));
-// A figure of the old ten-point window on the new scale. Its k points become grade k.
-export const fromTen=v=>Number.isInteger(v)?(v===0?1:v*3):v;
 export const failRate=v=>Number.isInteger(v)&&v>=0&&v<=100?v:50;
 
 // What a kind of plan does to the figure it improves and to the one it gives up.
@@ -72,7 +69,7 @@ export function preview(link,row){
 // moment, `roll` one number from 0 up to but not including 1. Only a gamble reads them.
 export function settle(link,nation,row,{rate=50,roll=0}={}){
     const base={v:1,scale:SCALE,nation,card:link?.card||'',kind:link?.kind||'',title:link?.title||''};
-    const reason=flaw(link)||(!nation?'국적을 알 수 없습니다.':'');
+    const reason=flaw(link)||(!nation?'조정을 알 수 없습니다.':'');
     if(reason)return {...base,void:reason};
     const gamble=link.kind==='승부수',failed=gamble&&roll<rate/100;
     const changes=changesOf(link,row,failed);
@@ -90,7 +87,6 @@ export function changeParts(c){
     return [value,detail?' ('+detail+')':''];
 }
 export const changeText=c=>changeParts(c).join('');
-export const gradeText=g=>g.before===g.after?g.area+' '+g.after+'등급 유지':g.area+' '+g.before+' → '+g.after+'등급';
 // 정치적 결속 −1 · 재정력 +2, without any score. Used where no figure is known.
 export const effectText=link=>flaw(link)?'':link.kind==='승부수'?'성공하면 '+link.gain+' +2 · 실패하면 변동 없음':
     [link.loss&&link.loss+' −1',link.gain+' +'+AMOUNT[link.kind].gain].filter(Boolean).join(' · ');

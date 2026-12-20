@@ -10,7 +10,7 @@ const plans=['정수','강수','승부수','응수타진'].map((kind,i)=>({
     kind,title:'방안 '+i,action:'제안 '+i,deal:'요지 '+i,fit:'적합성 '+i,basis:'근거 '+i,
     stats:['민생','재정력'],gainStat:i===3?'':'민생',lossStat:i===1?'재정력':''
 }));
-const parse=(data,task='plans',cast={})=>parseAnswer(JSON.stringify(data),task,home,true,0,'',cast);
+const parse=(data,task='plans',cast={})=>parseAnswer(JSON.stringify(data),task,home,true,0,cast);
 const review={
     people:[{name:'연개소문',text:'생각과 말'}],
     qa:[1,2,3].map(i=>({q:'질문 '+i,a:'답 '+i})),
@@ -59,8 +59,8 @@ assert.equal(s.plans,undefined);
 console.log('PASS — strategy cards, review, effects, translations, affiliations and cache');
 
 // The recipient, subject and original event must agree before using display_text.
-const mail={id:7,uid:7,event:'DOMESTIC',kind:'상소',title:'Repair the canal'};
-const incoming='Story\n[EVENT:DOMESTIC]\n[SGK:MAIL|NEW|상소|Repair the canal|Before spring]\n<choices>\n...\n</choices>';
+const mail={id:7,uid:7,country:'백제',event:'DOMESTIC',kind:'상소',title:'Repair the canal'};
+const incoming='Story\n[EVENT:DOMESTIC]\n[SGK:MAIL|NEW|百濟|상소|Repair the canal|Before spring]\n[SGK:BRIEF|Governor|Drought|Repair|Rain|Farms|Start now]\n<choices>\n...\n</choices>';
 const translated=incoming.replace('Repair the canal','수로 보수');
 const subject=(display,tr,mode='replace',m=mail)=>displayMailTitle(m,
     {mes:incoming,extra:{display_text:display}},tr,{language:'English',translateTo:'Korean',trDisplay:mode});
@@ -92,8 +92,8 @@ assert.equal(prefs(account).profile,'model');
 assert.equal(prefs(account).pieces.review,'custom');
 assert.equal(isEnabled({extensionSettings:{}}),true);
 
-const legacy='가문과 파벌: 서부연씨. 주장과 요구: 두 가지다. 첫째, 징발을 늦출 것. 둘째, 장부를 조사할 것. 제기 시점: 보름 전. 이해관계(개인·가문·파벌 구분): 공역. 부족한 점과 협력 조건: 왕의 위임.';
-const sections=reviewBlocks(legacy);
+const compactReview='가문과 파벌: 서부연씨. 주장과 요구: 두 가지다. 첫째, 징발을 늦출 것. 둘째, 장부를 조사할 것. 제기 시점: 보름 전. 이해관계(개인·가문·파벌 구분): 공역. 부족한 점과 협력 조건: 왕의 위임.';
+const sections=reviewBlocks(compactReview);
 assert.equal(sections.length,5);
 assert.deepEqual(sections[1],{heading:'주장과 요구',text:'두 가지다.',items:['징발을 늦출 것.','장부를 조사할 것.']});
 assert.equal(sections[3].heading,'이해관계(개인·가문·파벌 구분)');

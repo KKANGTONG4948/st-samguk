@@ -26,24 +26,36 @@ function parseState(block){
       /[|→]/.test(data.role)||data.seat.includes('|')||data.seat.split('→').length!==3||data.seat.split('→').some(t=>!t.trim()))return null;
     return {data,rawKeys,scores};
 }
+// Only the control block at the end of the narrative is authoritative.
+const tag=/^\[(?:EVENT:|SGK:(?:MAIL|BRIEF|CASE|SEEN|RP|READ)\|)[^\]\r\n]*\]$/;
+export const safeField=(v,n=180)=>typeof v==='string'&&v.trim().length>0&&v.length<=n&&!/[<>{}\[\]［］|｜\r\n]/.test(v);
 function controlZone(text){
     const body=String(text).split(/<choices\b/i)[0].trimEnd().split(/\r?\n/);
     const tail=[];
-    while(body.length&&/^\s*(?:\[(?:EVENT:|SGK:(?:MAIL|CASE|SEEN)\|)[^\n]*\])?\s*$/.test(body.at(-1))){
-        const l=body.pop().trim();if(l)tail.unshift(l);
+    while(body.length){
+        const line=body.at(-1).trim();
+        if(line&&!tag.test(line))break;
+        body.pop();
+        if(line)tail.unshift(line);
     }
-    const lines=tail.filter(l=>/^\[(?:EVENT:|SGK:MAIL\|)/.test(l));
-    const event=lines[0]?.match(/^\[EVENT:(DOMESTIC|DIPLOMACY|WAR|STRATEGY)\]$/);
-    const mail=lines[1]?.match(/^\[SGK:MAIL\|(NEW|[1-9]\d{0,12})\|(상소|보고문)\|([^|\[\]]{1,180})\|([^|\[\]]{1,180})\]$/);
-    const valid=lines.length===2&&event&&mail&&mail[3].trim()&&mail[4].trim()&&!(mail[1]==='NEW'&&mail[2]==='보고문');
-    return {tail,body:body.join('\n').trim(),has:!!lines.length,pair:valid?{event:event[1],id:mail[1],kind:mail[2],title:mail[3].trim(),due:mail[4].trim()}:null};
+    const lines=tail.filter(l=>/^\[(?:EVENT:|SGK:(?:MAIL|BRIEF)\|)/.test(l));
+    const event=lines[0]?.match(/^\[EVENT:(DOMESTIC|DIPLOMACY|WAR|STRATEGY)\]$/)?.[1];
+    const get=(i,name)=>lines[i]?.startsWith('[SGK:'+name+'|')?lines[i].slice(name.length+6,-1).split('|').map(s=>s.trim()):[];
+    const mail=get(1,'MAIL'),fields=get(2,'BRIEF');
+    const [id,key,kind,title,due]=mail;
+    const valid=lines.length===3&&event&&mail.length===5&&/^(NEW|[1-9]\d{0,12})$/.test(id)&&
+        countryKeys.includes(key)&&['상소','보고문'].includes(kind)&&!(id==='NEW'&&kind==='보고문')&&
+        safeField(title)&&safeField(due)&&fields.length===6&&fields.every(v=>safeField(v,600))&&fields[1]!=='-';
+    const [author,circumstances,position,grounds,interests,request]=fields;
+    return {tail,body:body.join('\n').trim(),has:!!lines.length,pair:valid?{
+        event,id,country:countryName(key),kind,title,due,brief:{author,circumstances,position,grounds,interests,request}
+    }:null};
 }
 export {countries,countryName,countryKeys,controlZone};
-export const eventsKR={WAR:'전쟁',DIPLOMACY:'외교',DOMESTIC:'내정',STRATEGY:'책략'};
 export const validState=block=>!!parseState(block);
 export function readState(s){
     const {data:d={},rawKeys={},scores={}}=parseState(s)||{};
-    return {season:d.season||'',phase:d.phase||'',nation:d.nation||'',role:d.role||'',seat:d.seat?.split('→').map(x=>x.trim())||[],date:[d.era,d.month,d.period].filter(Boolean).join(' '),scores,rawKeys,legacy:false};
+    return {season:d.season||'',phase:d.phase||'',nation:d.nation||'',role:d.role||'',seat:d.seat?.split('→').map(x=>x.trim())||[],date:[d.era,d.month,d.period].filter(Boolean).join(' '),scores,rawKeys};
 }
 export function structured(text){
     const start=text.indexOf('~~~')===0?'~~~':String.fromCharCode(96).repeat(3);
@@ -59,4 +71,3 @@ export function structured(text){
     if(/[<>]|\{\{|[\[［]\s*(?:EVENT|SGK)\s*[:：]|!\[[^\]]*\]\(|◆(?:era|nation|scale)\s*[:：]|[\u202a-\u202e]/i.test(raw))throw new Error('허용하지 않는 표시가 포함돼 있어.');
     return value;
 }
-

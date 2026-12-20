@@ -212,11 +212,12 @@ button{padding:9px 12px}
 .tools{gap:0}
 }
 @media(max-width:370px){.edition,.pen{display:none}.brand{gap:6px}.band .stamp{display:none}.route .ico:first-child{display:none}.tabs button{padding:6px}.band{padding-left:35px}}
+.demoLands{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.demoLands button{min-width:0;padding:0;font-size:14px;min-height:40px}
 </style>
 </head>
 <body>
 <header class="top"><div class="shell">
-<div class="brand"><span class="logo" aria-hidden="true"><span>三</span><span>國</span><span>時</span><span>代</span></span><h1>왕명</h1><span class="edition">경로 체험</span><span class="badge">v0.9.2</span></div>
+<div class="brand"><span class="logo" aria-hidden="true"><span>三</span><span>國</span><span>時</span><span>代</span></span><h1>왕명</h1><span class="edition">경로 체험</span><span class="badge">v0.9.4</span></div>
 <div class="tools" id="tools"></div></div></header>
 <div class="shell layout">
 <aside id="side" aria-label="체험할 경로"></aside>
@@ -226,7 +227,7 @@ button{padding:9px 12px}
 <div id="notice" role="status" aria-live="polite"></div>
 <script>
 'use strict';
-// 0.9.2 경로 체험용 예시. 네트워크, 계정, 브라우저 저장소를 사용하지 않는다.
+// 0.9.4 경로 체험용 예시. 네트워크, 계정, 브라우저 저장소를 사용하지 않는다.
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const paths={
@@ -259,7 +260,7 @@ const fold=(name,html)=>`<details><summary>${esc(name)}</summary>${html}</detail
 const area=(id,label,value='',rows=3,ph='',max=2000)=>`<textarea id="${id}" aria-label="${label}" rows="${rows}" placeholder="${ph}" maxlength="${max}" inputmode="text">${esc(value)}</textarea>`;
 const select=(id,label,items,value)=>`<label>${label}<select id="${id}">${items.map(x=>`<option${x===value?' selected':''}>${x}</option>`).join('')}</select></label>`;
 const nav=[
- ['첫걸음',['chat','chat','채팅 · 도착 알림'],['home','palace','命  백제 조정']],
+ ['첫걸음',['chat','chat','채팅 · 도착 알림'],['home','palace','命  조정']],
  ['현안',['box','mail','서신함'],['letter','letter','상소 · 번역'],['motion','pencil','내정 · 직접 발의']],
  ['논의와 결정',['meeting','talk','군의'],['plans','cards','책략'],['review','review','책략 검토'],['decide','order','집행 · 결정'],['document','letter','교지 · 공표문'],['forecast','crowd','예상 반응'],['result','check','삽입 이후']],
  ['확장',['settings','settings','삼국시대 설정']]
@@ -292,13 +293,15 @@ const motives=[
 const samples=['장마에 끊긴 나루를 어떻게 복구할지 논의하라.','북쪽 성에 군량을 안전하게 보낼 방도를 찾으라.','신라와의 교역을 다시 열 조건을 논의하라.'];
 const baseScores={민생:15,재정력:18,병참력:13,교섭력:17,생산력:16,행정력:14};
 const measures=Object.keys(baseScores).filter(n=>n!=='재정력');
-function matter(i,body){
+const lands=['고구려','백제','신라','당나라','왜국'];
+const king=country=>country+(country==='당나라'?' 황제':' 왕');
+function matter(i,body,country='백제'){
  const royal=!!body;
- const [kind,title,ko,author,en,enBody,enName,due]=royal?['왕명',Array.from(body).length>32?Array.from(body).slice(0,31).join('')+'…':body,body,'백제 왕','','','','']:originals[i];
- return {i,royal,kind,ko:[title,ko,author],en:[en,enBody,enName],due,opened:royal,tr:null,exchanges:[],through:0,speech:'',selection:-1,plan:-1,form:'교지',decision:'',order:null};
+ const [kind,title,ko,author,en,enBody,enName,due]=royal?['왕명',Array.from(body).length>32?Array.from(body).slice(0,31).join('')+'…':body,body,king(country),'','','','']:originals[i];
+ return {i,royal,country,kind,ko:[title,ko,author],en:[en,enBody,enName],due,opened:royal,tr:null,exchanges:[],through:0,speech:'',selection:-1,plan:-1,form:'교지',decision:'',order:null};
 }
 function initial(){
- return {page:'chat',cases:[...originals.map((_,i)=>matter(i)),matter(4,'가을걷이 전까지 각 고을의 곡창을 살피라.')],id:0,arrival:true,origin:'box',draft:'',returnTo:'letter',guest:'ministers',tab:0,log:[],scores:{...baseScores},
+ return {page:'chat',land:1,cases:[...originals.map((_,i)=>matter(i)),matter(4,'가을걷이 전까지 각 고을의 곡창을 살피라.')],id:0,arrival:true,origin:'box',draft:'',returnTo:'letter',guest:'ministers',tab:0,log:[],scores:{},
   options:{gen:'영어',to:'한국어',when:'자동',mode:'번역문',rate:50,prompt:promptSample,profile:'예시 보조 모델',translator:'생성 연결 사용',chance:30,count:4,depth:0}};
 }
 let s=initial(),timer;
@@ -316,11 +319,12 @@ const planAction=(m,k)=>ideas[m.i][k][1];
 const gain=k=>k===3||k<0?0:k===0?1:2;
 function change(m,k,apply=false){
  if(k<0||k===3)return '자동 국력 변화 없음';
- const stat=measures[m.i],loss='재정력',old=s.scores[stat],amount=gain(k);
+ const scores=s.scores[m.country]??={...baseScores};
+ const stat=measures[m.i],loss='재정력',old=scores[stat],amount=gain(k);
  const failed=apply&&k===2&&Math.random()*100<s.options.rate;
- const next=Math.min(30,old+(failed?0:amount)),cost=Math.max(1,s.scores[loss]-1);
- const text=[apply&&k===2?(failed?'승부수 실패':'승부수 성공'):'',`${stat} ${old} → ${next}`,k===1?`${loss} ${s.scores[loss]} → ${cost}`:'',k===2?`실패 확률 ${s.options.rate}%`:''].filter(Boolean).join(' · ');
- if(apply){s.scores[stat]=next;if(k===1)s.scores[loss]=cost}
+ const next=Math.min(30,old+(failed?0:amount)),cost=Math.max(1,scores[loss]-1);
+ const text=[apply&&k===2?(failed?'승부수 실패':'승부수 성공'):'',`${stat} ${old} → ${next}`,k===1?`${loss} ${scores[loss]} → ${cost}`:'',k===2?`실패 확률 ${s.options.rate}%`:''].filter(Boolean).join(' · ');
+ if(apply){scores[stat]=next;if(k===1)scores[loss]=cost}
  return text;
 }
 function effect(m,k,result=''){
@@ -331,7 +335,7 @@ function navHtml(mobile=false){
  const current=s.page==='edit'?'letter':s.page;
  return `<nav><div class="navIntro"><h2${mobile?' id="popTitle"':''}>경로 둘러보기</h2>${mobile?iconBtn('dismiss','close','닫기'):''}</div>${nav.map(([heading,...list])=>`<span class="navGroup">${heading}</span>`+list.map(([id,icon,name])=>btn('jump:'+id,ico(icon)+name+(current===id?'<span class="right">'+ico('right')+'</span>':''),'navItem',current===id?'aria-current="step"':'')).join('')).join('')}</nav>`;
 }
-const rootPath=['채팅','命','백제 조정'];
+const rootPath=['채팅','命','조정'];
 function crumbs(m){
  const origin=m.royal?'내정':'서신함';
  const letter=s.origin==='alert'?['도착 알림',m.kind]:[...rootPath,origin,m.kind];
@@ -348,23 +352,23 @@ function screen(title,seal,sub,html,tools='',exit='chat'){
 }
 function chat(){
  const m=s.cases[0];
- return [`<article class="paper chat"><div class="scene"><div class="between"><div><div class="eyebrow">백제 · 사비성</div><h2>삼국시대</h2></div><div class="line">${btn('home','命','sigil','aria-label="命 백제 조정 열기"')}<span class="pen" aria-hidden="true">${ico('pencil')}</span></div></div><p class="intro">사흘 만에 비가 그쳤다.<br>흙탕물 위로 부서진 널판이 흘러가고, 강 건너 장터에는 등불 하나 보이지 않았다.</p><div class="entry">오른쪽 위 命을 눌러 조정을 여세요.</div></div>
+ return [`<article class="paper chat"><div class="scene"><div class="between"><div><div class="eyebrow">백제 · 사비성</div><h2>삼국시대</h2></div><div class="line">${btn('home','命','sigil','aria-label="命 조정 열기"')}<span class="pen" aria-hidden="true">${ico('pencil')}</span></div></div><p class="intro">사흘 만에 비가 그쳤다.<br>흙탕물 위로 부서진 널판이 흘러가고, 강 건너 장터에는 등불 하나 보이지 않았다.</p><div class="entry">오른쪽 위 命을 눌러 조정을 여세요.</div></div>
  ${s.arrival?`<div class="arrival"><div class="mailIcon">${ico('mail')}</div><div class="grow"><small>상소가 올라왔습니다.</small><h3>${esc(label(m))}</h3></div>${row(btn('later','미루기','plain'),btn('alert','펼쳐보기 '+ico('right'),'main'))}</div>`:
  `<div class="arrival"><div class="grow"><b>${isDone(m)?'왕명을 주입 관리에 반영했습니다.':'서신함에 받은 상소가 있습니다.'}</b><p class="sub">${esc(label(m))}</p></div>${btn('home','命  조정 열기','main')}</div>`}
  </article>${btn('settings',ico('settings')+'확장 설정 열기','plain settingLink')}`,
- '왕명 0.9.2의 주요 경로를 설치와 API 연결 없이 체험할 수 있습니다. 발언과 번역은 미리 쓴 문장입니다. 입력한 내용은 이 페이지 안에서만 쓰며 새로고침하면 사라집니다.'];
+ '왕명 0.9.4의 주요 경로를 설치와 API 연결 없이 체험할 수 있습니다. 발언과 번역은 미리 쓴 문장입니다. 입력한 내용은 이 페이지 안에서만 쓰며 새로고침하면 사라집니다.'];
 }
 function home(){
- return [screen('백제 조정','朝廷','삼국시대',layout('court',route('box','mail','서신함　書函','상소와 후속 보고 읽기'),route('motion','pencil','내정　內政','안건을 직접 쓰거나 기존 안건 열기'))+actions(back('chat','채팅으로'))),
- '최근 응답의 命에서 여는 화면입니다. 실제 조정은 페르소나 국적에 따라 바뀝니다. 전쟁이나 외교도 내정에서 제안할 수 있습니다.'];
+ return [screen('조정','朝廷','삼국시대',layout('court',route('box','mail','서신함　書函','상소와 후속 보고 읽기'),route('motion','pencil','내정　內政','안건을 직접 쓰거나 기존 안건 열기'))+actions(back('chat','채팅으로'))),
+ '최근 응답의 命에서 여는 화면입니다. 서신은 수신국의 조정에서 열리고 내정에서는 나라를 직접 고릅니다. 전쟁이나 외교도 내정에서 제안할 수 있습니다.'];
 }
 function inbox(){
  const letters=s.cases.map((m,i)=>m.royal?'':route('open:'+i,'letter',m.kind+'　'+label(m),[phase(m),m.due].join(' · '))).join('');
  return [screen('서신함','書','삼국시대',letters+actions(back('home'))),'서신을 누르면 본문이 열립니다. 삽입 대기 중인 서신은 작성한 문서로 바로 이어집니다. 직접 올린 안건은 命 → 내정 → 기존 안건에서 찾을 수 있습니다.'];
 }
 function motion(){
- const history=s.cases.map((m,i)=>m.royal?route('open:'+i,'letter',m.ko[0],phase(m)):'').reverse().join('');
- return [screen('내정','內政','조정',layout('flow',`<label>조정에 올릴 안건${area('motion','조정에 올릴 안건',s.draft,5,'내정·전쟁·외교 등 논의할 안건을 적어 주세요.',12000)}</label>`,
+ const history=s.cases.map((m,i)=>m.royal?route('open:'+i,'letter',m.ko[0],m.country+" · "+phase(m)):'').reverse().join('');
+ return [screen('내정','內政','조정',layout('flow',layout('demoLands',...lands.map((v,i)=>btn('land:'+i,['고구려','백제','신라','당','왜'][i],i===s.land?'main':'','aria-label="'+v+'" aria-pressed="'+(i===s.land)+'"'))),`<label>조정에 올릴 안건${area('motion','조정에 올릴 안건',s.draft,5,'내정·전쟁·외교 등 논의할 안건을 적어 주세요.',12000)}</label>`,
  layout('tools','<small>예문 넣기</small>',...['내정','전쟁','외교'].map((v,i)=>btn('fill:'+i,v,'text'))),fold('기존 안건',history))+actions(back('home'),btn('submit','명령 하달','main'))),
  '명령 하달로 안건을 올린 뒤 군의를 열어 보세요. 실제 사용 시 국가 정세와 책략 호출 규약, 최신 5국 상태창이 필요합니다. 창을 닫기 전에 미제출 초안을 복사해 두세요.'];
 }
@@ -381,7 +385,7 @@ function letter(m){
   parts.push(layout('tools',s.options.to==='사용 안 함'?'':btn('translate',tr?'재번역':'번역','text')+(tr?btn('edit','번역 수정','text'):''),btn('lang',ico('lang')+'언어·번역','plain')));
   if(m.i>0){
    parts.push(fold('앞서 내린 교지',layout('writing',esc(['','북쪽 성의 사정을 알아보라.','사신의 뜻을 살피라.','비축한 곡식을 살피라.'][m.i]))));
-   if(!m.order&&!m.exchanges.length)parts.push(btn('rewrite','후속 서신 다시 작성','text'));
+
   }
  }
  parts.push(layout('state',phase(m)+(m.due?' · '+m.due:'')));
@@ -390,7 +394,7 @@ function letter(m){
  if(!isDone(m))parts.push(row(btn('consult','군의','main'),m.royal?'':btn('plansLetter','책략')));
  const dest=m.royal?'returnMotion':s.origin==='alert'?'chat':'box';
  const pending=!isDone(m)&&m.exchanges.length>m.through;
- return [screen(m.kind,m.royal?'王命':m.i?'奏狀':'上疏',m.royal?'백제 · 내정':'백제 · 서신함',layout('flow',...parts)+actions(back(dest),pending?btn('part:'+m.exchanges.length,'삽입','text'):''),tools),
+ return [screen(m.kind,m.royal?'王命':m.i?'奏狀':'上疏',m.country+(m.royal?' · 내정':' · 서신함'),layout('flow',...parts)+actions(back(dest),!m.royal&&!m.read&&!m.exchanges.length&&!isDone(m)?btn('read','삽입','text'):pending?btn('part:'+m.exchanges.length,'삽입','text'):''),tools),
  isDone(m)?'이 현안의 집행은 끝났습니다. 내린 문서에서 확정된 수치를 다시 확인하거나, 서신함에서 다른 안건을 골라 보세요.':m.royal?'직접 올린 안건은 군의 안에서 책략을 엽니다. 왕의 발언을 적고 곧바로 집행할 수도 있습니다.':'군의에서 먼저 의견을 듣거나 책략을 바로 고르세요. 이 예시의 상소 제목은 Interpres가 옮긴 제목을 가정하며, 번역을 수정하면 서신함에도 반영됩니다.'];
 }
 function edit(m){
@@ -402,10 +406,10 @@ function bubble(name,text,king=false){
 function addExchange(m,speech=''){
  const n=m.exchanges.length;
  const batch=[];
- if(speech||(!n&&m.royal))batch.push(['백제 왕',speech||m.ko[1],true]);
+ if(speech||!n)batch.push([king(m.country),speech||(m.royal?m.ko[1]:'이 안건을 논의해 보시오.'),true]);
  const more=[['먼저 필요한 일손을 각 고을에 물으면 해질 녘에는 수를 아뢸 수 있사옵니다.','앞으로 사흘이 고비입니다. 우선 피해가 큰 곳을 살피게 하소서.'],['전하, 기한을 정해 주시면 신이 직접 살펴 아뢰겠습니다.','실행을 맡은 자에게 책임을 분명히 물어야 할 것입니다.']];
  const lines=!n&&!speech?motives[m.i]:speech?['전하의 분부를 받들어 사람과 물자를 헤아려 보겠나이다.',motives[m.i][(n+1)%2]]:more[(n-1)%2];
- batch.push(['좌평',lines[0]],['달솔',lines[1]]);
+ const offices=m.country==='백제'?['좌평','달솔']:['신하 甲','신하 乙'];batch.push([offices[0],lines[0]],[offices[1],lines[1]]);
  m.exchanges.push(batch);m.selection=-1;
 }
 function meeting(m){
@@ -413,7 +417,7 @@ function meeting(m){
  const form=locked?'':`${m.exchanges.length?layout('rightTools','<small>회의 지속</small>',btn('more','&gt;','', 'aria-label="회의 지속"')):note('전송 전 초안입니다. 말을 다듬은 뒤 전송하세요.')}<label>왕의 발언 입력${area('speech','왕의 발언 입력',m.speech,2,'신하들에게 할 말이나 결정할 내용을 적으세요.')}</label>${row(btn('send','전송'),btn('plansMeeting','책략'),btn('manual','집행','main'))}`;
  const footer=actions(back('letter','현안으로'),locked?btn('document','내린 문서','text'):m.exchanges.length>m.through?btn('part:'+m.exchanges.length,'삽입','text'):'');
  const tools=!locked&&m.exchanges.length?btn('review','ⓘ 책략 검토','plain'):'';
- return [screen('군의','群議','백제',layout('flow',fold(label(m),layout('writing',esc(m.ko[1]))),body,form)+footer,tools),locked?'삽입한 군의 기록입니다. 현안으로 돌아가 내린 문서를 확인할 수 있습니다.':'전송은 왕의 발언을 더하고, 〉는 신하들의 의견을 더 듣습니다. 여기까지 삽입은 군의 기록만 반영합니다. 국력 효과를 받으려면 책략 안에서 집행하세요.'];
+ return [screen('군의','群議',m.country,layout('flow',fold(label(m),layout('writing',esc(m.ko[1]))),body,form)+footer,tools),locked?'삽입한 군의 기록입니다. 현안으로 돌아가 내린 문서를 확인할 수 있습니다.':'전송은 왕의 발언을 더하고, 〉는 신하들의 의견을 더 듣습니다. 여기까지 삽입은 군의 기록만 반영합니다. 국력 효과를 받으려면 책략 안에서 집행하세요.'];
 }
 function plans(m){
  const cards=types.map((kind,k)=>{
@@ -434,18 +438,18 @@ function review(m){
 }
 function decision(m){
  const passive=m.plan===3,choices=passive?'':'<h4>문서 종류</h4>'+layout('switch',...['교지','공표문'].map((f,i)=>btn('form:'+i,f,'','aria-pressed="'+(m.form===f)+'"')));
- return [screen('결정','決','백제 · '+['내정','전쟁','외교','내정','내정'][m.i],layout('flow',choices,`<label>결정 내용${area('decision','결정 내용',m.decision,5)}</label>`,effect(m,m.plan))+actions(back(m.exchanges.length||m.speech?'meeting':'letter'),btn('issue','결정','main'))),
+ return [screen('결정','決',m.country+' · '+['내정','전쟁','외교','내정','내정'][m.i],layout('flow',choices,`<label>결정 내용${area('decision','결정 내용',m.decision,5)}</label>`,effect(m,m.plan))+actions(back(m.exchanges.length||m.speech?'meeting':'letter'),btn('issue','결정','main'))),
  passive?'응수타진은 문서 종류를 고르지 않고 대응을 기록합니다. 자동으로 변하는 국력은 없습니다.':'교지는 지배층의 반응을, 공표문은 지배층과 백성의 반응을 모두 볼 수 있습니다. 결정문을 고쳐도 고른 책략은 유지됩니다.'];
 }
 function draftOrder(m){
  const form=m.plan===3?'응수타진':m.form;
- m.order={form,plan:m.plan,decision:m.decision,body:(form==='교지'?'왕은 담당 관리에게 이르노라.\n\n':form==='공표문'?'백제의 백성에게 널리 고하노라.\n\n':'')+m.decision,people:1,ministers:1,result:''};
+ m.order={form,plan:m.plan,decision:m.decision,body:(form==='교지'?'왕은 담당 관리에게 이르노라.\n\n':form==='공표문'?m.country+'의 백성에게 널리 고하노라.\n\n':'')+m.decision,people:1,ministers:1,result:''};
 }
 function documentPage(m){
  const o=m.order,passive=o.form==='응수타진',done=isDone(m);
  const tools=passive?'':row(btn('react:ministers','지배층의 예상 반응'),o.form==='공표문'?btn('react:people','백성들의 예상 반응'):'');
  const content=layout('flow',layout('writing',esc(o.body)),effect(m,o.plan,o.result),passive?'':fold('왕이 정한 내용',layout('writing',esc(o.decision))),m.exchanges.length?btn('meeting','군의 기록 '+ico('right'),'text'):'',tools);
- return [screen(o.form,passive?'應':o.form==='공표문'?'榜':'教旨',done?'백제 · 집행 확정':'백제 · 삽입 대기',content+actions(back(done?'letter':'reconsider'),btn('insert',done?'삽입됨':'삽입','main',done?'disabled':''))),
+ return [screen(o.form,passive?'應':o.form==='공표문'?'榜':'教旨',m.country+(done?' · 집행 확정':' · 삽입 대기'),content+actions(back(done?'letter':'reconsider'),btn('insert',done?'삽입됨':'삽입','main',done?'disabled':''))),
  done?'이미 삽입한 기록입니다. 확정한 국력과 승부수 결과가 다시 계산되지 않습니다.':'삽입하면 이번 결정을 한 번만 확정하고 채팅으로 돌아갑니다. 실제 확장에서는 주입 관리에 들어가며, 이곳에서는 체험용 기록만 바뀝니다.'];
 }
 function forecast(m){
@@ -532,6 +536,7 @@ function begin(id,origin){
 function insert(m,through,final){
  if(isDone(m)||(!final&&through<=m.through))return;
  const text=m.exchanges.slice(m.through,through).flat().map(([n,t])=>n+'  '+t);
+ if(!m.royal&&!m.read){text.unshift(m.ko[1]);m.read=true}
  m.through=through;
  if(final){
   const o=m.order;
@@ -601,16 +606,18 @@ function dispatch(cmd){
  case 'motion':return render('motion','motion');
  case 'returnMotion':return render('motion');
  case 'open':return begin(i,s.cases[i].royal?'motion':'box');
+ case 'read':if(!m.royal&&!m.read){m.read=true;s.log.push({kind:1,title:m.ko[0],text:m.ko[1]})}return render('letter','',true);
+ case 'land':s.land=i;return render('motion','',true);
  case 'fill':s.draft=samples[i];$('motion').value=s.draft;$('motion').focus();return;
  case 'submit':{
   const value=$('motion').value.trim();
   if(!value){$('motion').focus();return toast('안건을 직접 쓰거나 예문을 골라 주세요.')}
   if(/\{\{|<\/?(?:script|state)\b|\[(?:SGK|EVENT):|^\s*\//im.test(value))return toast('일반 문장으로 적어 주세요.');
-  const index=s.cases.push(matter(4,value))-1;s.draft='';
+  const index=s.cases.push(matter(4,value,lands[s.land]))-1;s.draft='';
   return begin(index,'motion');
  }
  case 'translate':m.tr=[...m.ko];render();return toast(s.options.mode==='원문'?'번역했습니다. 언어·번역에서 표시 방식을 바꿔 보세요.':'예시 번역을 불러왔습니다.');
- case 'rewrite':m.ko[1]=originals[m.i][2]+'\n현지에서 다시 소식을 올리겠사옵니다.';m.en[1]=(m.source==='한국어'?originals[m.i][2]:originals[m.i][5])+(m.source==='한국어'?'\n현지에서 다시 소식을 올리겠사옵니다.':'\nWe will send another report.');if(m.tr)m.tr=[...m.ko];render();return toast('후속 서신 예시를 다시 작성했습니다.');
+
  case 'saveTranslation':{
   const fields=[0,1,2].map(n=>$('tr'+n).value.trim());
   if(fields.some(x=>!x))return toast('빈 번역문이 있습니다.');

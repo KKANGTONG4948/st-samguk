@@ -25,14 +25,11 @@ export function sourceFields(task,data){
 }
 export const languageName=lang=>languages[lang]||lang;
 export function languageRule(p,task){
-    if(task==='country')return '';
     const base=['JSON keys, and values that code reads such as country, domain, kind, gainStat, lossStat, gain and outcome, are exceptions to the rule on the output language. Write them exactly in the given form.'];
     if(inlineMode(p)){
         const fields=meetingTask(task)||['forecast','ministers'].includes(task)?(task==='open'?'royal (the translation of royalLine), ':'')+'line0, line1, … (each text of messages translated in order, without the name of the speaker)':
             task==='plans'?planFields.map(k=>'0.'+k).join(', ')+', repeated for every plan under its place in the list: 0, 1, 2, 3. Leave out empty items. kind, gainStat and lossStat are not translated':
             task==='petition'?'title, body, author (if there is one)':task==='review'?'person0, person1, … (people text only), q0, a0, q1, a1, …, analysis0.how, analysis0.interests, analysis0.cost, analysis0.failure etc. for each analysis. If plans are generated too, include '+planFields.map(k=>'0.'+k).join(', ')+' etc. for each plan, omitting empty items':task==='draft'?'text':
-            ['parley','battle'].includes(task)?'ours, theirs, board.ours, board.theirs, board.found, move.<name of the branch>, result.<name of the field> (except outcome). Leave out empty items':
-            task==='settle'?'result.<name of the field> (except outcome). Leave out empty items':
             'body (the whole document)';
         base.push('Only after the whole original format is finished, as an exception, write [번역] on a line of its own and add one translation JSON object on the next line. Leave the original format as it is. '+translateGuide(p)+' The keys are '+fields+'. Each value is the translated text as a string.');
     }
@@ -94,12 +91,12 @@ function interpresTitle(m,msg){
     const display=msg?.extra?.display_text;
     if(!display||typeof display!=='string'||msg.is_user||msg.is_system)return '';
     const original=controlZone(msg.mes).pair;
-    if(!original||original.title!==m.title||original.kind!==m.kind||original.event!==m.event)return '';
+    if(!original||original.country!==m.country||original.title!==m.title||original.kind!==m.kind||original.event!==m.event)return '';
     if(original.id==='NEW'?m.id!==m.uid:Number(original.id)!==m.id)return '';
     const translated=controlZone(display.replace(/^[ \t]*[\[［][ \t]*(?:EVENT|SGK)[^\r\n]*$/gmi,
         line=>line.replaceAll('［','[').replaceAll('］',']').replaceAll('：',':')
             .replace(/[ \t]*[|｜][ \t]*/g,'|'))).pair;
-    if(!translated||translated.id!==original.id||translated.kind!==original.kind||
+    if(!translated||translated.country!==original.country||translated.id!==original.id||translated.kind!==original.kind||
         translated.event!==original.event||/[<>{}]/.test(translated.title))return '';
     return translated.title!==m.title?translated.title:'';
 }

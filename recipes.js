@@ -9,11 +9,10 @@
 //    열쇠는 저장한 문안을 찾는 이름이다. 바꾸면 사용자가 고쳐 둔 글과 이어지지 않는다.
 // 2) recipes — 기능마다 쓰는 조각과 순서. 위에서 아래로 이어 붙인다.
 // 3) slots   — @로 시작하는 자리의 이름과 들어가는 조건. 고르는 규칙은 prompts.js에 있다.
-// 4) retired — 이제 쓰지 않는 옛 열쇠. 사용자가 고쳐 저장한 글만 설정 화면에 따로 보여 준다.
 //
 // 나라별 문서 서식은 한 나라가 한 파일이다. 문서 공통의 {{문서 서식}} 자리에 그 나라, 그 종류의 구간만 들어간다.
 
-// 출력 형식(JSON 모양과 개수)은 결과를 읽는 코드와 짝이라 council.js와 sim.js가 맨 끝에 붙인다.
+// 출력 형식(JSON 모양과 개수)은 결과를 읽는 코드와 짝이라 council.js가 맨 끝에 붙인다.
 
 const 문서='{{문서종류}} {{발신국}} {{발신자}} {{수신국}} {{수신자}}';
 export const pieces = {
@@ -45,7 +44,6 @@ export const pieces = {
         council: ['군의 기능', 'council', '{{발언 수}}'],
         open_letter: ['서신에서 군의 시작', 'council-from-letter'],
         motion: ['왕의 의견 제시 기능', 'council-from-motion'],
-        open_plain: ['군의 시작 기능', 'council-plain'],
         more: ['더보기 ( > )', 'council-more'],
         speakers: ['신하 이름 표시', 'speakers'],
         reaction: ['예상 반응 기능', 'do-reaction', '{{발언 수}}'],
@@ -62,7 +60,6 @@ export const pieces = {
     '보조 설정': {
         fit: ['국력 적합성 판단', 'national-power'],
         metrics: ['국가 규약 · 지표의 의미', 'metrics'],
-        country: ['국적 확인', 'nationality'],
         translate_separate: ['번역 · 따로 요청할 때', 'translate-separate'],
         translate_together: ['번역 · 생성과 함께 받을 때', 'translate-together'],
     },
@@ -86,7 +83,6 @@ export const recipes = {
     review:    ['common', 'sources', 'review', 'metrics', '@국력', '@자료'],
 
 
-    country:   ['country'],
     translate: ['translate_separate'],
     // 본 RP에 넣는 묶음. @자료는 전달할 기록과 현안이다. 나머지 @는 그런 기록이 있을 때만 들어간다.
     main:      ['background', '@자료', '@왕명문서', '@집행효과'],
@@ -109,7 +105,6 @@ export const slots = {
 export const openings = {
     letter: ['open_letter', '상소·보고문에서 군의를 열 때'],
     motion: ['motion', '내정에서 직접 올린 안건으로 군의를 열 때'],
-    plain: ['open_plain', '서신도 왕의 방안도 없는 제안, 다시 열린 현안일 때'],
 };
 // @자료에 다른 것이 들어가는 기능
 export const materials = {
@@ -117,15 +112,4 @@ export const materials = {
     forecast: ['문서 작성 시점의 본 RP 자료, 현안 기록, 방의 본문', '이어 볼 때는 해당 문서의 백성 예상 대화만 덧붙임'],
     main: ['미결 현안과 아직 전달하지 않은 실제 기록', '집행으로 확정된 국력 수치는 변동 전후 값으로 따로 묶음'],
     translate: ['번역할 글', '화면에 나온 글만. 다른 자료는 넣지 않음'],
-};
-// 0.6.1까지 쓰던 열쇠와 이름
-export const retired = {
-    moods:'국가별 분위기 · 월드인포로 이동',court:'조정 문화 · 카드로 이동',people:'백성 문화 · 카드로 이동',continuity:'사실 관계 · 카드로 이동',
-    open: '군의 시작', debate: '회의 지속', speak: '왕의 발언에 대한 답변', draft: '의견 제시',
-    ministers: '지배층의 예상 반응 · 예전 문안', forecast: '백성들의 예상 반응 · 예전 문안',
-    progress: '집행 경과와 결과 요약', language: '생성 언어', translation: '번역',
-    mood_guide: '나라별 분위기 · 공통 해석 지침', mood_고구려: '고구려 분위기', mood_백제: '백제 분위기',
-    mood_신라: '신라 분위기', mood_당나라: '당나라 분위기', mood_왜국: '왜국 분위기',
-    // 0.8.0에서 국서 수신·발신을 없앴다. 고쳐 둔 글이 있으면 보관만 한다.
-    guide_국서: '국서 지침 · 폐지',
 };

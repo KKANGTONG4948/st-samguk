@@ -1,7 +1,7 @@
 import {languages} from './language.js';
 import {key,prefs,isEnabled,waitSeconds,lineCounts,testProfile,profileModel,taskNames} from './council.js';
 import {failRate} from './power.js';
-import {fields,groups,defaults,stamps,textOf,leftovers,rpPrompt,usedBy,outline,macrosOf,problems} from './prompts.js';
+import {fields,groups,defaults,stamps,textOf,rpPrompt,usedBy,outline,macrosOf,problems} from './prompts.js';
 import {recipes} from './recipes.js';
 import {sent,asText} from './requests.js';
 import {activeFlags,replay,passage,scope,stageInjection,signature,getStore,unresolved,matter,missedFollowup,receive,mailRates} from './ledger.js';
@@ -182,8 +182,7 @@ export async function mountSettings({blocked,saveHook,transact,mend}){
         copy.mailRates=mailRates(source?.mailRates);
         copy.failRate=failRate(source?.failRate);
         copy.lineCounts=lineCounts(source?.lineCounts);
-        // Texts of older versions are kept as well, even where no request reads them any more.
-        copy.pieces=Object.fromEntries(Object.entries(source?.pieces||{}).filter(([,v])=>typeof v==='string'));
+        copy.pieces=Object.fromEntries(Object.entries(source?.pieces||{}).filter(([k,v])=>Object.hasOwn(fields,k)&&typeof v==='string'));
         return copy;
     }
     function backup(){
@@ -333,15 +332,12 @@ export async function mountSettings({blocked,saveHook,transact,mend}){
     };
     const group=$('#sgk-group');
     groups.forEach(([name],i)=>group.add(new Option(name,i)));
-    const ARCHIVE='archive',kept=()=>leftovers(prefs(ctx()).pieces),stored=k=>k in fields?null:prefs(ctx()).pieces[k];
-    if(Object.keys(kept()).length)group.add(new Option('이전 문안 보관',ARCHIVE));
     // Edited while the default was another one. The edit stays in use until the user decides.
     const outdated=k=>k in fields&&!!prefs(ctx()).pieces[k]&&prefs(ctx()).stamps?.[k]!==stamps[k];
     function listItems(key){
         menu.replaceChildren();
-        const archive=group.value===ARCHIVE;
-        for(const [k,v] of Object.entries(archive?kept():groups[group.value][1]))
-            menu.add(new Option(v+(archive||!prefs(ctx()).pieces[k]?'':outdated(k)?' · 고침 (이전 기본값)':' · 고침'),k));
+        for(const [k,v] of Object.entries(groups[group.value][1]))
+            menu.add(new Option(v+(!prefs(ctx()).pieces[k]?'':outdated(k)?' · 고침 (이전 기본값)':' · 고침'),k));
         if(key)menu.value=key;
     }
     function edit(key){
@@ -405,14 +401,7 @@ export async function mountSettings({blocked,saveHook,transact,mend}){
     const efforts=['','low','medium','high'];
     effort.selectedIndex=Math.max(0,efforts.indexOf(conf.effort));
     function display(){
-        const old=stored(menu.value);
-        text.readOnly=old!=null;$('#sgk-p1 .sgk-actions').hidden=old!=null;
         $('#sgk-stale').hidden=!outdated(menu.value);
-        if(old!=null){
-            text.value=old;text.scrollTop=0;
-            $('#sgk-used').textContent='이전 버전에서 고쳐 저장한 글입니다. 지금은 어떤 요청에도 들어가지 않으며 보관만 합니다.';
-            return;
-        }
         $('#sgk-stale').textContent='기본 문안이 바뀌기 전에 고쳐 저장한 글이 쓰이고 있습니다. ‘기본값으로’를 누르면 새 기본 문안을 볼 수 있고, 저장하기 전까지는 바뀌지 않습니다. 지금 글을 그대로 쓰려면 ‘이 항목 저장’을 누르세요.';
         text.value=draft[menu.value];text.scrollTop=0;
         $('#sgk-p1 .sgk-note').textContent=text.value===textOf(prefs(ctx()).pieces,menu.value)?'저장됨':'수정 중';

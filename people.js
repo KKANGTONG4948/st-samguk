@@ -43,13 +43,6 @@ export function sheetsFrom(entries){
     return [...found.values()];
 }
 // ---- The council roster ----
-const nationsIn=text=>Object.keys(inText).filter(n=>inText[n].test(text));
-// 太子 扶餘義慈, 淵蓋蘇文(연개소문) or Yeon Gaesomun (淵蓋蘇文). A title stands before the name.
-function namesOf(raw){
-    const text=raw.replace(/[†‡*]/g,'').trim(),inside=text.match(/[(（]([^()（）]+)[)）]/)?.[1]||'';
-    return [text.replace(/\s*[(（].*$/,''),...inside.split(/[,，/·]/)].map(s=>s.trim()).filter(Boolean)
-        .map(s=>/[a-z]/i.test(s)?s:s.split(/\s+/).at(-1)).filter(s=>Array.from(s).length>1);
-}
 const known=v=>v.trim()==='—'?'':v.replace(/[†‡*]/g,'').trim();
 export function seatsIn(entry){
     if(entry?.disable||entry?.enabled===false)return [];
@@ -119,8 +112,6 @@ export function nationIn(text){
     return Object.keys(nations).find(n=>nations[n].some(a=>plain(a)===bare))||'';
 }
 export const ruler=country=>country?country+(country==='당나라'?' 황제':' 왕'):'';
-// Ministers who may speak under their own name in this request.
-export const courtiers=(sheets,country,persona='')=>sheets.filter(p=>p.country===country&&!p.ruler&&!(persona&&alias(p,persona)));
 
 // Offices only one man holds at a time. The list guards the few that are beyond dispute.
 // Every other office is left to the prompt 신하 이름 표시.
@@ -145,10 +136,7 @@ export function casting(speaker,{sheets,home,persona='',evidence='',court=[],tak
     if(persona&&Array.from(persona).length>1&&plain(speaker).includes(plain(persona)))return null;
     if(court.length){
         const seat=seatOf(speaker,court);
-        // Whoever already spoke about this matter without a name goes on as before.
         if(!seat)return null;
-        const title=speaker.replace(/\s*[(（][^()（）]*[)）]/g,'').split(/\s+/).filter(w=>!seat.names.some(n=>sameName(n,w)||plain(n).includes(plain(w)))).join(' ').trim();
-        const proven=title&&seat.sheet&&holds(seat.sheet,[title,...(office(title)||[])],evidence);
         return {speaker:seat.name,name:seat.name,house:seat.house,faction:seat.faction,country:seat.country,hanja:seat.hanja};
     }
     const known=personIn(speaker,sheets),post=office(speaker);
