@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#faf7f1">
-<meta name="description" content="삼국시대 · 왕명 | 상소 한 통으로 시작하는 백제 조정. 신하들과 군의를 열고, 책략을 골라 왕명을 내려 보세요. SillyTavern 확장 소개와 체험.">
+<meta name="description" content="삼국시대 · 왕명 | 상소 한 통으로 시작하는 백제 조정. 신하들과 군의를 열고, 책략을 골라 왕명을 내려 보세요. 개발 중인 SillyTavern 확장 미리보기.">
 <meta property="og:title" content="삼국시대 · 왕명">
 <meta property="og:description" content="남방에서 상소가 한 통 올라왔습니다. 백제 무왕의 자리에서 어떤 결정을 내리시겠습니까?">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; font-src data:; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
-<title>삼국시대 · 왕명 | SillyTavern 확장 체험</title>
+<title>삼국시대 · 왕명 | SillyTavern 확장 미리보기</title>
 <style>
 /* Bundled font notice
 Copyright 2021 The Gowun Batang Project Authors (https://github.com/yangheeryu/Gowun-Batang)
@@ -611,9 +611,8 @@ h1,h2,h3,p{margin:0}b,strong,h2,h3{font-weight:500}
 .knot{display:block;align-self:start;width:55px;height:124px;background:none no-repeat -16px -5px/415px auto;mix-blend-mode:multiply;position:absolute;top:0;left:0;mask-image:linear-gradient(90deg,transparent,black 8% 93%,transparent)}
 .brand span:last-child{margin-left:72px}
 nav{text-shadow:0 0 3px #fff,0 0 5px #fff,0 0 9px #fff,0 0 10px #fff;display:flex;align-items:center;gap:32px;font-size:16px}
-nav svg{width:17px;height:17px}
 nav a,nav button{display:flex;align-items:center;gap:7px;min-height:44px}
-nav a:hover,nav button:hover,.base a:hover,.plain:hover{color:var(--brick);text-decoration:underline;text-underline-offset:5px}
+nav a:hover,nav button:hover,.plain:hover{color:var(--brick);text-decoration:underline;text-underline-offset:5px}
 .front{text-align:center;padding:clamp(38px,4.2vw,66px) 0 clamp(54px,5.4vw,90px)}
 .eyebrow{font:15px/1.5 Georgia,var(--serif);color:#775327;letter-spacing:.08em;display:flex;align-items:center;justify-content:center;gap:14px}
 .eyebrow:before,.eyebrow:after,.sectiontitle:before,.sectiontitle:after{content:"";height:1px;width:60px;background:linear-gradient(90deg,transparent,#ad8744)}
@@ -645,19 +644,8 @@ h1{margin:14px auto 17px;display:flex;justify-content:center;align-items:center;
 .shortcuts button:hover :is(strong,svg){stroke:var(--brick);color:var(--brick)}
 .shortcuts span,.desc{font-size:16px;color:#675d4f;line-height:1.65}
 .desc{text-align:center;margin:14px auto 0}
-.moreinfo{border-block:1px solid var(--border);background:#f6f2e9;padding:42px 0 48px}
-.manual{width:min(760px,89vw);margin:auto}
-.manual details{border-bottom:1px solid #d4c5ac}
-.manual summary{display:flex;align-items:center;justify-content:space-between;padding:16px 2px;list-style:none;gap:10px;font-size:18px}
 summary::-webkit-details-marker{display:none}
-.manual summary:after{content:"＋";color:#90532a}
-.manual details[open] summary:after{content:"−"}
-.manual details p,.manual ol{margin:0 0 19px;color:#574e42;font-size:16px;line-height:1.95}
-.manual ol{padding-left:22px}.manual li+li{margin-top:8px}
-.manual b,.manual a,.base a{color:#923824}
-.manual a{border-bottom:1px solid}
-.manual .sectiontitle{margin:0 0 18px}
-.base{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:26px 0;color:#766448;font-size:14px}
+.base{border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:26px 0;color:#766448;font-size:14px}
 .sgc-paper .sgc-knot{mix-blend-mode:multiply}
 .sgc-paper .sgc-body{scrollbar-width:thin;scrollbar-color:#cfbfa9 transparent}
 .sgc-paper .sgc-text{margin-top:.8em}
@@ -699,13 +687,13 @@ nav{gap:17px;font-size:15px}
 .shortcuts button{padding:16px 0;gap:4px}.shortcuts button:nth-child(3){border-left:0}
 .shortcuts button:nth-child(n+3){border-top:1px solid var(--border)}
 .shortcuts strong{font-size:20px}.shortcuts span{font-size:15px}.shortcuts svg{width:41px;height:41px}
-.chapters,.moreinfo{padding:32px 0}
+.chapters{padding:32px 0}
 .sectiontitle{font-size:23px}
 }
 @media(max-width:600px){
 .sky:before{inset:237px 0 0;background-size:100% auto;background-position:center top;mask-image:linear-gradient(transparent,black 16%,black 85%,transparent);opacity:.88}
 .sky:after{content:"";position:absolute;z-index:-1;right:0;top:0;width:100px;height:140px;background:var(--land) right top/510px auto no-repeat;opacity:.27;mix-blend-mode:multiply;mask-image:linear-gradient(black,transparent 75%)}
-nav{gap:14px;font-size:14px}nav svg{width:16px}nav a:last-child span{display:none}
+nav{gap:14px;font-size:14px}
 .mast{height:59px}.mast .brand{font-size:18px}
 h1{font-size:77px;margin:14px 0 16px}
 .front{padding:42px 0 26px}.lead{font-size:clamp(15px,4.3vw,18px)}.eyebrow{font-size:13px}
@@ -713,8 +701,7 @@ h1{font-size:77px;margin:14px 0 16px}
 .front .fine{font-size:13px}.front .sgc-note{font-size:16px}.front .sgc-note .sgc-notice-text>span{font-size:1.16em}
 .eyebrow:before,.eyebrow:after,.sectiontitle:before,.sectiontitle:after{width:38px}
 .shortcuts span{font-size:clamp(13px,3.6vw,15px)}.desc{font-size:15px}
-.base{flex-wrap:wrap;justify-content:center;text-align:center}
-.manual summary{font-size:17px}
+.base{font-size:12px;padding:14px 0}.front .fine{max-width:90%;text-wrap:balance}
 .sgc-paper footer .sgc-three>button{font-size:.91em}
 .sgc-paper .sgc-meeting-tools small{font-size:.74em}
 }
@@ -743,16 +730,15 @@ h1{font-size:77px;margin:14px 0 16px}
 <div class="sky">
 <header class="wrap mast">
 <a class="brand" href="#top" id="top"><i class="knot" aria-hidden="true"></i><span>삼국시대</span></a>
-<nav aria-label="주 메뉴"><button id="openCourt">조정 열기</button><a href="#guide">설치 안내</a>
-<a href="https://github.com/KKANGTONG4948/st-samguk" target="_blank" rel="noopener noreferrer" aria-label="GitHub 저장소"><svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M12 .5A12 12 0 0 0 8.2 23.9c.6.1.8-.3.8-.6V21c-3.34.73-4.04-1.6-4.04-1.6-.55-1.4-1.34-1.77-1.34-1.77-1.09-.75.08-.73.08-.73 1.21.08 1.85 1.24 1.85 1.24 1.07 1.84 2.81 1.31 3.49 1 .11-.78.42-1.31.76-1.61-2.67-.31-5.47-1.34-5.47-5.96 0-1.32.47-2.4 1.24-3.24-.13-.3-.54-1.53.12-3.18 0 0 1.01-.32 3.3 1.23a11.47 11.47 0 0 1 6 0C17.99 5.49 19 5.81 19 5.81c.66 1.65.25 2.88.12 3.18.78.84 1.24 1.92 1.24 3.24 0 4.63-2.8 5.65-5.48 5.95.43.37.82 1.1.82 2.22v3.28c0 .33.21.71.83.59A12 12 0 0 0 12 .5Z"/></svg><span>GitHub ↗</span></a></nav>
+<nav aria-label="주 메뉴"><button id="openCourt">조정 열기</button><a href="#trial">장면별 체험</a></nav>
 </header>
 <section class="front">
-<p class="eyebrow">SillyTavern 확장 · v0.9.4</p>
+<p class="eyebrow">SillyTavern 확장 · 개발 중</p>
 <h1>왕명<span class="stamp" aria-hidden="true">王命</span></h1>
 <p class="lead">상소를 읽고 신하들과 군의를 열어 보세요.<br>당신이 내린 왕명이 다음 이야기로 이어집니다.</p>
 <p class="sceneintro">백제　·　사비성　 |　 무왕 41년 6월</p>
 <div class="sgc-note" aria-live="polite"><span class="sgc-knot"></span><div class="sgc-notice-text"><span id="msg">상소가 올라왔습니다.</span><small id="from">남방 방령의 상소</small><div class="sgc-row"><button id="enter">펼쳐보기 〉</button><button id="later">미루기</button></div></div></div>
-<p class="fine">설치나 API 연결 없이 미리 쓴 예문으로 체험합니다.</p>
+<p class="fine">미리 쓴 예문으로 진행되는 체험판입니다.</p>
 <noscript>체험하려면 브라우저에서 자바스크립트를 켜 주세요.</noscript>
 </section></div>
 <section class="wrap chapters" id="trial">
@@ -763,19 +749,8 @@ h1{font-size:77px;margin:14px 0 16px}
 <button id="strategy"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 8h36v33H6zM6 12h36M6 37h36M11 12v25m6-25v25m7-25v25m7-25v25m6-25v25M11 18h26m-26 6h26m-26 7h26"/><g fill="#a53726" stroke="#a53726"><circle cx="17" cy="18" r="3.2"/><circle cx="24" cy="24" r="3.2"/></g><g fill="#fcf9f3"><circle cx="24" cy="18" r="3.2"/><circle cx="31" cy="31" r="3.2"/></g></svg><strong>책략</strong><span>정수부터 응수타진까지<br>각 수의 득실을 따져 봅니다.</span></button>
 <button id="order"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M10 5h31a4 4 0 0 1 0 8h-3M11 39V9a4 4 0 0 0-8 0v4h8m27-4v30a4 4 0 0 1-4 4H9M6 35h24v4a4 4 0 0 0 4 4H9a4 4 0 0 1-3-8zM17 13h14m-14 5h14m-14 5h6m-6 5h6"/><path d="M27 24h6v7h-6z" stroke="#a53726" fill="#a53726"/></svg><strong>교지와 공표문</strong><span>왕명을 내리기 전에 조정과<br>백성의 반응을 살핍니다.</span></button>
 </div></section>
-<section class="moreinfo" id="guide"><div class="manual">
-<h2 class="sectiontitle"><i class="diamond"></i>설치와 사용<i class="diamond"></i></h2>
-<details open><summary>왕명은 어떻게 쓰나요?</summary><p>삼국시대 봇과 대화하다 상소가 오면 <b>펼쳐보기</b>를 누르세요. 나중에 읽으려면 최근 답변의 <b>命 → 서신함</b>에서 다시 열 수 있습니다. 직접 안건을 올리고 싶다면 <b>命 → 내정</b>에서 고구려·백제·신라·당·왜 중 한 조정을 고르세요. 군사와 외교도 같은 곳에서 논의합니다.</p><p>군의에서 <b>〉</b>를 누르면 신하들이 말을 이어 갑니다. 직접 발언하거나 책략을 골라 의견을 물어도 됩니다. <b>삽입</b>을 누른 지점까지 본편에 반영됩니다. 상소를 읽은 사실만 남기거나 논의 도중에 본편으로 돌아갈 수도 있습니다.</p></details>
-<details><summary>설치 전 준비물</summary><p>SillyTavern 1.19.1 이상에서 채팅 완성 연결과 1인 채팅을 사용합니다. <a href="https://github.com/KKANGTONG4948/st-samguk" target="_blank" rel="noopener noreferrer">왕명 확장</a>과 함께 삼국시대 봇카드 PNG, 통합 QR JSON, Tavern Helper를 준비해 주세요. 봇카드와 QR은 확장 저장소에 포함되어 있지 않습니다.</p><p>실제 플레이에서는 보조 모델에 채팅과 설정 일부가 전송될 수 있고, 연결한 프로필에 따라 API 이용료가 발생할 수 있습니다.</p></details>
-<details><summary>설치부터 첫 개막까지</summary><ol>
-<li><a href="https://github.com/KKANGTONG4948/st-samguk/archive/refs/heads/main.zip">확장 ZIP</a>을 풀고 폴더 이름을 <b>st-samguk</b>으로 바꿉니다. 서버를 멈추고 사용자 데이터의 extensions 폴더에 넣은 뒤 서버를 다시 시작하세요. 이전 버전은 확장 경로 밖에 백업해 주세요.</li>
-<li>봇카드와 통합 QR을 가져옵니다. 카드의 월드인포와 정규식, Tavern Helper 메시지 렌더러를 켜세요. 같은 정규식이나 예전 QR을 중복해서 켜지 마세요.</li>
-<li>확장 설정의 <b>삼국시대</b>에서 <b>왕명 사용</b>을 켜고 보조 연결 프로필을 지정하세요.</li>
-<li>새 채팅에서 <b>삼국시대 · 통합 → 전체 규약 적용</b>을 누른 뒤 개막하세요. 왕명이 작동하려면 국가 정세와 책략 호출 규약, 최신 5국 상태창이 필요합니다.</li></ol></details>
-<details><summary>체험판과 실제 플레이의 차이</summary><p>640년을 배경으로 인물의 대화와 사건을 지어냈습니다. 백제의 우박 피해 사건은 상소부터 후속 보고까지, 다섯 나라의 직접 발의는 군의 첫 장면까지 체험할 수 있습니다. 발언과 문서는 미리 쓴 예문으로 진행하며 새로고침하면 기록이 사라집니다.</p><p>실제 확장에서는 채팅 상황에 맞춰 모델이 글을 씁니다. 책략은 응수타진을 포함해 2~4개가 나오며, 승부수의 실패 확률은 설정에서 바꿀 수 있습니다. 예상 반응은 참고용이고, 집행 결과와 보고 시점은 본편의 전개를 따릅니다.</p></details>
-</div></section>
 </main>
-<footer class="wrap base"><span>삼국시대 · 왕명　 v0.9.4</span><a href="https://github.com/KKANGTONG4948/st-samguk" target="_blank" rel="noopener noreferrer">KKANGTONG4948 / st-samguk ↗</a><button class="plain" id="reset">체험 초기화</button></footer>
+<footer class="wrap base"><span>삼국시대 · 왕명　·　KKANGTONG4948</span><button class="plain" id="reset">체험 초기화</button></footer>
 <dialog id="court" class="sgc-paper"></dialog><dialog id="popup" class="sgc-paper sgc-popup"></dialog>
 <script>
 'use strict';
