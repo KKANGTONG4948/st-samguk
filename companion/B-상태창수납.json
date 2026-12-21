@@ -1,0 +1,17 @@
+{
+  "id": "df8405ee-263e-4d75-bd09-59120e644118",
+  "scriptName": "삼국시대 B · 국가 정세 수납",
+  "findRegex": "/(?:(?:^\\s*|(?<=^[^\\r\\n<>]{1,140}\\n)[ \\t]*|(?<=^[^\\r\\n<>]{1,140}\\r\\n)[ \\t]*)(?:<!--[ \\t]*\\r?\\n[ \\t]*)?<state[ \\t]*>(?=\\s*(?:◆|<\\/state[ \\t]*>))(?:([^<>&\\x60{}$\\\\~\\x00]{0,2048})<\\/state[ \\t]*>|(?:(?!<\\/?state\\b)[\\s\\S]){0,4096}?<\\/state[ \\t]*>)(?:[ \\t]*\\r?\\n[ \\t]*-->)?(?:\\s*<sgview[ \\t]*>(?:([^<>&\\x60{}$\\\\~\\x00]{0,1800})<\\/sgview[ \\t]*>|(?:(?!<\\/?(?:state|sgview|choices)\\b)[\\s\\S]){0,1800}?<\\/sgview[ \\t]*>|(?:[ \\t]*\\r?\\n[ \\t]*[◇◊][^<>\\r\\n]{1,240}){7}(?=\\r?\\n|$)))?[ \\t]*(?:\\r?\\n)?|^\\s*\\x60{3}html\\r?\\n<!--SAM640-->[\\s\\S]*?<!--END640-->\\r?\\n\\x60{3}[ \\t]*(?:\\r?\\n){0,2})/i",
+  "replaceString": "",
+  "trimStrings": [],
+  "placement": [
+    2
+  ],
+  "disabled": false,
+  "markdownOnly": true,
+  "promptOnly": false,
+  "runOnEdit": true,
+  "substituteRegex": 0,
+  "minDepth": 3,
+  "maxDepth": null
+}

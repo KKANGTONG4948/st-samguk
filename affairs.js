@@ -28,8 +28,20 @@ function parseState(block){
 // Only the control block at the end of the narrative is authoritative.
 const tag=/^\[(?:EVENT:|SGK:(?:MAIL|BRIEF|CASE|SEEN|RP|READ)\|)[^\]\r\n]*\]$/;
 export const safeField=(v,n=180)=>typeof v==='string'&&v.trim().length>0&&v.length<=n&&!/[<>{}\[\]［］|｜\r\n]/.test(v);
+// Only unpack complete state and control comments. Leave ordinary HTML comments alone.
+export function protocolText(value){
+    const s=String(value??'');
+    if(!s.includes('<!--'))return s;
+    return s.replace(/<!--([\s\S]*?)-->/gm,(all,inside)=>{
+        const record=inside.trim();
+        if(!/^[ \t]*\r?\n/.test(inside)||!/\r?\n[ \t]*$/.test(inside)||record.includes('<!--')||record.includes('-->'))return all;
+        if(/^<state>\s*◆era:[^<>]*<\/state>$/i.test(record))return record;
+        if(record&&record.split(/\r?\n/).every(line=>!line.trim()||/^\[(?:EVENT:|SGK:(?:MAIL|BRIEF|CASE|SEEN|RP|READ)\|)[^\]\r\n]*\]$/.test(line.trim())))return record;
+        return all;
+    });
+}
 function controlZone(text){
-    const body=String(text).split(/<choices\b/i)[0].trimEnd().split(/\r?\n/);
+    const body=protocolText(text).split(/<choices\b/i)[0].trimEnd().split(/\r?\n/);
     const tail=[];
     while(body.length){
         const line=body.at(-1).trim();
@@ -37,6 +49,8 @@ function controlZone(text){
         body.pop();
         if(line)tail.unshift(line);
     }
+    // A partial wrapper may be the last part of a streaming message.
+    if(tail.length&&body.at(-1)?.trim()==='<!--')return {tail:[],body:body.join('\n'),has:false,pair:null};
     const lines=tail.filter(l=>/^\[(?:EVENT:|SGK:(?:MAIL|BRIEF)\|)/.test(l));
     const event=lines[0]?.match(/^\[EVENT:(DOMESTIC|DIPLOMACY|WAR|STRATEGY)\]$/)?.[1];
     const get=(i,name)=>lines[i]?.startsWith('[SGK:'+name+'|')?lines[i].slice(name.length+6,-1).split('|').map(s=>s.trim()):[];

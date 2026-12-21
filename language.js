@@ -7,7 +7,8 @@ const translateGuide=p=>fill(textOf(p.pieces,'translate_together'),{translation:
 // A card is translated under its own name, so that a translation can never land on another card.
 // Its kind and its figures are values, and never go through a translation.
 export const planFields=['title','action','deal','fit','basis'];
-export function sourceFields(task,data){
+// Only prose and display labels enter the translation. The journal keeps its values.
+export function sourceFields(task,data,order=data.order){
     if(data.messages)return messageFields(data.messages,data.royalLine);
     const fields={};
     if(task==='review'){
@@ -18,7 +19,16 @@ export function sourceFields(task,data){
     if(data.plans)data.plans.forEach(plan=>{
         for(const k of planFields)if(plan[k])fields[plan.id+'.'+k]=plan[k];
     });
-    else if(task==='petition')Object.assign(fields,{title:data.title,body:data.body,...(data.author?{author:data.author}:{})});
+    else if(task==='petition'){
+        for(const key of ['title','body','author','due'])if(data[key]&&data[key]!=='-')fields[key]=data[key];
+    }else if(task==='edict'){
+        fields.body=data.body;
+        if(!order?.noDocument){
+            const parts={signer:data.signer||order?.signer,issuer:data.issuer||order?.issuer,
+                recipient:order?.to||data.recipient||order?.recipient,decision:order?.decision,planTitle:order?.plan?.title};
+            for(const [key,value] of Object.entries(parts))if(value)fields[key]=value;
+        }
+    }
     else if(data.text)fields.text=data.text;
     else if(data.body)fields.body=data.body;
     return fields;
@@ -29,7 +39,9 @@ export function languageRule(p,task){
     if(inlineMode(p)){
         const fields=meetingTask(task)||['forecast','ministers'].includes(task)?(task==='open'?'royal (the translation of royalLine), ':'')+'line0, line1, … (each text of messages translated in order, without the name of the speaker)':
             task==='plans'?planFields.map(k=>'0.'+k).join(', ')+', repeated for every plan under its place in the list: 0, 1, 2, 3. Leave out empty items. kind, gainStat and lossStat are not translated':
-            task==='petition'?'title, body, author (if there is one)':task==='review'?'person0, person1, … (people text only), q0, a0, q1, a1, …, analysis0.how, analysis0.interests, analysis0.cost, analysis0.failure etc. for each analysis. If plans are generated too, include '+planFields.map(k=>'0.'+k).join(', ')+' etc. for each plan, omitting empty items':task==='draft'?'text':
+            task==='petition'?'title, body, author and due (use the exact deadline in 써야할문서.기한, translated without changing it). Omit fields with no source':
+            task==='edict'?'body, signer, issuer, recipient, decision (왕이최종결정한내용) and planTitle (선택한책략.title). Translate each provided value, omit absent ones':
+            task==='review'?'person0, person1, … (people text only), q0, a0, q1, a1, …, analysis0.how, analysis0.interests, analysis0.cost, analysis0.failure etc. for each analysis. If plans are generated too, include '+planFields.map(k=>'0.'+k).join(', ')+' etc. for each plan, omitting empty items':task==='draft'?'text':
             'body (the whole document)';
         base.push('Only after the whole original format is finished, as an exception, write [번역] on a line of its own and add one translation JSON object on the next line. Leave the original format as it is. '+translateGuide(p)+' The keys are '+fields+'. Each value is the translated text as a string.');
     }
@@ -50,10 +62,11 @@ export function parseTranslation(raw,original){
     const values={};
     for(const key of Object.keys(original)){
         const value=parsed?.[key];
-        if(typeof value!=='string'||value.length>30000)throw Error('일부 번역이 빠졌습니다.');
+        if(typeof value!=='string'||value.length>30000)continue;
         // An empty answer means the text is in that language already.
         values[key]=value.trim()||original[key];
     }
+    if(!Object.keys(values).length)throw Error('번역 응답이 비어 있습니다.');
     return values;
 }
 // Separate translation. One request carries up to 30 texts or about 5,000 characters, so one
@@ -72,7 +85,8 @@ export function parseItems(raw,keys,fields){
     if(!Array.isArray(list))throw Error('번역 응답을 읽지 못했습니다.');
     const values={};
     for(const entry of list){
-        const key=keys[Number(entry?.id)];
+        if(!/^(?:0|[1-9]\d*)$/.test(String(entry?.id)))continue;
+        const key=keys[Number(entry.id)];
         if(key===undefined||typeof entry.text!=='string'||entry.text.length>30000)continue;
         // An empty answer means the text is in that language already.
         values[key]=entry.text.trim()||fields[key];
@@ -85,6 +99,26 @@ export function renderText(original,translated,mode){
     return mode==='both'?original+'\n\n'+translated:translated;
 }
 
+// Editable fields contain one version only. Preserve the exact original until the
+// player changes the suggestion, so a bilingual view cannot duplicate an order.
+export function editableText(original,translation,key,p){
+    const copy=p.translateTo&&p.trDisplay!=='source'&&translation?.target===p.translateTo&&translation.values?.[key];
+    return copy?.trim?.()||original;
+}
+const months='january february march april may june july august september october november december'.split(' ');
+// A new CASE may supersede a translated date before the next letter. Only format
+// an exact calendar label. Never infer an omitted date or advance the deadline.
+function koreanDate(value){
+    const m=value.match(/^([a-z]+) (\d{1,2})(?:, (\d{3,4}))?$/i);
+    const month=m&&months.indexOf(m[1].toLowerCase())+1;
+    if(month&&Number(m[2])>0&&Number(m[2])<=31)return (m[3]?m[3]+'년 ':'')+month+'월 '+Number(m[2])+'일';
+}
+export function displayDeadline(mail,due,tr,p){
+    if(!due)return '';
+    const current=p.translateTo&&p.translateTo===tr?.target&&(tr.dueSource??mail.due)===due;
+    const copy=(current&&tr.values?.due)||(p.translateTo==='Korean'&&p.translateWhen==='auto'&&koreanDate(due));
+    return renderText(due,copy,p.trDisplay);
+}
 // Interpres can finish after the notice opens. Its copy is for display only.
 // Never use translated control lines for receiving mail or identifying a case.
 function interpresTitle(m,msg){

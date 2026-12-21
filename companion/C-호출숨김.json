@@ -1,0 +1,17 @@
+{
+  "id": "085e1582-632e-4410-b91c-b58ca8d0961a",
+  "scriptName": "삼국시대 C · 확장 호출 숨김",
+  "findRegex": "/^(?:[ \\t]*<!--[ \\t]*\\r?\\n(?:[ \\t]*[\\[［【][ \\t]*(?:EVENT[ \\t]*[:：][ \\t]*(?:WAR|DIPLOMACY|DOMESTIC|STRATEGY)|SGK[ \\t]*[:：][ \\t]*(?:MAIL|BRIEF|CASE|SEEN|RP|READ|요약|사례)[ \\t]*[|｜][^\\]］】\\r\\n]+)[ \\t]*[\\]］】][ \\t]*\\r?\\n)+[ \\t]*-->[ \\t]*|[ \\t]*[\\[［【][ \\t]*(?:EVENT[ \\t]*[:：][ \\t]*(?:WAR|DIPLOMACY|DOMESTIC|STRATEGY)|SGK[ \\t]*[:：][ \\t]*(?:MAIL|BRIEF|CASE|SEEN|RP|READ|요약|사례)[ \\t]*[|｜][^\\]］】\\r\\n]+)[ \\t]*[\\]］】][ \\t]*)(?:\\r\\n?|\\n|$)/gim",
+  "replaceString": "",
+  "trimStrings": [],
+  "placement": [
+    2
+  ],
+  "disabled": false,
+  "markdownOnly": true,
+  "promptOnly": false,
+  "runOnEdit": true,
+  "substituteRegex": 0,
+  "minDepth": null,
+  "maxDepth": null
+}

@@ -388,7 +388,9 @@ export function receive(raw,settings,parse,fields){
         const place=new Map((data.plans||[]).map((p,i)=>[p.id,i])),card=key=>place.has(key.split('.')[0])?place.get(key.split('.')[0])+key.slice(key.indexOf('.')):key;
         const texts=fields(data),from=key=>data.kept&&key.startsWith('line')?'line'+data.kept[key.slice(4)]:card(key);
         const got=parseTranslation(translated,Object.fromEntries(Object.entries(texts).map(([k,v])=>[from(k),v])));
-        data.translation={target:settings.translateTo,values:Object.fromEntries(Object.keys(texts).map(k=>[k,got[from(k)]]))};
+        const keys=Object.keys(texts).filter(k=>Object.hasOwn(got,from(k)));
+        data.translation={target:settings.translateTo,values:Object.fromEntries(keys.map(k=>[k,got[from(k)]]))};
+        if(keys.length!==Object.keys(texts).length)data.translationFailed=true;
     }catch{data.translationFailed=true}
     return data;
 }
@@ -413,7 +415,8 @@ export function ask({context,session,task,input,signal,ensure,talk,order,uid}){
             return prompt;
         },
         parse:(raw,{settings,stats})=>
-            receive(raw,settings,text=>parseAnswer(text,task,session.country,hasNumbers(stats),settings.lineCounts[task],cast),data=>sourceFields(task,data))});
+            receive(raw,settings,text=>parseAnswer(text,task,session.country,hasNumbers(stats),settings.lineCounts[task],cast),data=>sourceFields(task,task==='petition'?
+                {...data,due:session.mail.context?.due||session.mail.due}:data,order))});
 }
 
 // Hands over each finished batch at once, so a later failure keeps what is done.
@@ -427,6 +430,7 @@ export async function translate(c,p,fields,signal,arrived=()=>{}){
         const values=parseItems(raw,keys,fields);
         Object.assign(done,values);
         await arrived(values);
+        if(keys.length!==Object.keys(values).length)throw Error('일부 번역이 빠졌습니다.');
     }
     return done;
 }

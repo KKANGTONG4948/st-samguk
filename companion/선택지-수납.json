@@ -1,0 +1,17 @@
+{
+  "id": "297a8d85-4cf1-5ddc-a908-c0005355f15a",
+  "scriptName": "수묵 선택지 · 지난 목록 수납",
+  "findRegex": "/^[ \\t]*<choices>[ \\t]*\\r?\\n(?:(?:[ \\t]*\\r?\\n)*[ \\t]*(?:\\[[^\\[\\]［］【】\\r\\n]{1,60}\\]|［[^\\[\\]［］【】\\r\\n]{1,60}］|【[^\\[\\]［］【】\\r\\n]{1,60}】)[ \\t]*[^\\s\\r\\n][^\\r\\n]*\\r?\\n){3,4}(?:[ \\t]*\\r?\\n)*[ \\t]*<\\/choices>[ \\t]*\\r?$/gmi",
+  "replaceString": "",
+  "trimStrings": [],
+  "placement": [
+    2
+  ],
+  "disabled": false,
+  "markdownOnly": true,
+  "promptOnly": false,
+  "runOnEdit": true,
+  "substituteRegex": 0,
+  "minDepth": 1,
+  "maxDepth": null
+}

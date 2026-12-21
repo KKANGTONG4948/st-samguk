@@ -1,7 +1,7 @@
 // The journal is saved with this chat. Each change belongs to the selected message prefix.
 // Replaying the visible prefix also restores the proper progress after a swipe or branch.
 import {eventRoute,meetingTask,mailName,describe} from './flow.js';
-import {countries,validState,controlZone,safeField} from './affairs.js';
+import {countries,validState,controlZone,safeField,protocolText} from './affairs.js';
 import {storyText} from './power.js';
 export const META = 'samguk_royal_1';
 // Only accepted protocol values may start a new letter.
@@ -22,10 +22,10 @@ export const block=/<state\s*>\s*◆era:[\s\S]*?<\/state\s*>/gi;
 export const choices=/<choices\s*>[\s\S]*?(?:<\/choices\s*>|$)/gi;
 // The status window of one message: exactly one block, and a valid one. Otherwise nothing.
 export function stateIn(m){
-    const found=String(m?.mes||'').match(block)||[];
-    return found.length===1&&String(m.mes).trimStart().startsWith(found[0])&&String(m.mes).split(/<\/?state\b/i).length===3&&validState(found[0])?found[0]:'';
+    const source=protocolText(m?.mes),found=source.match(block)||[];
+    return found.length===1&&source.trimStart().startsWith(found[0])&&String(m.mes).split(/<\/?state\b/i).length===3&&validState(found[0])?found[0]:'';
 }
-export const clean=s=>String(s??'').replace(block,'').replace(/<sgview\s*>[\s\S]*?<\/sgview\s*>/gi,'').replace(choices,'').split(/\r?\n/).filter(l=>!control.test(l)).join('\n').trim();
+export const clean=s=>protocolText(s).replace(block,'').replace(/<sgview\s*>[\s\S]*?<\/sgview\s*>/gi,'').replace(choices,'').split(/\r?\n/).filter(l=>!control.test(l)).join('\n').trim();
 export const activeFlags=c=>['samguk_event_contract','samguk_state_contract'].map(id=>String(c.chatMetadata?.script_injects?.[id]?.value||'').trim());
 export const scope=c=>JSON.stringify([c.characterId,c.characters?.[c.characterId]?.avatar,c.groupId,c.getCurrentChatId(),c.name1,c.powerUserSettings?.persona_description,c.mainApi,...activeFlags(c)]);
 // Each entry names everything up to one message. A swipe, an edit or a branch changes it.
@@ -126,7 +126,7 @@ function statusForm(chat){
         if(m.is_user||m.is_system)continue;
         const state=stateIn(m);
         if(!state)continue;
-        const display=m.mes.trimStart().slice(state.length).trimStart()
+        const display=protocolText(m.mes).trimStart().slice(state.length).trimStart()
             .match(/^<sgview>\s*((?:◇[^<>{}\r\n]{1,160}\r?\n){7})\s*<\/sgview>/)?.[0];
         return display?state+'\n'+display:state;
     }
@@ -214,7 +214,7 @@ export function replay(c,limit=c.chat.length,throughOp=Infinity){
         }
         const item=cases.get(op.id);
         if(item&&op.language&&!item.language)item.language=op.language;
-        if(item&&op.kind==='translation')item.translations.set(op.uid,{target:op.target,values:op.values});
+        if(item&&op.kind==='translation')item.translations.set(op.uid,{target:op.target,values:op.values,...(op.dueSource?{dueSource:op.dueSource}:{})});
         if(op.kind==='defer'&&item){
             const m=item.mail.find(x=>x.uid===op.uid);
             if(m){m.deferred=true;item.revision=op.n}
@@ -275,7 +275,7 @@ export function replay(c,limit=c.chat.length,throughOp=Infinity){
                 stage.end=item.steps.length;
             };
             const stage={uid:op.n,name:op.name,body:op.beats.join('\n\n'),at:op.at,task:op.task,due:item.due,phase:item.phase,country:item.country,
-                mailUid:op.mailUid,beats:op.beats,speakers:op.speakers,identities:op.identities,named:op.named,royalLine:op.royalLine,order:op.order,talk:{}};
+                mailUid:op.mailUid,beats:op.beats,speakers:op.speakers,identities:op.identities,named:op.named,royalLine:op.royalLine,fromDraft:op.fromDraft,order:op.order,talk:{}};
             file(stage);
             if(op.order){
                 const mail=item.mail.find(x=>x.uid===op.mailUid);
@@ -535,6 +535,7 @@ export function worldParts(view){
     const queued=pending.flatMap(g=>g.steps),has=kind=>queued.some(s=>s.kind===kind);
     const needs={orders:has('decision')||has('order')||has('power'),power:has('power')};
     if(active.length||pending.length)format.push(
+        'Enclose ALL EVENT and SGK lines together in ONE HTML comment after the narrative, before choices. Use <!-- and --> on separate lines. Do not wrap prose, sgview or choices.',
         'At the end of the reply, update only the matters that changed this turn, one line each: [SGK:CASE|number|status|deadline|progress so far and the decisions still open]. The status is one of 결정 대기, 진행 중, 결과 대기, 종결. Write - to keep the deadline. Put important developments into the progress even when the scene did not show them. '+
             'When a matter is over, mark it [SGK:CASE|number|종결|-|result]. When you change the deadline of a matter, write the same deadline in CASE and in MAIL. Do not use square brackets or vertical bars inside a tag value.',
         'Keep the same number and receiving state for a genuine follow-up. A report requires an actual royal command in the RP. An outline alone cannot trigger it. Never repeat an old notice.',
@@ -545,8 +546,8 @@ export function worldParts(view){
         for(const g of pending)if(g.recheck){
             format.push('Status recovery for case '+g.id+': verify the previous replies through #'+g.id+'.'+g.steps[g.recheck-1].seq+' against actual narration. If confirmed, repeat [SGK:SEEN|'+g.id+'|'+g.steps[g.recheck-1].seq+'] even if already finished, or use the higher step if advancing this turn. Update CASE to reflect current progress. Do not replay them. If a command was already proclaimed after the last valid status, include its missing delta once in the restored status. Never repeat a delta already reflected.');
         }
-        format.push('OUTPUT ORDER for every new RP message, including an empty player turn within the same scene: <state>, <sgview>, narrative, controls, then any required choices. Never start directly with prose.');
-        if(view.header)format.push('Begin your reply with the following mandatory header. This is the last valid baseline. Reproduce every line, updating the date, time, place, role and scores as required now. Score order: 정치적 결속,행정력,학술력 | 생산력,민생,재정력 | 전력,병참력,지휘력 | 신뢰도,외교망,교섭력. Include a localized <sgview> immediately after </state>.\n\n'+view.header);
+        format.push('OUTPUT ORDER for every new RP message, including an empty player turn within the same scene: comment-wrapped <state>, visible <sgview>, narrative, one separate comment with all controls if present, then any required choices. Never start directly with prose.');
+        if(view.header)format.push('Begin your reply with the following mandatory header. This is the last valid baseline. Reproduce every line, updating the date, time, place, role and scores as required now. Score order: 정치적 결속,행정력,학술력 | 생산력,민생,재정력 | 전력,병참력,지휘력 | 신뢰도,외교망,교섭력. Include a localized <sgview> immediately after the state comment closes.\n\n'+view.header.replace(/^<state>[\s\S]*?<\/state>/,state=>'<!--\n'+state+'\n-->'));
     }
     const join=list=>list.join('\n\n').replaceAll('{{','{\u200b{');
     return {material:join(material),needs,format:join(format)};
