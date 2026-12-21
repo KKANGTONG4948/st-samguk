@@ -5,7 +5,7 @@ import {countries,validState,controlZone,safeField,protocolText} from './affairs
 import {storyText} from './power.js';
 export const META = 'samguk_royal_1';
 // Only accepted protocol values may start a new letter.
-export const NOTICE = {상소:'상소가 올라왔습니다.', 보고문:'보고문이 올라왔습니다.'};
+export const NOTICE = {상소:'상소가 도착하였습니다.', 보고문:'보고문이 올라왔습니다.'};
 export const settingsKey='samgukRoyalSettings';
 // Only a new matter is drawn. A report answers an order, so it always arrives.
 export function mailRates(input){
@@ -535,7 +535,7 @@ export function worldParts(view){
     const queued=pending.flatMap(g=>g.steps),has=kind=>queued.some(s=>s.kind===kind);
     const needs={orders:has('decision')||has('order')||has('power'),power:has('power')};
     if(active.length||pending.length)format.push(
-        'Enclose ALL EVENT and SGK lines together in ONE HTML comment after the narrative, before choices. Use <!-- and --> on separate lines. Do not wrap prose, sgview or choices.',
+        'Enclose ALL EVENT and SGK lines together in ONE HTML comment after the narrative, before choices. Put each complete control tag on its own line. Use <!-- and --> on separate lines. Do not wrap prose, sgview or choices.',
         'At the end of the reply, update only the matters that changed this turn, one line each: [SGK:CASE|number|status|deadline|progress so far and the decisions still open]. The status is one of 결정 대기, 진행 중, 결과 대기, 종결. Write - to keep the deadline. Put important developments into the progress even when the scene did not show them. '+
             'When a matter is over, mark it [SGK:CASE|number|종결|-|result]. When you change the deadline of a matter, write the same deadline in CASE and in MAIL. Do not use square brackets or vertical bars inside a tag value.',
         'Keep the same number and receiving state for a genuine follow-up. A report requires an actual royal command in the RP. An outline alone cannot trigger it. Never repeat an old notice.',

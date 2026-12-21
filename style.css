@@ -67,7 +67,7 @@ dialog.sgc-paper{
 .sgc-paper footer{position:sticky;bottom:0;background:#fcfbfa;padding-top:.55em;padding-bottom:.85em;z-index:1}
 .sgc-paper footer>button:last-child{float:right}
 .sgc-paper .sgc-body section{margin:1em 0}
-.sgc-note{position:fixed;z-index:9000;inset:calc(5.75em + env(safe-area-inset-top)) 0 auto;margin:auto;width:min(91vw,27em);display:flex;justify-content:space-between;padding:.35em .65em;border:1px solid #cfb987;box-shadow:0 3px 15px #29201626}
+.sgc-note{position:relative;box-sizing:border-box;margin:1em auto;max-width:100%;width:min(100%,27em);white-space:normal;display:flex;justify-content:space-between;padding:.35em .65em;border:1px solid #cfb987;box-shadow:0 3px 15px #29201626}
 .sgc-note small{display:block;color:var(--ochre);font-size:.8em}
 .sgc-note .sgc-knot{display:block;flex:none;width:2.8em;height:4.8em;background:url('./sheet.png') no-repeat -.44em -.18em/17em auto}
 
@@ -254,13 +254,17 @@ dialog.sgc-paper[open]{display:flex;flex-direction:column;max-height:94dvh;overf
 .sgc-paper .sgc-meeting-tools{display:flex;justify-content:flex-end}
 .sgc-paper .sgc-meeting-tools .sgc-link{min-height:38px;padding:.15em .1em}
 .sgc-paper .sgc-meeting-tools .sgc-link,.sgc-paper .sgc-links .sgc-link{color:#81572d;font-size:.86em}
-.sgc-note{border:1px solid #b89a60;box-shadow:inset 0 0 0 5px #fff,inset 0 0 0 6px #d9c6a8,0 6px 24px #36241125;padding:.1em 1.25em .42em .75em;gap:.6em;align-items:flex-start;max-height:66dvh;overflow:auto}
+.sgc-note{border:1px solid #b89a60;box-shadow:inset 0 0 0 5px #fff,inset 0 0 0 6px #d9c6a8,0 6px 24px #36241125;padding:.1em 1.25em .42em .75em;gap:.6em;align-items:flex-start;min-width:0}
 .sgc-notice-text{min-width:0;flex:1;padding-top:.8em}
 .sgc-note .sgc-notice-text>span{font-size:1.16em}
 .sgc-note .sgc-notice-text small{font-size:.87em;color:#80715f;line-height:1.45;margin-block:.35em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.sgc-note .sgc-row{display:flex;align-items:center;justify-content:space-between}
+.sgc-note .sgc-row{display:flex;flex-wrap:wrap;gap:.25em;align-items:center;justify-content:space-between}
 .sgc-note .sgc-row button{border:none;background:none;color:#775329;width:auto;padding:0;line-height:1.45;font-size:.96em;font-weight:400;min-height:42px}
 .sgc-note .sgc-row button:first-child{color:var(--red);flex:none}
+#chat .mes_text .sgc-note{font-family:SamgukCourt,"Noto Serif KR",Batang,serif;line-height:1.55;text-align:left}
+#chat .mes_text .sgc-note button{font-family:inherit;min-height:44px;white-space:normal;box-shadow:none}
+#chat .mes_text .sgc-note button:focus-visible{outline:2px solid var(--ochre);outline-offset:1px}
+@media(max-width:420px){#chat .mes_text .sgc-note{padding:.15em .95em .35em .5em;gap:.4em;font-size:15px}}
 dialog.sgc-meeting[open]{height:min(94dvh,920px)}
 .sgc-meeting .sgc-body,.sgc-public .sgc-body{flex:1}
 .sgc-meeting .sgc-ridge,.sgc-meeting header :is(.sgc-knot,small){display:none}
@@ -416,3 +420,8 @@ dialog.sgc-public[open]{height:min(84dvh,48em);max-height:calc(100dvh - 18px);bo
 .sgc-paper .sgc-unit h3:before,.sgc-paper .sgc-unit h3:after{display:none}
 .sgc-paper .sgc-unit h3{display:flex;justify-content:flex-start;gap:.5em;margin:.1em 0 .5em;align-items:baseline;font-size:1.06em}
 .sgc-paper .sgc-unit h3 .sgc-kind{font-size:.9em;color:#85602b}
+
+#sgk-settings .sg-read-tools:not([hidden]){display:flex;align-items:baseline;gap:.4em;flex-wrap:wrap}
+#sgk-settings .sg-read-tools[hidden]{display:none}
+#sgk-settings .sg-record summary{white-space:pre-line}
+#sgk-settings .sg-record .sg-read-tools+.menu_button{margin-left:0}

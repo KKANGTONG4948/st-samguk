@@ -353,10 +353,10 @@ function screen(title,seal,sub,html,tools='',exit='chat'){
 function chat(){
  const m=s.cases[0];
  return [`<article class="paper chat"><div class="scene"><div class="between"><div><div class="eyebrow">백제 · 사비성</div><h2>삼국시대</h2></div><div class="line">${btn('home','命','sigil','aria-label="命 조정 열기"')}<span class="pen" aria-hidden="true">${ico('pencil')}</span></div></div><p class="intro">사흘 만에 비가 그쳤다.<br>흙탕물 위로 부서진 널판이 흘러가고, 강 건너 장터에는 등불 하나 보이지 않았다.</p><div class="entry">오른쪽 위 命을 눌러 조정을 여세요.</div></div>
- ${s.arrival?`<div class="arrival"><div class="mailIcon">${ico('mail')}</div><div class="grow"><small>상소가 올라왔습니다.</small><h3>${esc(label(m))}</h3></div>${row(btn('later','미루기','plain'),btn('alert','펼쳐보기 '+ico('right'),'main'))}</div>`:
+ ${s.arrival?`<div class="arrival"><div class="mailIcon">${ico('mail')}</div><div class="grow"><small>상소가 도착하였습니다.</small><h3>${esc(label(m))}</h3></div>${row(btn('alert','펼쳐보기 '+ico('right'),'main'),btn('later','미루기','plain'))}</div>`:
  `<div class="arrival"><div class="grow"><b>${isDone(m)?'왕명을 주입 관리에 반영했습니다.':'서신함에 받은 상소가 있습니다.'}</b><p class="sub">${esc(label(m))}</p></div>${btn('home','命  조정 열기','main')}</div>`}
  </article>${btn('settings',ico('settings')+'확장 설정 열기','plain settingLink')}`,
- '왕명 0.9.4의 주요 경로를 설치와 API 연결 없이 체험할 수 있습니다. 발언과 번역은 미리 쓴 문장입니다. 입력한 내용은 이 페이지 안에서만 쓰며 새로고침하면 사라집니다.'];
+ '왕명 0.9.8의 주요 경로를 설치와 API 연결 없이 체험할 수 있습니다. 발언과 번역은 미리 쓴 문장입니다. 입력한 내용은 이 페이지 안에서만 쓰며 새로고침하면 사라집니다.'];
 }
 function home(){
  return [screen('조정','朝廷','삼국시대',layout('court',route('box','mail','서신함　書函','상소와 후속 보고 읽기'),route('motion','pencil','내정　內政','안건을 직접 쓰거나 기존 안건 열기'))+actions(back('chat','채팅으로'))),

@@ -98,7 +98,7 @@ export function assemble(task,options,material,format){
 export function rpPrompt(view,prompts={}){
     const world=worldParts(view),{before,after}=compose(world?'main':'main_idle',{prompts,needs:world?.needs});
     const headers='Regardless of narrative language, write SGK:MAIL titles in Korean (sender and document type only, e.g. 남방 방령의 상소) and all SGK:MAIL and SGK:CASE deadlines in Korean (e.g. 3월 15일). Keep the prescribed dash for unknown or unchanged deadlines. This does not change the narrative or BRIEF language.';
-    return ['[SAMGUK_ACTIVE] Royal Orders is enabled. Follow the active Stratagem Call contract only with a valid state block. Keep control lines together before choices. Do not reveal unread correspondence in action choices.',headers,...before.map(p=>p.text),world?.material,...after.map(p=>p.text),world?.format].filter(Boolean).join('\n\n');
+    return ['[SAMGUK_ACTIVE] Royal Orders is enabled. Follow the active Stratagem Call contract only with a valid state block. Place control tags one per line in a separate HTML comment after prose and before choices, with the opening and closing delimiters on their own lines. Do not reveal unread correspondence in action choices.',headers,...before.map(p=>p.text),world?.material,...after.map(p=>p.text),world?.format].filter(Boolean).join('\n\n');
 }
 // What the settings screen shows for one function: every piece in order, when it goes in, and
 // the item to open. `choices` lists the pieces a slot picks one of.
