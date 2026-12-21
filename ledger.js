@@ -1,8 +1,8 @@
 // The journal is saved with this chat. Each change belongs to the selected message prefix.
 // Replaying the visible prefix also restores the proper progress after a swipe or branch.
-import {eventRoute,ordered,meetingTask,mailName,describe} from './flow.js';
-import {countries,validState,controlZone,safeField,readState} from './affairs.js';
-import {MEASURES,marked,recordText,storyText} from './power.js';
+import {eventRoute,meetingTask,mailName,describe} from './flow.js';
+import {countries,validState,controlZone,safeField} from './affairs.js';
+import {storyText} from './power.js';
 export const META = 'samguk_royal_1';
 // Only accepted protocol values may start a new letter.
 export const NOTICE = {상소:'상소가 올라왔습니다.', 보고문:'보고문이 올라왔습니다.'};
@@ -99,9 +99,13 @@ function discardDraft(item){
 }
 function fileMail(item,m){
     if(!m.body||m.filed)return;
-    item.steps.push({id:'m'+m.uid,seq:item.steps.length+1,kind:'mail',
+    item.steps.push({id:'m'+m.uid,seq:item.steps.length+1,kind:'mail',beat:'mail-'+m.uid,
         name:[mailName(m),m.author,m.due].filter(Boolean).join(' · '),body:m.body,order:m.uid});
     m.filed=true;
+}
+function sealInsertion(item,through,packet){
+    for(let i=item.through;i<through;i++)item.steps[i].packet=packet;
+    item.through=through;
 }
 function markRead(item,m){
     m.inserted=true;m.deferred=false;
@@ -216,7 +220,7 @@ export function replay(c,limit=c.chat.length,throughOp=Infinity){
         if(op.kind==='insertRead'&&item){
             const m=item.mail.at(-1);
             if(m.uid!==op.uid||!m.body||m.readInRP||m.inserted||m.filed)continue;
-            fileMail(item,m);markRead(item,m);item.through=item.steps.length;
+            fileMail(item,m);markRead(item,m);sealInsertion(item,item.steps.length,op.n);
             item.revision=op.n;
         }
         if(op.kind==='forecast'&&item){
@@ -236,7 +240,7 @@ export function replay(c,limit=c.chat.length,throughOp=Infinity){
             const file=stage=>{
                 // Preserve historical sequence numbers for receipts, never re-inject archived material.
                 const current=item.mail.find(x=>x.uid===stage.mailUid),o=stage.order;
-                const add=(id,kind,name,body)=>item.steps.push({id,seq:item.steps.length+1,kind,name,body,order:stage.uid});
+                const add=(id,kind,name,body,beat=stage.uid)=>item.steps.push({id,seq:item.steps.length+1,kind,name,body,order:stage.uid,beat});
                 stage.start=item.steps.length;
                 item.stages.push(stage);
                 if(current?.body&&!current.filed){
@@ -246,7 +250,14 @@ export function replay(c,limit=c.chat.length,throughOp=Infinity){
                     }
                 }
                 if(o&&!o.noDocument)add(stage.uid+'-d','decision','왕의 결정',o.decision);
-                stage.beats.forEach((body,i)=>add(stage.uid+'-'+i,o?(o.noDocument?'decision':'order'):'talk',meetingTask(stage.task)?'군의':stage.name,body));
+                // A memorial and its opening question belong together. Later words of the
+                // sovereign, including direct proposals, precede the ministers' next exchange.
+                stage.beats.forEach((body,i)=>{
+                    const royal=i===0 && stage.royalLine && !o;
+                    const beat=royal ? (stage.task==='open'&&!current?.royal?'mail-'+stage.mailUid:'voice-'+stage.uid) : stage.uid;
+                    add(stage.uid+'-'+i,o?(o.noDocument?'decision':'order'):'talk',
+                        royal?'왕의 발언':meetingTask(stage.task)?'군의':stage.name,body,beat);
+                });
                 stage.end=item.steps.length;
             };
             const stage={uid:op.n,name:op.name,body:op.beats.join('\n\n'),at:op.at,task:op.task,due:item.due,phase:item.phase,country:item.country,
@@ -267,19 +278,17 @@ export function replay(c,limit=c.chat.length,throughOp=Infinity){
             if(order){
                 if(op.power){
                     stage.power=op.power;
-                    executions.push({n:op.n,at:op.at,id:item.id,uid:stage.uid,form:order.form,power:op.power});
                     const line=storyText(op.power);
                     if(line){
-                        item.steps.push({id:op.n+'-p',seq:item.steps.length+1,kind:'power',name:'집행 확정 · 국력 반영',body:line,order:op.n});
+                        item.steps.push({id:op.n+'-p',seq:item.steps.length+1,kind:'power',name:'왕명 선포 또는 시행 시 국력 증감',body:line,order:op.n,beat:stage.uid});
                         stage.end=item.steps.length;
+                        executions.push({n:op.n,at:op.at,id:item.id,uid:stage.uid,form:order.form,power:op.power,step:item.steps.at(-1)});
                     }
                 }
-                const summary=order.noDocument?'응수타진 · '+order.general+' (새 명령 없음)':ordered(order);
-                advance(item,{title:item.publicTitle||item.title,phase:'진행 중',due:item.due,summary},op.n);
+                // The extension has a fixed draft. Only the main RP's CASE updates world progress.
                 if(!order.noDocument)item.order={...order,body:stage.body,uid:stage.uid,at:op.at};
-                item.phase='진행 중';item.summary=summary;
             }
-            item.through=stage.end;
+            sealInsertion(item,stage.end,op.n);
             if(item.world&&!item.world.due)item.world.due=stage.due;
             item.revision=op.n;
         }
@@ -307,12 +316,8 @@ export function replay(c,limit=c.chat.length,throughOp=Infinity){
         const steps=item.steps.filter(s=>s.seq<=item.through&&!s.done&&!s.hide);
         if(steps.length)pending.push({id:item.id,title:item.publicTitle||item.title,country:item.country,steps});
     }
-    // An execution is taken in once a status window of the new scale stands after it.
-    const taken=new Map(),window=at=>{
-        if(!taken.has(at))taken.set(at,chat.slice(at).some(m=>!m.is_user&&marked(stateIn(m))));
-        return taken.get(at);
-    };
-    for(const x of executions)x.reflected=window(x.at);
+    // A new status window alone says nothing about whether a decree was proclaimed.
+    for(const x of executions)x.reflected=!!x.step.done;
     return {cases,letters,pending,trash,seen,version,executions,missed};
 }
 export function stageInjection(c,kind,ref){
@@ -347,6 +352,13 @@ function quote(body,start,stop){
     const result=text.slice(i,j+stop.length);
     return result.length<=12000&&!/[<>{}]/.test(result)?result:'';
 }
+// Validate progress receipts after a reply only. Never use receipts to select a stage
+// for the model or to rewrite the RP text.
+function receiptSpan(group){
+    const steps=group?.steps||[];
+    const stop=steps.findIndex(s=>s.beat!==steps[0].beat);
+    return stop<0?steps:steps.slice(0,stop);
+}
 export function parseSignals(text,view,submitted=view){
     const zone=controlZone(text);
     const tags=zone.tail.filter(t=>t.startsWith('[SGK:')).map(l=>l.slice(5,-1).split('|').map(v=>v.trim()));
@@ -374,14 +386,23 @@ export function parseSignals(text,view,submitted=view){
             const update={id,phase:x,due:y==='-'?'':y,summary:z};
             if(validPatch(update)){updates.push(update);keys.add(uniq)}
         }
-        if(k==='SEEN'&&y===undefined&&/^[1-9]\d*$/.test(x)){
-            const sent=submitted.pending.find(g=>g.id===id)?.steps||[];
-            const current=view.pending.find(g=>g.id===id)?.steps||[];
-            // An acknowledgement must point to a step actually sent on this branch.
-            if(!sent.some(s=>s.seq===Number(x)))continue;
+        if(k==='SEEN'&&!acks.length&&y===undefined&&/^[1-9]\d*$/.test(x)){
+            const sent=receiptSpan(submitted.pending.find(g=>g.id===id));
+            const current=receiptSpan(view.pending.find(g=>g.id===id));
+            // Later steps are context only. A stale receipt must not skip this branch's first step.
+            const last=sent.find(s=>s.seq===Number(x));
+            if(!last||!current.some(s=>s.id===last.id)||sent[0].id!==current[0]?.id)continue;
             const ids=sent.filter(s=>s.seq<=Number(x)&&current.some(n=>n.id===s.id)).map(s=>s.id);
             if(ids.length){acks.push({id,ids});keys.add(uniq)}
         }
+    }
+    // Do not accept a follow-up based solely on an inserted or manually hidden order.
+    // A report can accompany the turn acknowledging that order.
+    if(letter?.kind==='보고문'){
+        const item=view.cases.get(letter.id);
+        const stage=item.stages.find(h=>h.uid===item.order?.uid);
+        const last=stage&&item.steps[stage.end-1];
+        if(!last||last.hide||!(last.done||acks.some(a=>a.id===item.id&&a.ids.includes(last.id))))letter=undefined;
     }
     return {letter,updates,acks,started,readings};
 }
@@ -396,13 +417,7 @@ export function missedFollowup(c,view=replay(c)){
     if(markedTurn&&markedTurn!==path.at(-1))return null;
     const parsed=parseSignals(m.mes,view);
     if(parsed.letter&&!parsed.letter.id&&!m.extra?.samgukEligible)return null;
-    if(!parsed.letter&&!parsed.updates.length&&!parsed.acks.length&&!parsed.started.length&&!parsed.readings.length){
-        if(!markedTurn)return null;
-        const probe=fork(c);
-        probe.chat=[...c.chat.slice(0,-1),structuredClone(m)];
-        probe.chatMetadata[META].journal=structuredClone(getStore(c).journal);
-        return reconcile(probe).length?'국력 반영 확인':null;
-    }
+    if(!parsed.letter&&!parsed.updates.length&&!parsed.acks.length&&!parsed.started.length&&!parsed.readings.length)return null;
     if(getStore(c).journal.some(op=>op.at===c.chat.length&&fits(op)))return null;
     return parsed.letter?.title||parsed.updates[0]?.summary||'경과 반영 확인';
 }
@@ -422,43 +437,6 @@ export function receive(c,index,submitted,{random=Math.random}={}){
     }
     return append(c,{kind:'response',...op});
 }
-// The first status window after an execution has to start from the settled figures. Where it
-// still shows a figure as it stood before, that one number is set to the settled one. Any other
-// value is the main RP's own judgement and stays. Returns what was set right.
-export function reconcile(c,index=c.chat.findLastIndex(m=>!m.is_user&&!m.is_system)){
-    const m=c.chat[index],found=m&&!m.is_user&&!m.is_system&&activeFlags(c).every(Boolean)?stateIn(m):'';
-    if(!found||!marked(found))return [];
-    // Several executions may have moved the same figure. Any value on the way there is stale.
-    const want=new Map();
-    for(const x of replay(c,index).executions)if(!x.reflected&&x.power.changes)for(const change of x.power.changes){
-        const key=x.power.nation+'|'+change.stat,first=want.get(key);
-        want.set(key,{nation:x.power.nation,stat:change.stat,stale:[...(first?.stale||[]),change.before],after:change.after});
-    }
-    const {rawKeys}=readState(found);
-    const progress=controlZone(m.mes).tail.filter(t=>t.startsWith('[SGK:CASE|'));
-    let next=found;
-    const fixed=[];
-    for(const w of want.values()){
-        const row=new RegExp('^([ \\t]*◆'+rawKeys[w.nation]+':)([^\\r\\n]*)$','m'),line=next.match(row),at=MEASURES.indexOf(w.stat);
-        const cells=line?.[2].split('|').map(part=>part.split(','))||[],cell=cells[Math.floor(at/3)],written=Number(cell?.[at%3]?.trim()||NaN);
-        if(written===w.after||!w.stale.includes(written))continue;
-        // A simultaneous independent change can legitimately return to a pre-order number.
-        const basis='Δ'+rawKeys[w.nation]+'.'+w.stat+'='+written;
-        if(progress.some(t=>t.split(basis).slice(1).some(rest=>!/^\d/.test(rest))))continue;
-        cell[at%3]=cell[at%3].replace(String(written),String(w.after));
-        w.before=written;
-        next=next.replace(row,()=>line[1]+cells.map(part=>part.join(',')).join('|'));
-        fixed.push(w);
-    }
-    if(!fixed.length)return fixed;
-    // The names of later records cover this message. They move along with its text.
-    const db=getStore(c),fits=matcher(c.chat),later=db.journal.filter(op=>op.at>index&&fits(op));
-    m.mes=m.mes.replace(found,()=>next);
-    if(Array.isArray(m.swipes)&&typeof m.swipes[m.swipe_id??0]==='string')m.swipes[m.swipe_id??0]=m.mes;
-    const path=chain(c.chat);
-    for(const op of later)op.mark=path[op.at];
-    return fixed;
-}
 export function unresolved(view){
     return [...view.cases.values()].filter(t=>t.world&&!t.mute&&t.world.phase!=='종결')
         .map(t=>({id:t.id,...t.world}));
@@ -469,51 +447,55 @@ export const matter=t=>['현안 '+t.id+' · '+inline(t.title),t.country, t.phase
 export const passage=g=>g.steps.map(s=>'#'+g.id+'.'+s.seq+' '+s.name+'\n'+s.body).join('\n\n');
 // What the main RP has to know, without the prompts around it. `needs` names the prompts
 // that only matter for such records. The tag rules belong to the parser above.
+// Only the prompt copy is escaped. A quotation cannot end its own stage.
+const asRecord=s=>String(s??'').replaceAll('<','＜').replaceAll('>','＞');
+function stageBlocks(group,item){
+    const activePackets=new Set(group.steps.map(s=>s.packet));
+    const blocks=[];
+    for(const s of item.steps){
+        if(s.seq>item.through||s.hide||!activePackets.has(s.packet))continue;
+        if(!blocks.length||blocks.at(-1).beat!==s.beat){
+            blocks.push({beat:s.beat,seq:s.seq,lines:[]});
+        }
+        blocks.at(-1).lines.push('#'+group.id+'.'+s.seq+' '+asRecord(s.name)+'\n'+asRecord(s.body));
+    }
+    return blocks.map(b=>'<stage id="'+group.id+'.'+b.seq+'">\n'+b.lines.join('\n\n')+'\n</stage>').join('\n\n');
+}
 export function worldParts(view){
     const active=unresolved(view),{pending}=view,material=[],format=[];
-    // Settled changes of national power that no status window has taken in yet.
-    const owed=view.executions.filter(x=>!x.reflected&&x.power.changes);
-    if(view.missed)material.push('The previous arrival did not open an extension case. Continue it freely in the main RP from its original BRIEF. No repeated trigger or case number. '+inline(view.missed.country)+' · '+inline(view.missed.title));
-    if(!active.length&&!pending.length&&!owed.length&&!material.length)return null;
-    const open=pending.map(g=>['현안 '+g.id+' · '+g.country+' · '+inline(g.title),passage({...g,steps:g.steps.map(s=>s.kind==='power'?{...s,body:'이미 계산됨 · 재적용 금지'}:s)})].join('\n'));
-    const standing=active.flatMap(t=>{
-        const item=view.cases.get(t.id);
-        return item.steps.filter(s=>s.seq<=item.through&&s.done&&!s.hide&&['decision','order'].includes(s.kind))
-            .map(s=>'#'+t.id+'.'+s.seq+' '+s.name+'\n'+s.body);
-    });
-    if(standing.length)material.push('Acknowledged constraints and documents, in order, not new instructions to execute. Later progress overrides prior scope, revocation and completed portions. Keep private terms internal.\n'+standing.join('\n\n'));
+    if(view.missed)material.push('The previous arrival did not open an extension case. Continue it freely in the main RP from its original BRIEF. No repeated trigger or case number. '+asRecord(inline(view.missed.country))+' · '+asRecord(inline(view.missed.title)));
+    if(!active.length&&!pending.length&&!material.length)return null;
+    // All stage boundaries are present together. The model finds the first unfinished
+    // scene from the chat history. No per-turn range, role switch or extra generation.
+    const open=pending.map(g=>'현안 '+g.id+' · '+g.country+' · '+asRecord(inline(g.title))+'\n'+stageBlocks(g,view.cases.get(g.id)));
     // The sentences around the material are English. Names of records, matters and tag values
     // stay as they are stored and shown, because the tags of the main RP refer to them.
     if(active.length){
         const materialFor=t=>{
             const item=view.cases.get(t.id),m=item.mail.at(-1);
-            const stage=m.deferred?'deferred by player':m.readInRP?'read in RP':m.inserted?'inserted':m.body?'opened in extension, reading not yet inserted':'arrived, not opened';
+            const stage=m.deferred?'deferred by player':m.readInRP?'read in RP':m.inserted?'queued in extension, reading not confirmed':m.body?'opened in extension, reading not yet inserted':'arrived, not opened';
             const parts=[matter(t),item.rpStarted?'Main RP controls deliberation':''];
             if(!m.royal){
                 parts.push(stage);
                 if(!m.body)parts.push('Private BRIEF, not yet disclosed: '+JSON.stringify(m.brief));
                 else if(!m.inserted&&!m.readInRP)parts.push('Fixed original for reference only; do not infer an in-world reading:\n'+m.body);
             }
-            return parts.filter(Boolean).join('\n');
+            return parts.filter(Boolean).map(asRecord).join('\n');
         };
         material.push('Open matters. No new reminder solely for elapsed time.\n<samguk_affairs>\n'+active.map(materialFor).join('\n\n')+'\n</samguk_affairs>');
     }
-    if(open.length)material.push('Records that the world has not taken in yet. Within each matter they are in the order in which they happened.\n<samguk_events>\n'+open.join('\n\n')+'\n</samguk_events>');
-    if(owed.length)material.push('National power already changed by executed royal orders, on the scale of 1 to 30. The number after each arrow is the value that holds now.\n<samguk_power>\n'+
-        owed.map(x=>'현안 '+x.id+' · '+x.power.nation+' · '+recordText(x.power)).join('\n')+'\n</samguk_power>');
+    if(open.length){
+        material.push('<samguk_events>\n'+open.join('\n\n')+'\n</samguk_events>');
+    }
     const queued=pending.flatMap(g=>g.steps),has=kind=>queued.some(s=>s.kind===kind);
-    const needs={
-        orders:!!standing.length||has('decision')||has('order'),
-        power:!!owed.length,
-    };
+    const needs={orders:has('decision')||has('order')||has('power'),power:has('power')};
     if(active.length||pending.length)format.push(
         'At the end of the reply, update only the matters that changed this turn, one line each: [SGK:CASE|number|status|deadline|progress so far and the decisions still open]. The status is one of 결정 대기, 진행 중, 결과 대기, 종결. Write - to keep the deadline. Put important developments into the progress even when the scene did not show them. '+
             'When a matter is over, mark it [SGK:CASE|number|종결|-|result]. When you change the deadline of a matter, write the same deadline in CASE and in MAIL. Do not use square brackets or vertical bars inside a tag value.',
-        'Keep the same number and receiving state for a genuine follow-up. A report requires an existing royal command. Never repeat an old notice.',
+        'Keep the same number and receiving state for a genuine follow-up. A report requires an actual royal command in the RP. An outline alone cannot trigger it. Never repeat an old notice.',
         'When independent substantive deliberation or a decision begins in the main RP, append [SGK:RP|number] once. Reading alone or narrating extension records does not qualify. Never mark a new case without an assigned number.',
         'When the main RP itself first reads an incoming document, use the fixed original if supplied and append [SGK:READ|number]. If only BRIEF exists, write the document in the narrative and append [SGK:READ|number|first exact words|last exact words]. Copy unique, separate, verbatim opening and closing fragments from that document so the original can be preserved.');
-    if(owed.length)format.push('Only if a NEW independent change this turn returns a modified score to an earlier value, append Δcountry.stat=value inside the relevant CASE progress field, with the exact state key and Korean stat name, e.g. Δ百濟.병참력=20. Otherwise copy the settled value.');
-    if(pending.length)format.push('For each affected case append [SGK:SEEN|number|last consecutive step number] only through the last supplied record incorporated. For direct participation, count only scenes actually narrated, never infer earlier deliberations from a later outcome. Off-camera events can count when established. If a changed premise makes a step obsolete, retire it without forcing it. Do not acknowledge unplayed steps just because CASE closed. Omit SEEN if none qualify.');
+    if(pending.length)format.push('In the one stage advanced in this reply, each #case.step labels a record. After narrating it, append [SGK:SEEN|case|last consecutive step number] once. Use the last line actually covered, not the stage ID. Never count the supplied outline as prior narration. Omit SEEN while paused. Track an explicit hold and its expiry in CASE. Finishing a stage does not close the matter.');
     const join=list=>list.join('\n\n').replaceAll('{{','{\u200b{');
     return {material:join(material),needs,format:join(format)};
 }

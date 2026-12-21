@@ -1,14 +1,12 @@
 # Reflecting National Power Changes from the Implementation of the Sovereign's Command
 
-## 1. Reflecting Confirmed Changes in National Power
+## 1. Timing and Amount
 
-Changes in national power and the success or failure of a 승부수 explicitly stated in the implementation record of the sovereign's command are established facts within their specified scope. Do not reassess or arbitrarily alter them.
+Only the active stage can take effect. Treat any later power lines as background. Apply each listed delta to the indicated state's current score in the first reply in which the sovereign actually proclaims that order or puts it into effect. Use the latest valid status, including intervening events. Keep scores within 1–30. Use each recorded amount and 승부수 result as given.
 
-Reflect the updated subindicator values resulting from the implementation of the sovereign's command in the status window. If the same subindicator has undergone multiple changes, apply the most recently confirmed value according to their chronological order.
+Reading, discussing, choosing, drafting, sealing or inserting a document alone does not trigger a change. While the order is pending, leave its effect unapplied and its power step unacknowledged.
 
-Do not apply the same increases or decreases again to values that already incorporate the effects of implementation.
-
-Values confirmed through implementation serve as the starting point for subsequent changes in national power.
+The power line is part of the order, never a scene of its own. On proclamation or implementation, include the effect in this reply's opening status and acknowledge through its power line with SEEN. If already applied in the RP, acknowledge without adding it again. Never apply it again on delivery, implementation or a later report.
 
 ## 2. Implementation Effects and Subsequent Changes
 
@@ -34,6 +32,6 @@ Securing a diplomatic network does not guarantee another state's consent, and im
 
 Confirmed changes in national power affect subsequent events and the judgments and actions of figures.
 
-Do not assume that the transmission and implementation of the sovereign's command, or all resulting changes and subsequent events, have been completed merely because changes in national power have been confirmed. Do not postpone reflecting confirmed changes in national power merely because the implementation process has not yet been narrated.
+Proclamation alone does not establish delivery, completion or later outcomes.
 
 Do not assume that characters know the national power values or the contents of implementation records merely because such information has been provided.

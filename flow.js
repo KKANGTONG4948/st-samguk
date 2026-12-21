@@ -27,9 +27,6 @@ export function mailName(m,country){
     if(m.kind==='보고문')return '수신 보고문 · '+reportNames[category(m)];
     return '수신 '+m.kind;
 }
-// One line for the list of open matters. A document that went in is written, not yet sent,
-// and what the king decided stays in the record of the decision.
-export const ordered=o=>({교지:'왕이 결정하고 교지를 작성했다.',공표문:'왕이 결정하고 공표문을 작성했다.'}[o.form]||'');
 export function thread(a,m){
     return a.stages.filter(h=>h.mailUid===m.uid);
 }

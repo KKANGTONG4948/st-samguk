@@ -4,7 +4,7 @@ function countryName(v){return countries[countryKeys.indexOf(v)]||({당:'당나�
 function parseState(block){
     const m=String(block||'').trim().match(/^<state>\s*([\s\S]*?)\s*<\/state>$/);
     if(!m)return null;
-    const a=m[1].split(/\r?\n/),keys=['era','month','period','season','phase','role','nation','seat','scale',...countries];
+    const a=m[1].split(/\r?\n/),keys=['era','month','period','season','phase','role','seat','scale',...countries];
     if(a.length!==keys.length)return null;
     const data=Object.create(null),rawKeys={},scores={};
     for(const [i,line] of a.entries()){
@@ -13,14 +13,13 @@ function parseState(block){
         const key=countryName(row[1]),v=row[2].trim();
         if(key!==keys[i]||!v)return null;
         data[key]=v; rawKeys[key]=row[1];
-        if(i>=9){
+        if(i>=keys.length-countries.length){
             const groups=v.split('|');
             if(groups.length!==4||groups.some(t=>t.split(',').length!==3||!t.split(',').every(n=>/^(?:[1-9]|[12]\d|30)$/.test(n.trim()))))return null;
             scores[key]=v.split(/[,|]/).map(Number);
         }
     }
-    data.nation=countryName(data.nation);
-    if(data.scale!=='30'||!countries.includes(data.nation)||!/^.{1,60}[年년]\s*[(（]\s*(?:서기\s*)?\d{3,4}[년年]\s*[)）]$/.test(data.era)||
+    if(data.scale!=='30'||!/^.{1,60}[年년]\s*[(（]\s*(?:서기\s*)?\d{3,4}[년年]\s*[)）]$/.test(data.era)||
       !/^(?:윤|閏)?\s*(?:0?[1-9]|1[0-2])[月월]$/.test(data.month)||!/^(?:0?[1-9]|[12]\d|3[01])[日일]$/.test(data.period)||
       !/^(春|夏|秋|冬|봄|여름|가을|겨울)$/.test(data.season)||!/^(黎明|早朝|午前|正午|午後|黃昏|夜間|새벽|아침|오전|정오|오후|저녁|밤)$/.test(data.phase)||
       /[|→]/.test(data.role)||data.seat.includes('|')||data.seat.split('→').length!==3||data.seat.split('→').some(t=>!t.trim()))return null;
@@ -55,7 +54,7 @@ export {countries,countryName,countryKeys,controlZone};
 export const validState=block=>!!parseState(block);
 export function readState(s){
     const {data:d={},rawKeys={},scores={}}=parseState(s)||{};
-    return {season:d.season||'',phase:d.phase||'',nation:d.nation||'',role:d.role||'',seat:d.seat?.split('→').map(x=>x.trim())||[],date:[d.era,d.month,d.period].filter(Boolean).join(' '),scores,rawKeys};
+    return {season:d.season||'',phase:d.phase||'',role:d.role||'',seat:d.seat?.split('→').map(x=>x.trim())||[],date:[d.era,d.month,d.period].filter(Boolean).join(' '),scores,rawKeys};
 }
 export function structured(text){
     const start=text.indexOf('~~~')===0?'~~~':String.fromCharCode(96).repeat(3);
@@ -68,6 +67,6 @@ export function structured(text){
     }
     // Check the wrapper too. A valid JSON core cannot legitimize pasted RP tags outside it.
     const raw=text+'\n'+JSON.stringify(value);
-    if(/[<>]|\{\{|[\[［]\s*(?:EVENT|SGK)\s*[:：]|!\[[^\]]*\]\(|◆(?:era|nation|scale)\s*[:：]|[\u202a-\u202e]/i.test(raw))throw new Error('허용하지 않는 표시가 포함돼 있어.');
+    if(/[<>]|\{\{|[\[［]\s*(?:EVENT|SGK)\s*[:：]|!\[[^\]]*\]\(|◆(?:era|scale)\s*[:：]|[\u202a-\u202e]/i.test(raw))throw new Error('허용하지 않는 표시가 포함돼 있어.');
     return value;
 }

@@ -1,7 +1,7 @@
 import {routes,category,mailTitle,mailSeal,forms,formsFor,firstDecision,orderName,meetingTask,thread,describe,suggestion,linesOf,messageFields} from './flow.js';
 import * as host from '../../../../script.js';
 import {sourceFields,renderText,inlineMode,displayMailTitle} from './language.js';
-import {prepareInsert,prepareDefer,commit,persist,changeInjection,reconcile} from './ledger.js';
+import {prepareInsert,prepareDefer,commit,persist,changeInjection} from './ledger.js';
 import {prefs,isEnabled,ask,latest,standing,crown,speech,checkSpace,translate,checkProfile,taskNames} from './council.js';
 import {HANJA,MEASURES,linkOf,flaw,preview,settle,changeText,changeParts,effectText,recordText} from './power.js';
 import {rpPrompt} from './prompts.js';
@@ -161,7 +161,7 @@ function propose(focusInput=false){
     const body=sheet('내정','조정','內政');
     dialog.classList.add('sgc-proposal');
     const view=replay(context()),recent=view.letters.at(-1);
-    let nation=recent?.country||latest(context())?.nation||'';
+    let nation=recent?.country||'';
     const lands=node('div','sgc-lands');
     lands.setAttribute('role','group');lands.setAttribute('aria-label','국가 선택');
     const choose=country=>{
@@ -371,7 +371,7 @@ async function insertStage(stage,after){
         await commit(c,candidate.temp);
         // Saved. The draw has done its work and is not kept any longer.
         forgetRoll(drawn);
-        const fixed=!power?'':power.void?' 국력 효과 없음 · '+power.void:' 집행 확정 · '+recordText(power);
+        const fixed=!power?'':power.void?' 국력 효과 없음 · '+power.void:' 선포·시행 시 · '+recordText(power);
         if(!usable()||session!==s)return;
         active=null;settings?.refresh();
         if(after){if(stage.order)clearCards(s);after();return}
@@ -1279,21 +1279,9 @@ function markEligible(c,m){
 function accept(i,submitted){
     const c=context();
     if(!isEnabled(c)||!flags(c).every(Boolean)||i!==c.chat.length-1)return;
-    mend(i);
     markEligible(c,c.chat[i]);
     const op=receive(context(),i,submitted);
     if(op){save();notify(op);sync()}
-}
-// The first status window after an execution has to start from the settled figures. Where the
-// reply still shows one as it stood before, that number is set right in the message itself.
-function mend(i){
-    const c=context(),fixed=reconcile(c,i);
-    if(!fixed.length)return false;
-    markEligible(c,c.chat[i]);
-    c.updateMessageBlock?.(i,c.chat[i]);
-    c.saveChat?.();
-    window.toastr?.info('상태창을 집행 확정 수치로 바로잡았습니다 · '+fixed.map(w=>w.nation+' '+w.stat+' '+w.before+'→'+w.after).join(', '));
-    return true;
 }
 // Slash commands such as /inject can end before a generation actually starts.
 track('GENERATION_STARTED',(type,options,dry)=>{
@@ -1397,7 +1385,7 @@ function listen(on){
     }
 }
 if(ev.SETTINGS_UPDATED)bus.on(ev.SETTINGS_UPDATED,schedule);
-mountSettings({blocked:()=>active||saving||busy(),transact,mend,saveHook:toggleOnly=>{
+mountSettings({blocked:()=>active||saving||busy(),transact,saveHook:toggleOnly=>{
     if(!toggleOnly){cacheVersion++;clearStrategyCache();if(session)clearCards(session)}
     sync();
 }})

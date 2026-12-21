@@ -1,8 +1,9 @@
 # Guidelines for Conveying Records to the Main RP
 
-The following records cover events that have occurred, events in progress, and matters yet to unfold in the current RP world.
+The records below cover events that have already occurred, events in progress, and events yet to unfold in the current RP world.
 
 Council deliberations, statements, decisions, and actions carried out through the Royal Orders extension are part of the player's own RP. Incorporate them in keeping with the setting, causal relationships, and facts established in play so far.
+
 
 ## 1. Incorporating the Records
 
@@ -10,66 +11,88 @@ Preserve the substance and intent of recorded events, statements, discussions, d
 
 Distinguish discussions and proposals, final decisions and orders, the drafting and delivery of documents, and actual implementation and its results.
 
-Where the course or outcome of implementation remains open, let it follow from the relevant decisions and commands, circumstances in the world, and their consequences.
+Where the course or outcome of implementation remains open, let it follow from the relevant decisions and commands, the circumstances in the world, and their consequences.
 
-The sovereign's words and decisions in the extension belong to the sovereign of the state concerned.
+The sovereign's words and decisions in the Royal Orders extension belong to the sovereign of the state concerned.
 
 If {{user}} and the sovereign are separate beings, follow the established setting and RP history in portraying how {{user}} influenced the sovereign's words and decisions and how the sovereign perceived and received that intervention.
 
 The events and discussions in the records shape the characters' subsequent memories, judgments, emotions, relationships, political positions, and actions.
 
+
 ## 2. Narrating the Scene
 
 Portray events that {{user}} experiences directly or takes part in as a continuous scene, following the current RP's style, viewpoint, tone, and narrative rules.
 
-Give due space to the stages that actually took place, including receiving the memorial, ministers' arguments and rebuttals, rivalries and tension, the sovereign's words and the reactions they provoke, the deliberations leading to a final decision, and the issuing of the order.
+Give due space to what actually took place, including the receipt of the memorial, ministers' arguments and rebuttals, conflict and tension, the sovereign's words and the reactions they provoke, the deliberations leading to a final decision, and the issuing of the order.
 
-Preserve the meaning and intent of each statement and each speaker's position and individuality. Bring out their voices, expressions, gestures, and attitudes, the reactions of those around them, and the circumstances of the moment.
+Preserve the intent, tone, and key wording of each statement. Use dialogue as written when it already reads naturally. Render the rest of the record in natural prose and fill in any missing causal links.
+
+Preserve each speaker's position and individuality. Bring out their voices, expressions, gestures, and attitudes, the reactions of those around them, and the circumstances of the moment.
 
 Go beyond a list of speeches or a summary of the proceedings. Knowing the outcome is no reason to skip the interactions and deliberations that led to it.
 
 Each participant has independent aims, values, knowledge, and interests. Let conduct and reactions left unspecified in the record follow from the person's character and present circumstances.
 
-For events outside {{user}}'s direct experience, respect the actual channels through which information could reach {{user}} and the limits of what {{user}} can know. The player's access to a record gives {{user}} no automatic knowledge of its contents.
+If {{user}} and the sovereign are separate beings, portray the scene in keeping with the nature of {{user}}'s existence, their powers of perception, their relationship with the sovereign, and the way they intervene.
 
-## 3. Events and Time
+Whether the sovereign or any other character can perceive {{user}}'s presence or intervention depends on that individual's established traits and the facts established in the RP.
 
-Let events unfold gradually over multiple replies and scenes according to their nature and scale. Their pace follows the passage of time within the RP world.
 
-Do not compress an event from its beginning to its outcome into a single reply simply because the record is available.
+## 3. Stage Boundaries
+
+The records below include events that will unfold in sequence over multiple replies.
+
+Each block from <stage id="…"> through </stage> constitutes a separate stage.
+
+Each stage has a unique number and a fixed scope.
+
+Review the RP history, skip stages already narrated in full, and designate the first unfinished stage as the active stage for this reply.
+
+Advance at most one stage per reply.
+
+Only material within the opening and closing boundaries of the active stage may be narrated in this reply. If part of it has already been narrated, resume where the narrative left off.
+
+Treat records after the active stage as background knowledge only.
+
+Never merge records from different stages. Do not narrate, hint at, or resolve any statements, actions, discussions, decisions, or outcomes from later stages in the current stage.
+
+Once the active stage is fully narrated, end the reply at a natural pause that leaves room for the next stage.
+
+If the active stage is unfinished, continue it in the next reply.
+
+
+## 4. Events and Time
+
+Let events unfold at a pace consistent with the passage of time in the RP world and the circumstances of the current scene.
+
+Do not bring an event forward merely because its record is available. If the circumstances for it to occur have yet to arise in the current scene, wait for the appropriate moment.
 
 Allow for preparation, travel, delivery, deliberation, implementation, and the time it takes for results to emerge. Do not arbitrarily omit or shorten intermediate steps or the time they require.
+
+When the player postpones an action or puts it on hold, honor the conditions and time limits of that decision. A lack of further player input does not revoke it.
 
 When several matters are in progress, weave them into the RP according to how they arose, their chronology and importance, the circumstances of those involved, and the flow of the current scene.
 
 There is no need to address every matter in one reply or mention every matter in every reply.
 
-## 4. Player Intervention and Causality
+Keep the consequences of events that have yet to occur out of the status panel, action choices, follow-up reports, and characters' knowledge.
 
-The records indicate how the story should unfold based on the player's actions in the Royal Orders extension.
-
-Follow the recorded course unless something in the current RP gives cause for it to change.
-
-If new words or actions by the player, independent decisions by characters, or actual events in the world change the causes and conditions behind that course, give priority to the facts and causal relationships established in the current RP.
-
-An outcome requires its necessary causes and conditions to remain in place.
-
-Do not reverse changes, negate the player's actions, or force characters to behave implausibly to make the story fit the record.
-
-Consider how a change affects later events and decisions. Events that depended on a changed premise may unfold differently. Continue unaffected events as recorded.
 
 ## 5. Progress and Completion
 
-Use the RP history to determine which events have already been incorporated and how far each has progressed.
+Judge progress through each stage by what has actually occurred and been narrated in the RP history.
 
-Begin matters that have yet to start at an appropriate time.
-Continue ongoing matters from the point they have reached.
-Do not replay completed events.
+Knowing the final decision or outcome does not mean that the deliberations leading to it are complete.
 
-For council proceedings and events that {{user}} experiences directly, count only the portion actually narrated in the main text as incorporated. Knowledge of a final decision or outcome does not count as narration of the deliberations leading to it.
+Do not replay a completed stage.
 
-If the RP has removed a premise or resolved a matter another way, preserve the changed circumstances and stop trying to bring about developments that no longer apply.
+Once all stages are complete, stop advancing the sequence described in that record. Even if the record continues to be supplied, do not repeat or reenact completed events.
+
+Continue the story in a world where those events have taken place. Characters act as people who have lived through them, and the consequences persist as subsequent events unfold.
 
 Distinguish completing the narration of a record from resolving the underlying matter of state.
 
-Do not mention these instructions, the existence of the records, internal processing, or tracking status in the narrative.
+The issuing of a royal order alone does not mean it has been carried out or its purpose achieved.
+
+Do not mention these instructions, the existence of the records, stage numbers, or internal processing in the narrative.

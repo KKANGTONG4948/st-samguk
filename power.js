@@ -76,8 +76,6 @@ export function settle(link,nation,row,{rate=50,roll=0}={}){
     if(!changes)return {...base,void:'상태창에 이 책략이 쓰는 지표의 점수가 없습니다.'};
     return {...base,changes,...(gamble?{failRate:rate,roll,failed}:{})};
 }
-// One country's figures with a settled record taken in.
-export const after=(row,record)=>record?.changes?applied(row,record.changes):row;
 const signed=n=>(n>0?'+':n<0?'−':'±')+Math.abs(n);
 // 병참력 18 → 19 (+1). At the edge of the scale the real change is said as well.
 export function changeParts(c){
@@ -90,15 +88,15 @@ export const changeText=c=>changeParts(c).join('');
 // 정치적 결속 −1 · 재정력 +2, without any score. Used where no figure is known.
 export const effectText=link=>flaw(link)?'':link.kind==='승부수'?'성공하면 '+link.gain+' +2 · 실패하면 변동 없음':
     [link.loss&&link.loss+' −1',link.gain+' +'+AMOUNT[link.kind].gain].filter(Boolean).join(' · ');
-// The same record as a sentence for the queue of the main RP.
+// Store the roll once. The live baseline at proclamation can differ from the preview.
 export function storyText(record){
-    if(!record||record.void)return '';
+    if(!record?.changes||record.void)return '';
     const plan=record.title?'책략 「'+record.title+'」 · ':'';
-    return record.nation+' · '+plan+recordText(record)+(record.failed?' · 기대한 이익은 생기지 않았다.':' · 이미 적용된 수치다.');
+    return record.nation+' · '+plan+recordText(record);
 }
 // One line of a settled record, as the letter box and the main RP read it.
 export function recordText(record){
     if(!record||record.void)return '';
     const head=record.kind==='승부수'?(record.failed?'승부수(勝) 실패':'승부수(勝) 성공'):kindName(record.kind);
-    return head+' · '+record.changes.map(c=>c.stat+' '+(c.applied?c.before+'→'+c.after:c.before+' 유지')).join(', ');
+    return head+' · '+record.changes.map(c=>{const delta=c.delta??c.applied;return c.stat+' '+(delta>0?'+':'')+delta}).join(', ');
 }

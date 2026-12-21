@@ -9,7 +9,7 @@ const ctx=()=>SillyTavern.getContext();
 function el(tag,name,text){
     const n=document.createElement(tag);n.className=name;n.textContent=text??'';return n;
 }
-function renderList(container,total,blocking,refresh,transact,mend){
+function renderList(container,total,blocking,refresh,transact){
     const c=ctx(),now=scope(c),box=container;
     box.replaceChildren();
     if(!c.getCurrentChatId()||c.groupId){
@@ -25,10 +25,9 @@ function renderList(container,total,blocking,refresh,transact,mend){
             const live=ctx();
             if(blocking()||stamp!==signature(live)||missed!==missedFollowup(live))return refresh();
             repair.disabled=true;
-            const fixed=mend(live.chat.length-1);
             const current=signature(live);
             const received=await transact(live,temp=>receive(temp,temp.chat.length-1,replay(live,live.chat.length-1)));
-            if((received||fixed)&&current===signature(ctx()))
+            if(received&&current===signature(ctx()))
                 window.toastr?.success?.('마지막 응답을 반영했어요.');
         };
         box.append(el('p','sg-empty','미반영 · '+missed),repair);
@@ -81,7 +80,7 @@ function renderList(container,total,blocking,refresh,transact,mend){
         box.append(bin);
     }
 }
-export async function mountSettings({blocked,saveHook,transact,mend}){
+export async function mountSettings({blocked,saveHook,transact}){
     const path=new URL('./settings.html',import.meta.url);
     const result=await fetch(path);
     if(!result.ok)throw Error('설정 파일을 불러오지 못했습니다.');
@@ -268,7 +267,7 @@ export async function mountSettings({blocked,saveHook,transact,mend}){
         if(!$('#sgk-injections').hidden){
             const revision=signature(c)+':'+(getStore(c).journal.at(-1)?.n??0)+':'+!!(blocked()||checking);
             if(lastList!==revision){
-                renderList($('.sg-list'),$('.sg-total'),()=>blocked()||checking,refresh,transact,mend);
+                renderList($('.sg-list'),$('.sg-total'),()=>blocked()||checking,refresh,transact);
                 lastList=revision;
             }
         }else lastList=undefined;

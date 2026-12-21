@@ -3,7 +3,7 @@ import {meetingTask,category,routes,reportNames,entryOf} from './flow.js';
 import {assemble,form} from './prompts.js';
 import {open as log} from './requests.js';
 import {countries,readState,structured,validState} from './affairs.js';
-import {plainKind,KINDS,MEASURES,grades,failRate,flaw,recordText,after as withRecord} from './power.js';
+import {plainKind,KINDS,MEASURES,grades,failRate,flaw,recordText} from './power.js';
 import {ruler,nationIn,casting,unnamed,seats} from './people.js';
 import {recordOf,speakersOf} from './record.js';
 import {gather,visible} from './rp.js';
@@ -35,17 +35,10 @@ export function latest(c){
 }
 // The status window as it stood after the first `end` messages.
 export const stateAt=(c,end=c.chat.length)=>latest({...c,chat:c.chat.slice(0,end)});
-// The same window with every settled execution that it has not taken in yet. These are the
-// figures that hold now, and the ones the next change starts from.
-export function standing(c,end=c.chat.length,view=replay(c,end)){
-    const s=stateAt(c,end);
-    if(!s)return s;
-    const scores={...s.scores};
-    for(const x of view.executions)if(!x.reflected&&x.power.changes&&scores[x.power.nation])scores[x.power.nation]=withRecord(scores[x.power.nation],x.power);
-    return {...s,scores};
-}
+// RP time comes from the latest status, including when an earlier council is still pending.
+export const standing=stateAt;
 // The status window with the name of every figure written out, and the grades that follow.
-export const national=s=>s?{nation:s.nation,role:s.role,seat:s.seat,date:s.date,season:s.season,phase:s.phase,점수범위:'1~30',등급범위:'1~10 · 영역별 세 점수 중 최저점 기준',
+export const national=s=>s?{role:s.role,seat:s.seat,date:s.date,season:s.season,phase:s.phase,점수범위:'1~30',등급범위:'1~10 · 영역별 세 점수 중 최저점 기준',
     scores:Object.fromEntries(Object.entries(s.scores).map(([nation,ns])=>[nation,Object.fromEntries(MEASURES.map((name,i)=>[name,ns[i]]))])),
     등급:Object.fromEntries(Object.entries(s.scores).map(([nation,ns])=>[nation,grades(ns)]))}:undefined;
 export const hasNumbers=s=>!!s&&Object.values(s.scores).some(ns=>ns.some(Number.isInteger));
@@ -168,8 +161,8 @@ export function buildTask({task,input,session:s,settings,stats,talk=[],order,uid
         party.length?'군의인물명단 carries only the names from the roster in World Info. For character and house follow World Info, and for present office and circumstances follow what has changed in the main RP. Do not assign these people an office that the material does not confirm.':'',
         entry==='motion'?'왕이올리는안건 is a course of action the king has not yet spoken aloud, and it is not a decision. Apply the instructions for presenting the king\'s opinion to royalLine only.':'',
         task==='speak'?'왕이방금한말 is already on screen. Do not rewrite or polish it. Put only the ministers\' utterances that follow it into messages.':'',
-        ['plans','review'].includes(task)&&numbers?'최신상태 gives the figures that hold now, with every executed royal order already counted in.':'',
-        ['plans','review'].includes(task)&&(executed.length||/집행 확정 · 국력 반영/.test(record))?'Lines marked 집행 확정 · 국력 반영 and the entries of 다른현안의집행 are royal orders that were really carried out, with the change each one already made to national power.':'',
+        ['plans','review'].includes(task)&&numbers?'최신상태 is the authoritative status at this point in the RP. Do not add any plan effects to it.':'',
+        ['plans','review'].includes(task)&&(executed.length||/집행 확정 · 국력 반영/.test(record))?'Lines marked 집행 확정 · 국력 반영 and the entries of 다른현안의집행 are royal orders that were really carried out, with their one-time effects. The current status may since have changed.':'',
         ['ministers','forecast'].includes(task)?'The document and the reaction are a preview, not an accomplished event. Keep the earlier imagined dialogue separate from the actual record.':''],before],[
         shape+' '+once+' '+format,
         task==='review'?'Keep each people[].text a single string. Use five paragraphs with short headings in the output language, formatted as 【heading】 text. For Korean use 【가문과 파벌】, 【주장과 요구】, 【제기 시점】, 【이해관계】, 【부족한 점과 협력 조건】. If there are multiple demands, put each on its own numbered line (1. , 2. , …). Use \\n for line breaks. Preserve this layout in translation.':'',
@@ -367,7 +360,7 @@ export function bundle(c,s,extra='',end=c.chat.length){
 // Sends one request and returns the checked answer with the settings it was made under.
 export async function send({task,context,signal,ensure,build,parse,end=c=>c.chat.length,cutoff}){
     const c=context(),settings=prefs(c),profile=checkProfile(c,settings.profile);
-    const n=end(c),view=replay(c,n,cutoff??Infinity),stats=standing(c,n,view);
+    const n=end(c),view=replay(c,n,cutoff??Infinity),stats=standing(c,n);
     const snapshot=JSON.stringify([settings,profile]);
     function check(){
         ensure();
@@ -401,7 +394,7 @@ export function receive(raw,settings,parse,fields){
 }
 export const namesOf=c=>({user:c.name1||'사용자',char:c.name2||'캐릭터'});
 // The royal orders of other matters that were carried out, with what each did to national power.
-export const executedElsewhere=(view,id)=>view.executions.filter(x=>x.id!==id&&x.power.changes).map(x=>{
+export const executedElsewhere=(view,id)=>view.executions.filter(x=>x.id!==id&&x.reflected&&x.power.changes).map(x=>{
     return {현안:view.cases.get(x.id)?.title,책략:x.power.title||undefined,국력반영:recordText(x.power)};
 });
 export function ask({context,session,task,input,signal,ensure,talk,order,uid}){

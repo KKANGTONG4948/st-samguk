@@ -18,7 +18,7 @@ export function recordOf(item,until,{writing=false,skip=0,opening=false}={}){
         put(n,(now?'이번 ':'')+(talks.some(h=>meetingTask(h.task))||!talks.length?'군의':talks[0].name),words||(now?'아직 나온 말이 없다.':''));
         for(const h of records){
             const o=h.order;
-            if(!o||h.end>item.through)continue;
+            if(!o||h.end>item.through||!item.steps?.[h.end-1]?.done)continue;
             if(h.uid!==skip&&o.decision?.trim()!==h.body?.trim())put(n,'왕의 결정 · 확정',o.decision);
             if(h.uid!==skip)put(n,orderName(o,h.country),h.body);
             if(h.power?.changes)put(n,'집행 확정 · 국력 반영',(h.power.title?'책략 「'+h.power.title+'」 · ':'')+recordText(h.power));
