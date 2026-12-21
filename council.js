@@ -169,10 +169,10 @@ export function buildTask({task,input,session:s,settings,stats,talk=[],order,uid
         task==='edict'&&order.plan?'선택한책략 fixes the substance. 왕이최종결정한내용 supplies the king’s phrasing. Preserve the original policy even if the phrasing changes.':'',
         doc?'Square brackets in the form are places to fill with real content. Leave no square brackets or blanks in the text of the document.':'',
         doc?'Do not invent prior correspondence, return, delegation, consent or events to fill a template. The decision maker, nominal authority, actual issuer, and recipient are separate. Only name an office as issuer when authorized. Leave unknown routing empty. Document preparation does not imply delivery or execution.':'',
-        task==='petition'?'Render the supplied 제목 faithfully in the same language as the letter in title. Keep the subject unchanged. State only established facts and sincere intent as of receipt, including the original deadline. Preserve the author in BRIEF. Never invent a name.':'',
+        task==='petition'?'Always write title and due in Korean, regardless of the letter language. Copy a Korean 제목 exactly, otherwise translate it faithfully. Preserve the original deadline and leave due empty if absent. Keep the letter itself in the requested language. State only established facts and sincere intent as of receipt. Preserve the author in BRIEF. Never invent a name.':'',
         task==='forecast'?'Private background is for plausibility only. The only official public disclosure is the supplied notice.':'',
         task==='edict'?'Among the demands received, do not dress up one that the king did not answer as a deferral or a refusal.':'',
-        count?lines+(court?' '+who:'')+(meeting?' due is the existing deadline or a time limit that has grounds. Leave an empty string when it is unknown.':''):'',
+        count?lines+(court?' '+who:'')+(meeting?' Write due in Korean (e.g. 3월 15일) regardless of dialogue language. Use the existing deadline or a time limit that has grounds. Leave an empty string when it is unknown.':''):'',
         rule,recount]);
 }
 // Measures the main RP itself, so this one still builds its whole prompt. Only capture our

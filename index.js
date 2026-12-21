@@ -759,30 +759,30 @@ const partial=new Map(),jobs=new Map(),troubles=new Map();
 // letter's own read operation, including jobs completed after leaving detail.
 const headings=new Map();
 let headingTimer;
-function paintHeading(el,row,c,p){
+function paintHeading(el,row,c){
     const msg=c.chat[row.mail.at-1],display=msg?.extra?.display_text;
     const tr=partial.get(row.mail.source)||row.saved;
-    if(row.painted&&row.display===display&&row.tr===tr&&row.mode===p.trDisplay&&
-        row.target===p.translateTo&&row.lang===p.language)return;
-    Object.assign(row,{painted:true,display,tr,mode:p.trDisplay,target:p.translateTo,lang:p.language});
-    const text=row.parts?[...row.parts,displayDeadline(row.mail,row.due,tr,p)].filter(Boolean).join(' · '):
-        row.prefix+displayMailTitle(row.mail,msg,tr,p);
+    if(row.painted&&row.display===display&&row.tr===tr)return;
+    Object.assign(row,{painted:true,display,tr});
+    const title=row.parts?'':displayMailTitle(row.mail,msg,tr);
+    const text=row.parts?[...row.parts,displayDeadline(row.mail,row.due,tr)].filter(Boolean).join(' · '):
+        (row.prefix&&title.endsWith(row.prefix.trim())?'':row.prefix)+title;
     if(el.textContent!==text)el.textContent=text;
 }
 function refreshHeadings(){
-    const c=context(),p=prefs(c);
+    const c=context();
     for(const [el,row] of headings){
         if(!el.isConnected)headings.delete(el);
-        else paintHeading(el,row,c,p);
+        else paintHeading(el,row,c);
     }
     if(!headings.size){clearInterval(headingTimer);headingTimer=null}
 }
 const mailStatus=(el,mail,item,parts,due)=>mailHeading(el,mail,item,'',parts,due);
 function mailHeading(el,mail,item,prefix='',parts,due){
     const row={mail,prefix,parts,due,saved:item?.translations.get(mail.source)};
-    const c=context();
-    paintHeading(el,row,c,prefs(c));
+    paintHeading(el,row,context());
     if(['상소','보고문'].includes(mail.kind)){
+        el.setAttribute('translate','no');
         headings.set(el,row);
         // display_text may change without a SillyTavern event. Observe only
         // mounted titles and stop once the last one disappears.

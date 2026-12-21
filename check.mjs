@@ -65,19 +65,23 @@ const translated=incoming.replace('Repair the canal','수로 보수');
 const subject=(display,tr,mode='replace',m=mail)=>displayMailTitle(m,
     {mes:incoming,extra:{display_text:display}},tr,{language:'English',translateTo:'Korean',trDisplay:mode});
 const stored={target:'Korean',values:{title:'수로 정비'}};
-assert.equal(subject(''),mail.title);
+assert.equal(subject(''),'백제 상소');
 assert.equal(subject(translated),'수로 보수');
 assert.equal(subject(translated.replaceAll('|',' ｜ ')),'수로 보수');
 assert.equal(subject(translated,stored),'수로 정비');
-assert.equal(subject(translated,stored,'source'),mail.title);
-assert.equal(subject(translated,stored,'both'),mail.title+'\n\n수로 정비');
+assert.equal(subject(translated,stored,'source'),'수로 정비');
+assert.equal(subject(translated,stored,'both'),'수로 정비');
 assert.equal(subject(translated,{...stored,target:'Japanese'}),'수로 보수');
 assert.equal(subject('',null,'replace',{...mail,displayTitle:{language:'Korean',text:'수로 공사'}}),'수로 공사');
 for(const wrong of [translated.replace('NEW','9'),translated.replace('DOMESTIC','WAR'),
     translated.replace('상소','보고문'),translated.replace('수로 보수','<b>수로</b>'),
     translated.replace('[SGK:MAIL','[SGK:MAIL|NEW|상소|중복|오늘]\n[SGK:MAIL')]){
-    assert.equal(subject(wrong),mail.title);
+    assert.equal(subject(wrong),'백제 상소');
 }
+assert.equal(subject('',null,'replace',{...mail,kind:'보고문',event:'WAR'}),'백제 전황 보고');
+assert.equal(subject('',null,'replace',{...mail,kind:'보고문',event:'DIPLOMACY'}),'백제 외교 보고');
+assert.equal(subject('',null,'replace',{...mail,title:'Governor의 상소',brief:{author:'알리면 안 되는 인물'}}),'백제 상소');
+assert.equal(subject(translated,stored,'both',{...mail,title:'남방 방령의 상소'}),'남방 방령의 상소');
 assert.equal(subject(translated,null,'replace',{...mail,kind:'제안'}),mail.title);
 assert.equal(mail.title,'Repair the canal');
 console.log('PASS — original and translated mail titles, display modes and unrelated signals');
