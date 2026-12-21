@@ -118,6 +118,20 @@ function fillDetails(item,due,order){
     if(item.country&&!item.world.country){item.world.country=item.country;item.world.order=order}
     if(!item.world.due&&firstDue){item.world.due=firstDue;item.world.order=order}
 }
+// Use only the header before the current branch cutoff. This is an output
+// template for the model. It is never written to a chat or used as current power.
+function statusForm(chat){
+    for(let i=chat.length-1;i>=0;i--){
+        const m=chat[i];
+        if(m.is_user||m.is_system)continue;
+        const state=stateIn(m);
+        if(!state)continue;
+        const display=m.mes.trimStart().slice(state.length).trimStart()
+            .match(/^<sgview>\s*((?:◇[^<>{}\r\n]{1,160}\r?\n){7})\s*<\/sgview>/)?.[0];
+        return display?state+'\n'+display:state;
+    }
+    return '';
+}
 // Historical requests stop at both the message boundary and the saved operation.
 // Several actions can share a chat message, including an execution after a draft.
 export function replay(c,limit=c.chat.length,throughOp=Infinity){
@@ -345,7 +359,8 @@ export function replay(c,limit=c.chat.length,throughOp=Infinity){
     }
     // A new status window alone says nothing about whether a decree was proclaimed.
     for(const x of executions)x.reflected=!!x.step.done;
-    return {cases,letters,pending,trash,seen,version,executions,missed};
+    const header=pending.length&&activeFlags(c).every(Boolean)?statusForm(chat):'';
+    return {cases,letters,pending,trash,seen,version,executions,missed,header};
 }
 export function stageInjection(c,kind,ref){
     const view=replay(c);
@@ -530,7 +545,8 @@ export function worldParts(view){
         for(const g of pending)if(g.recheck){
             format.push('Status recovery for case '+g.id+': verify the previous replies through #'+g.id+'.'+g.steps[g.recheck-1].seq+' against actual narration. If confirmed, repeat [SGK:SEEN|'+g.id+'|'+g.steps[g.recheck-1].seq+'] even if already finished, or use the higher step if advancing this turn. Update CASE to reflect current progress. Do not replay them. If a command was already proclaimed after the last valid status, include its missing delta once in the restored status. Never repeat a delta already reflected.');
         }
-        format.push('Required reply format, including an empty player turn or a continuous scene: the first line must be <state>. Always write the complete <state> and <sgview> pair from the active State of Affairs contract, then prose, then controls, then any required choices. Carry all five states forward from the last valid record with only changes now due. Never omit either block because the previous reply omitted it or the scores stayed the same.');
+        format.push('OUTPUT ORDER for every new RP message, including an empty player turn within the same scene: <state>, <sgview>, narrative, controls, then any required choices. Never start directly with prose.');
+        if(view.header)format.push('Begin your reply with the following mandatory header. This is the last valid baseline. Reproduce every line, updating the date, time, place, role and scores as required now. Score order: 정치적 결속,행정력,학술력 | 생산력,민생,재정력 | 전력,병참력,지휘력 | 신뢰도,외교망,교섭력. Include a localized <sgview> immediately after </state>.\n\n'+view.header);
     }
     const join=list=>list.join('\n\n').replaceAll('{{','{\u200b{');
     return {material:join(material),needs,format:join(format)};
