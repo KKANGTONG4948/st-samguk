@@ -316,6 +316,33 @@ export function replay(c,limit=c.chat.length,throughOp=Infinity){
         const steps=item.steps.filter(s=>s.seq<=item.through&&!s.done&&!s.hide);
         if(steps.length)pending.push({id:item.id,title:item.publicTitle||item.title,country:item.country,steps});
     }
+    // A missing header cannot update the journal. A later valid reply may
+    // explicitly reconfirm a contiguous run of receipts on this chat branch.
+    if(pending.length&&activeFlags(c).every(Boolean)){
+        for(const g of pending){
+            const packet=g.steps[0].packet;
+            const insertion=journal.find(e=>e.n===packet);
+            if(!insertion||!fits(insertion))continue;
+            let start=chat.length;
+            while(start>insertion.at){
+                const m=chat[start-1];
+                if(m.is_user||m.is_system||!m.mes||stateIn(m))break;
+                start--;
+            }
+            let n=0;
+            for(const m of chat.slice(start)){
+                const marks=controlZone(m.mes).tail.filter(t=>t.startsWith('[SGK:SEEN|'));
+                if(marks.length!==1)break;
+                const mark=marks[0].match(/^\[SGK:SEEN\|([1-9]\d*)\|([1-9]\d*)\]$/);
+                if(!mark||Number(mark[1])!==g.id)break;
+                const part=receiptSpan(g,n),last=part.find(t=>t.seq===Number(mark[2]));
+                const next=last?.packet===packet?part.indexOf(last)+1:0;
+                if(next<=n)break;
+                n=next;
+            }
+            if(n)g.recheck=n;
+        }
+    }
     // A new status window alone says nothing about whether a decree was proclaimed.
     for(const x of executions)x.reflected=!!x.step.done;
     return {cases,letters,pending,trash,seen,version,executions,missed};
@@ -354,10 +381,11 @@ function quote(body,start,stop){
 }
 // Validate progress receipts after a reply only. Never use receipts to select a stage
 // for the model or to rewrite the RP text.
-function receiptSpan(group){
+function receiptSpan(group,n=0){
     const steps=group?.steps||[];
-    const stop=steps.findIndex(s=>s.beat!==steps[0].beat);
-    return stop<0?steps:steps.slice(0,stop);
+    let end=n;
+    while(end<steps.length&&steps[end].beat===steps[n].beat&&(!n||steps[end].packet===steps[0].packet))end++;
+    return steps.slice(0,end);
 }
 export function parseSignals(text,view,submitted=view){
     const zone=controlZone(text);
@@ -387,12 +415,14 @@ export function parseSignals(text,view,submitted=view){
             if(validPatch(update)){updates.push(update);keys.add(uniq)}
         }
         if(k==='SEEN'&&!acks.length&&y===undefined&&/^[1-9]\d*$/.test(x)){
-            const sent=receiptSpan(submitted.pending.find(g=>g.id===id));
-            const current=receiptSpan(view.pending.find(g=>g.id===id));
-            // Later steps are context only. A stale receipt must not skip this branch's first step.
-            const last=sent.find(s=>s.seq===Number(x));
-            if(!last||!current.some(s=>s.id===last.id)||sent[0].id!==current[0]?.id)continue;
-            const ids=sent.filter(s=>s.seq<=Number(x)&&current.some(n=>n.id===s.id)).map(s=>s.id);
+            const group=submitted.pending.find(g=>g.id===id);
+            const sent=receiptSpan(group,group?.recheck);
+            const current=view.pending.find(g=>g.id===id)?.steps||[];
+            const last=sent.findIndex(s=>s.seq===Number(x));
+            if(last<0||last+1<(group?.recheck||0))continue;
+            const span=sent.slice(0,last+1);
+            if(span.some((s,i)=>s.id!==current[i]?.id||s.packet!==current[i]?.packet))continue;
+            const ids=span.map(s=>s.id);
             if(ids.length){acks.push({id,ids});keys.add(uniq)}
         }
     }
@@ -495,7 +525,13 @@ export function worldParts(view){
         'Keep the same number and receiving state for a genuine follow-up. A report requires an actual royal command in the RP. An outline alone cannot trigger it. Never repeat an old notice.',
         'When independent substantive deliberation or a decision begins in the main RP, append [SGK:RP|number] once. Reading alone or narrating extension records does not qualify. Never mark a new case without an assigned number.',
         'When the main RP itself first reads an incoming document, use the fixed original if supplied and append [SGK:READ|number]. If only BRIEF exists, write the document in the narrative and append [SGK:READ|number|first exact words|last exact words]. Copy unique, separate, verbatim opening and closing fragments from that document so the original can be preserved.');
-    if(pending.length)format.push('In the one stage advanced in this reply, each #case.step labels a record. After narrating it, append [SGK:SEEN|case|last consecutive step number] once. Use the last line actually covered, not the stage ID. Never count the supplied outline as prior narration. Omit SEEN while paused. Track an explicit hold and its expiry in CASE. Finishing a stage does not close the matter.');
+    if(pending.length){
+        format.push('In the one stage advanced in this reply, each #case.step labels a record. After narrating it, append [SGK:SEEN|case|last consecutive step number] once. Use the last line actually covered, not the stage ID. Never count the supplied outline as prior narration. Omit SEEN while paused. Track an explicit hold and its expiry in CASE. Finishing a stage does not close the matter.');
+        for(const g of pending)if(g.recheck){
+            format.push('Status recovery for case '+g.id+': verify the previous replies through #'+g.id+'.'+g.steps[g.recheck-1].seq+' against actual narration. If confirmed, repeat [SGK:SEEN|'+g.id+'|'+g.steps[g.recheck-1].seq+'] even if already finished, or use the higher step if advancing this turn. Update CASE to reflect current progress. Do not replay them. If a command was already proclaimed after the last valid status, include its missing delta once in the restored status. Never repeat a delta already reflected.');
+        }
+        format.push('Required reply format, including an empty player turn or a continuous scene: the first line must be <state>. Always write the complete <state> and <sgview> pair from the active State of Affairs contract, then prose, then controls, then any required choices. Carry all five states forward from the last valid record with only changes now due. Never omit either block because the previous reply omitted it or the scores stayed the same.');
+    }
     const join=list=>list.join('\n\n').replaceAll('{{','{\u200b{');
     return {material:join(material),needs,format:join(format)};
 }

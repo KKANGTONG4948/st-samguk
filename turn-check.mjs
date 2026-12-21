@@ -48,6 +48,40 @@ scene('debate',['신하 6','신하 7','신하 8','신하 9']);
 const edict=scene('edict',['교지 원본'],{order:{form:'교지',decision:'감찰관을 파견하라'}});
 const power=settle({kind:'강수',gain:'행정력',loss:'정치적 결속',title:'공동 조사'},'고구려',standing(c).scores.고구려);
 await commit(c,prepareInsert(c,1,edict.n,replay(c).version,power).temp);
+// Reproduce status-less council replies after a correct first receipt.
+{
+    const branch=()=>structuredClone({chat:c.chat,chatMetadata:c.chatMetadata,extensionSettings:{}});
+    const send=(b,mes)=>{
+        const v=replay(b);b.chat.push({mes,send_date:b.chat.length+20});
+        return receive(b,b.chat.length-1,v);
+    };
+    const valid=n=>state()+'\n실제 경과\n'+signal(n);
+    const missing=n=>'군의 내용\n'+signal(n)+'\n[SGK:CASE|1|진행 중|-|보류된 내용]\n<choices>선택</choices>';
+    const b=branch();send(b,valid(2));
+    assert.equal(send(b,missing(7)),undefined);
+    assert.equal(send(b,missing(11)),undefined);
+    assert.equal(send(b,missing(14)),undefined);
+    assert.equal(replay(b).pending[0].steps.length,12);
+    assert.equal(replay(b).executions[0].reflected,false);
+    assert.match(rpPrompt(replay(b)),/Status recovery for case 1[\s\S]+#1\.14/);
+    assert.match(rpPrompt(replay(b)),/empty player turn/);
+    assert.equal(extract(rpPrompt(replay(b))),extract(prompt()));
+    const edit=structuredClone(b);
+    edit.chat.at(-3).mes=missing(11);
+    assert.equal(send(edit,valid(14)),undefined);
+    const stop=structuredClone(b);
+    stop.chat.push({mes:signal(14),is_user:true});
+    assert.equal(send(stop,valid(14)),undefined);
+    assert.equal(send(b,valid(14)).acks[0].ids.length,12);
+    assert.equal(replay(b).pending.length,0);
+    assert.equal(send(b,valid(14)),undefined);
+    const short=branch();send(short,valid(2));send(short,missing(7));
+    assert.equal(send(short,valid(11)).acks[0].ids.length,9);
+    assert.equal(replay(short).pending[0].steps[0].seq,12);
+    const jump=branch();send(jump,valid(2));send(jump,missing(7));
+    assert.equal(send(jump,valid(14)),undefined);
+    console.log('PASS missing status, explicit reconfirmation, skipped stages, edit, user boundary, no duplicate power');
+}
 const initial=replay(c);
 assert.equal(initial.pending[0].steps.length,14);
 assert.deepEqual(standing(c).scores.고구려.slice(0,2),[16,18]);
