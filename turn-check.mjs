@@ -48,6 +48,42 @@ scene('debate',['신하 6','신하 7','신하 8','신하 9']);
 const edict=scene('edict',['교지 원본'],{order:{form:'교지',decision:'감찰관을 파견하라'}});
 const power=settle({kind:'강수',gain:'행정력',loss:'정치적 결속',title:'공동 조사'},'고구려',standing(c).scores.고구려);
 await commit(c,prepareInsert(c,1,edict.n,replay(c).version,power).temp);
+// Long English summaries must not leave an acknowledged edict stuck in deliberation.
+{
+    const b=structuredClone({chat:c.chat,chatMetadata:c.chatMetadata,extensionSettings:{}});
+    const samples=[[2,165],[7,317],[11,346],[14,333]];
+    for(const [seq,len] of samples){
+        const phase=seq===14?'결과 대기':'진행 중';
+        const summary=('Council record '+seq+' ').padEnd(len,'x');
+        const marker='[SGK:CASE|1|'+phase+'|-|'+summary+']';
+        const v=replay(b);
+        const mes=state()+'\nCouncil\n<!--\n'+signal(seq)+'\n'+marker+'\n-->\n<choices>\n[Observe] Wait\n</choices>';
+        b.chat.push({mes,send_date:seq});
+        const op=receive(b,b.chat.length-1,v);
+        assert.equal(op.acks.length,1);
+        assert.equal(op.updates[0].summary,summary);
+        assert.equal(replay(b).cases.get(1).world.phase,phase);
+        if(len>180)op.updates=[]; // prior journal with SEEN but no CASE
+        const before=JSON.stringify(b),view=replay(b),world=view.cases.get(1).world;
+        assert.equal(world.summary,summary);assert.equal(world.phase,phase);
+        assert.equal(world.due,'1월 28일');
+        assert.equal(JSON.stringify(b),before);
+    }
+    assert.equal(replay(b).pending.length,0);
+    b.chat.at(-1).swipe_id=1;
+    assert.equal(replay(b).cases.get(1).world.phase,'진행 중');
+    assert.equal(replay(b).pending[0].steps[0].seq,12);
+    b.chat.at(-1).swipe_id=0;
+    assert.equal(replay(b).cases.get(1).world.phase,'결과 대기');
+    const patch=(s,phase='결과 대기',due='-')=>parseSignals('[SGK:CASE|1|'+phase+'|'+due+'|'+s+']',replay(c)).updates;
+    assert.equal(patch('a'.repeat(600)).length,1);
+    for(const bad of ['a'.repeat(601),'a'.repeat(300)+'|other','<bad>','[bad]','{bad}','']){
+        assert.equal(patch(bad).length,0);
+    }
+    assert.equal(patch('valid','invalid').length,0);
+    assert.equal(patch('valid','진행 중','a'.repeat(181)).length,0);
+    console.log('PASS English CASE updates, existing receipts, unchanged journal and swipe isolation');
+}
 // Reproduce status-less council replies after a correct first receipt.
 {
     const branch=()=>structuredClone({chat:c.chat,chatMetadata:c.chatMetadata,extensionSettings:{}});

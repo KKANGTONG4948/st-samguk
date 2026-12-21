@@ -166,7 +166,7 @@ export function replay(c,limit=c.chat.length,throughOp=Infinity){
                 const item=cases.get(id);
                 if(item){discardDraft(item);item.rpStarted=true;item.revision=op.n}
             }
-            for(const update of op.updates){
+            for(const update of responseUpdates(op,chat[op.at-1])){
                 const item=cases.get(update.id);
                 if(item&&(item.world||item.through)){
                     if(update.phase==='종결')discardDraft(item);
@@ -385,7 +385,26 @@ export function stageInjection(c,kind,ref){
     return true;
 }
 export const natural=s=>safeField(s);
-export const validPatch=x=>x&&Number.isSafeInteger(x.id)&&STAGES.includes(x.phase)&&natural(x.summary)&&(!x.due||natural(x.due));
+// 180 is the requested length. An otherwise valid English CASE may be longer.
+// Allow the same headroom as a BRIEF field, never a longer title or deadline.
+export const validPatch=x=>x&&Number.isSafeInteger(x.id)&&STAGES.includes(x.phase)&&safeField(x.summary,600)&&(!x.due||natural(x.due));
+function casePatch(id,phase,due,summary){
+    const update={id,phase,due:due==='-'?'':due,summary};
+    return validPatch(update)?update:null;
+}
+// Older receipts could acknowledge the right stage but discard the accompanying
+// CASE. Use only the acknowledged case on the exact branch matched by replay().
+// This repairs the derived view without changing the journal or rereading mail.
+function responseUpdates(op,message){
+    const ack=op.acks[0];
+    if(!ack||op.updates.some(p=>p.id===ack.id)||!message?.mes?.includes('[SGK:CASE|'))return op.updates;
+    const matches=controlZone(message.mes).tail.filter(line=>line.startsWith('[SGK:CASE|'+ack.id+'|'));
+    if(matches.length!==1)return op.updates;
+    const fields=matches[0].slice(1,-1).split('|').map(v=>v.trim());
+    if(fields.length!==5||fields[4].length<=180)return op.updates;
+    const patch=casePatch(ack.id,fields[2],fields[3],fields[4]);
+    return patch?[...op.updates,patch]:op.updates;
+}
 // Only extract an exact, unambiguous quotation from the current narrative.
 function quote(body,start,stop){
     if(!natural(start)||!natural(stop))return '';
@@ -426,8 +445,8 @@ export function parseSignals(text,view,submitted=view){
             if(m.body||body){readings.push({id,uid:m.uid,body});keys.add(uniq)}
         }
         if(k==='CASE'&&!rest.length&&z!==undefined){
-            const update={id,phase:x,due:y==='-'?'':y,summary:z};
-            if(validPatch(update)){updates.push(update);keys.add(uniq)}
+            const update=casePatch(id,x,y,z);
+            if(update){updates.push(update);keys.add(uniq)}
         }
         if(k==='SEEN'&&!acks.length&&y===undefined&&/^[1-9]\d*$/.test(x)){
             const group=submitted.pending.find(g=>g.id===id);
