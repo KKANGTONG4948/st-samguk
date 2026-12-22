@@ -1,0 +1,459 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fbfaf6">
+<meta name="description" content="640년의 천하. 삼국시대 0.9.8 봇카드와 월드인포 인물화, PixAI 태그, 통합 QR 사용법을 살펴보고 왕명을 직접 체험하세요.">
+<meta property="og:title" content="삼국시대 · 640년의 천하">
+<meta property="og:description" content="봇카드 · 월드인포 · 통합 QR · 왕명 체험판">
+<meta property="og:image" content="https://kkangtong4948.github.io/st-samguk/guide/title.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 38 38'%3E%3Crect width='38' height='38' rx='4' fill='%23a53522'/%3E%3Crect x='3' y='3' width='32' height='32' rx='2' fill='none' stroke='white'/%3E%3Cpath d='M10 10h18M12 18h14M8 27h22' fill='none' stroke='white' stroke-width='2.4'/%3E%3C/svg%3E">
+<title>삼국시대 · 640년의 천하</title>
+<style>
+@font-face{font-family:Gowun;src:url("court.woff2") format("woff2");font-display:swap}
+:root{--font:Gowun,"Batang","AppleMyungjo","Noto Serif KR",serif;--paper:#fcfaf6;--text:#222b27;--red:#a43822;--gold:#855825;--muted:#6f614f;--hair:#d1bea0;--faint:#e4dacf;--bar:76px;--mountains:url("ink.webp")}
+*{box-sizing:border-box}
+html{color:var(--text);background:var(--paper);scroll-padding-top:calc(var(--bar) + 12px);-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body,h1,h2,h3,figure,blockquote,p,dl,dd{margin:0}
+body{font:18px/1.75 var(--font);word-break:keep-all;overflow-wrap:anywhere;min-height:100svh;isolation:isolate;background:radial-gradient(ellipse at 44% 4%,#fffefa,transparent 85%)}
+body:before{content:"";position:fixed;z-index:-1;inset:0;opacity:.053;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 150 150' xmlns='http://www.w3.org/2000/svg' height='150' width='150'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.63' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23734c2c' filter='url(%23n)' opacity='.85' d='M0 0h150v150H0z'/%3E%3C/svg%3E")}
+[hidden]{display:none!important}
+::selection{background:#eed8b7;color:#301e10}
+a,button,summary{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;text-decoration:none}
+button{border:0;background:none;padding:0}
+a:focus-visible,button:focus-visible,summary:focus-visible,textarea:focus-visible{outline:2px solid #a1612d;outline-offset:3px}
+img{width:100%;display:block}
+svg{width:1em;height:1em;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;vertical-align:-.11em;flex:none}
+.sr{clip-path:inset(50%);height:1px;width:1px;overflow:hidden;white-space:nowrap;position:absolute}
+.wrap{width:min(1080px,92%);margin-inline:auto}
+.top{height:var(--bar);position:sticky;top:0;background:#fdfbf7f7;border-bottom:1px solid #c1a579;z-index:5}
+.top .wrap,.brand,nav,.ruled,.painting figcaption,.tagbar,.tagbar summary,.actions,.lightbar,.stampLink{display:flex;align-items:center}
+.top .wrap{height:100%;gap:clamp(14px,3vw,46px)}
+.brand{font-size:clamp(25px,2.6vw,32px);font-weight:bold;letter-spacing:.075em;gap:10px;white-space:nowrap;line-height:1.05}
+.seal{display:inline-block;line-height:1;letter-spacing:0;font:600 13px/1 var(--font);padding:.22em .15em;color:#fff9e9;background:#ac3b25;border-radius:3px;box-shadow:inset 0 0 0 1.2px #a33924,inset 0 0 0 2px #fff2dd;transform:rotate(-3deg);vertical-align:.17em;flex:none}
+.top .thread{height:1px;background:var(--hair);flex:1;opacity:.8}
+nav{align-self:stretch;justify-content:space-between;width:60%;font-size:clamp(18px,1.7vw,22px);font-weight:600;white-space:nowrap}
+nav a{position:relative;display:flex;align-items:center;padding:0 .45em;height:100%}
+nav a[aria-current]{color:var(--red)}
+nav a[aria-current]:after{content:"";position:absolute;left:0;right:0;height:5px;bottom:9px;background:#a03523;clip-path:polygon(1% 55%,9% 30%,28% 16%,63% 8%,96% 35%,100% 63%,92% 58%,78% 82%,36% 78%,10% 100%,0 82%)}
+main section{position:relative}
+.titleArt{width:min(1160px,100%);margin:0 auto;aspect-ratio:3.49;object-fit:cover;object-position:50% 44%;mix-blend-mode:multiply;mask-image:linear-gradient(#000 78%,transparent 100%),linear-gradient(90deg,transparent,#000 6% 94%,transparent);mask-composite:intersect}
+.opening{text-align:center;margin-top:-.65em;font-size:clamp(19px,2.05vw,25px);line-height:1.58;letter-spacing:.012em;position:relative}
+.opening strong{display:block;font-size:1.46em;line-height:1.4;margin:.55em 0 1.18em;letter-spacing:.02em}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:28px;position:relative}
+.pair:before{content:"";position:absolute;inset:1em auto 0 50%;width:1px;background:var(--hair)}
+.ruled{color:var(--gold);font-size:clamp(21px,2.1vw,26px);font-weight:bold;gap:.85em;letter-spacing:.03em;margin-bottom:.55em;line-height:1.55}
+.ruled:after,.pair .ruled:before,.center:before,.kingdom:before,.kingdom:after{content:"";height:1px;background:var(--hair);flex:1}
+.ruled button{display:flex;gap:.45em;align-items:center}
+.ruled svg{font-size:.8em}
+.plate{display:block;width:100%;cursor:zoom-in;position:relative}
+.plate img{mix-blend-mode:multiply;height:auto}
+.plate.choice{margin-top:-1.74%}
+.pair figcaption{font-size:16px;line-height:1.65;margin:12px 4px;color:var(--muted);text-align:center}
+.more{margin-top:32px;border-top:1px solid var(--hair)}
+details{border-bottom:1px solid var(--hair)}
+summary{display:flex;align-items:center;justify-content:space-between;gap:10px;list-style:none;font-weight:bold;padding:.76em .25em;color:#4e4336}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";font:normal 1.18em/1 Arial,sans-serif;color:var(--gold);flex:none}
+details[open]>summary:after{content:"−"}
+.prologue,.instructions{margin:4px auto 28px;width:min(92%,780px);line-height:1.95}
+.prologue p:nth-child(3n+1){font-size:1.18em;font-weight:700;margin:1.5em 0 .5em;color:var(--gold)}
+.prologue p+p{margin-top:.65em}
+.instructions{padding-left:1.6em}
+.instructions li{margin-bottom:.5em;padding-left:.3em}
+.instructions li::marker{color:var(--gold)}
+.roster{display:flex;justify-content:space-evenly;gap:8px;border-bottom:1px solid var(--hair);margin-bottom:12px;align-items:stretch}
+.roster button{position:relative;font-size:clamp(17px,1.9vw,22px);padding:18px 6px 23px;line-height:1.45;white-space:nowrap;font-weight:bold}
+.roster button[aria-pressed=true]{color:var(--red)}
+.roster button[aria-pressed=true]:after{content:"";width:8px;height:8px;background:var(--red);transform:translateX(-50%) rotate(45deg);position:absolute;bottom:9px;left:50%}
+.painting{width:min(1120px,100%);margin:auto}
+.portrait{position:relative;isolation:isolate;overflow:hidden;background:#f3eadb}
+.portrait .plate{aspect-ratio:1888/1056}
+#portrait{object-fit:contain;aspect-ratio:1888/1056}
+.nameplate{position:absolute;top:8%;left:4%;width:29%;display:grid;justify-items:center;color:#29241e;pointer-events:none;text-shadow:0 1px 5px #fff9ee;gap:6px;line-height:1.28}
+.kingdom{color:#7e542a;display:flex;font-size:clamp(15px,2.05vw,24px);font-weight:bold;gap:.64em;letter-spacing:.24em;align-items:center}
+.kingdom:before,.kingdom:after{width:1.85em;flex:none;background:#c6a573}
+.nameplate h2{font-size:clamp(34px,6.2vw,68px);display:flex;align-items:center;gap:.25em;letter-spacing:.04em}
+.nameplate .seal{writing-mode:vertical-rl;font-size:.32em;padding:.24em .2em;letter-spacing:.04em;text-shadow:none}
+.nameplate[data-id="yeon"] h2,.nameplate[data-id="naka"] h2{font-size:min(5.3vw,60px)}
+.nameplate[data-id="naka"] h2{font-size:min(4.4vw,49px)}
+.nameplate[data-id="naka"] #who{text-align:center;word-break:keep-all;max-width:5.6em}
+.turn{position:absolute;top:50%;transform:translateY(-50%);width:52px;height:82px;display:grid;place-items:center;color:#77491a;font-size:36px;filter:drop-shadow(0 1px 2px #fff);background:#fff9ed87}
+.turn svg{stroke-width:.95}
+#prev{left:4px}#next{right:4px}
+#prev svg{transform:rotate(180deg)}
+.zoomCorner{background:#fffcf1e3;color:#754524;font-size:19px;width:42px;height:42px;display:grid;place-items:center;position:absolute;bottom:12px;right:12px;border:1px solid #d5c29f;border-radius:50%;box-shadow:0 2px 6px #58301110}
+.painting figcaption{position:absolute;bottom:14px;left:14px;background:#fffaf0ee;box-shadow:0 1px 5px #3a2c1b12;border:1px solid #d9c9af}
+#expression button{padding:6px 15px;font-size:16px}
+#expression button[aria-pressed=true]{color:var(--red);font-weight:bold}
+#expression button+button:before{content:'';border-left:1px solid #cfb894;position:relative;left:-16px}
+.tagbar{border-block:1px solid var(--hair);margin:14px auto 0;align-items:flex-start;position:relative;color:var(--gold)}
+.tagbar details{width:100%;border-bottom:none}
+.tagbar summary{padding:14px .4em;color:inherit;margin-right:8.2em;min-height:56px}
+.tagbar summary:after{content:"";width:.56em;height:.56em;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-25%) rotate(45deg)}
+.tagbar details[open] summary:after{transform:translateY(25%) rotate(225deg)}
+#copy{position:absolute;right:0;top:0;display:flex;align-items:center;gap:.45em;justify-content:center;min-height:56px;padding:14px .45em;min-width:6.8em}
+#copy:before{content:"";background:var(--hair);left:-.5em;position:absolute;height:1em;width:1px}
+#tagText{font:15px/1.65 system-ui,sans-serif;width:100%;height:178px;resize:vertical;color:#443d34;display:block;border:1px solid var(--faint);padding:12px 16px;background:#fffef9;margin:0 0 14px;overflow-wrap:anywhere}
+#feedback{font-size:16px;text-align:right;color:var(--red);margin-top:.5em}
+#feedback:empty{display:none}
+.talk{margin:32px auto 0;width:min(800px,92%)}
+.talk h3{font-size:20px}
+.talk p{display:flex;gap:1.25em;margin-bottom:.52em;line-height:1.65}
+.talk b{min-width:5.4em;text-align:right;color:var(--gold);font-weight:600;white-space:nowrap}
+.talk b.lead{color:var(--red)}
+
+.qrHero{width:min(1060px,100%);position:relative;isolation:isolate;margin:auto;aspect-ratio:4.3;display:flex;align-items:center;padding-left:min(10%,106px)}
+.qrHero:before,.land{content:"";position:absolute;inset:0;z-index:-1;background:var(--mountains) center 45%/100% auto no-repeat;mix-blend-mode:multiply;mask-image:linear-gradient(90deg,transparent,#000 8% 94%,transparent),linear-gradient(transparent,#000 22% 75%,transparent);mask-composite:intersect}
+.qrHero:after{content:"";position:absolute;top:24%;left:61%;width:7%;aspect-ratio:1;z-index:-2;border-radius:100%;background:linear-gradient(#cc7055,#f6dac577)}
+.qrHero h1{font-size:clamp(40px,7vw,77px);line-height:1.2;letter-spacing:.015em}
+.qrHero .seal{font-size:.25em;vertical-align:.13em;transform:rotate(2deg);margin-left:.45em;padding:.24em}
+.qrBody{width:min(860px,88%);margin:0 auto;font-size:clamp(17px,1.8vw,20px)}
+.qrBody h2:not(:first-child){margin-top:1.75em}
+.qrBody h3{font-size:1.12em;margin:1em 0 0}
+.qrBody p{line-height:1.8}
+.qrBody aside{margin:1.45em 0 .55em;font-size:.93em;padding-left:.9em;border-left:3px solid var(--red)}
+.stampLink{color:var(--red);font-weight:bold;gap:.35em;font-size:.92em;padding:6px 0;width:fit-content}
+.qrBody dl{margin-bottom:12px}
+.qrBody dl>div{display:grid;grid-template-columns:7.9em 1fr;border-bottom:1px solid var(--faint);padding:.57em .22em;line-height:1.55}
+dt{font-weight:bold}
+.qrBody details p,.qrBody details ul{font-size:.94em;margin:.15em .3em 1.05em;color:#4e482f}
+.qrBody details ul{padding-left:1.5em;line-height:1.85}
+.land{position:relative;height:clamp(95px,16vw,185px);width:min(1080px,100%);margin:auto;background-position:center 92%;opacity:.82}
+#royalPane{height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar));background:#f6f3ec}
+#court{border:none;width:100%;height:100%;display:block}
+#wait{position:absolute;inset:0;display:grid;place-items:center;color:var(--gold);background:var(--paper)}
+.foot{display:flex;align-items:center;justify-content:center;gap:22px;padding:24px 0 28px;margin-top:44px;border-top:1px solid var(--hair);font-size:15px;color:var(--muted)}
+.foot a{display:inline-flex;gap:.2em;align-items:center}
+.foot a svg{font-size:.8em}
+body[data-tab=qr] .foot{margin-top:0}
+body[data-tab=royal]{overflow:hidden}
+body[data-tab=royal] .foot{display:none}
+dialog{padding:0;border:0;background:#faf7f0;color:var(--text);width:fit-content;max-width:96vw;max-height:96vh;max-height:96dvh;box-shadow:0 18px 65px #14130950}
+dialog::backdrop{background:#161611bf}
+body:has(dialog[open]){overflow:hidden}
+.lightbar,.actions{display:flex;gap:16px;align-items:center}
+.lightbar{justify-content:space-between;background:#fbf8f0;padding:0 14px 0 18px;font-weight:600;min-height:54px}
+.actions a,.actions button{display:flex;gap:.35em;align-items:center;font-size:16px;min-height:44px;color:var(--gold)}
+#close{font:28px/1 var(--font);padding:0 3px;color:#31281c}
+.lightArea{max-height:calc(94vh - 54px);max-height:calc(94dvh - 54px);max-width:96vw;overflow:auto;overscroll-behavior:contain}
+.lightArea img{max-width:96vw;max-height:calc(94vh - 54px);max-height:calc(94dvh - 54px);width:auto;height:auto;cursor:zoom-in}
+.lightArea.big img{max-width:none;max-height:none;cursor:zoom-out}
+@media(hover:hover){
+button:hover,a:hover,summary:hover,.tagbar summary:hover{color:var(--red)}
+.turn:hover{background:#fff8e893}
+.plate:hover .zoomCorner{background:#fffcf6;color:var(--red)}
+.foot a:hover{text-decoration:underline;text-underline-offset:4px}
+}
+@media(max-width:850px){
+:root{--bar:65px}
+body{font-size:17px}
+.top .wrap{gap:20px}
+nav{font-size:18px;width:65%}
+.roster{margin-bottom:8px}
+.roster button{padding:14px 4px 18px}
+.roster button[aria-pressed=true]:after{bottom:6px;width:6px;height:6px}
+.titleArt{aspect-ratio:3.1;object-position:50% 42%}
+.qrHero{aspect-ratio:3.6}
+.pair{gap:20px}
+.pair figcaption{font-size:15px}
+#expression button{font-size:15px;padding:5px 12px}
+#expression button+button:before{left:-13px}
+}
+@media(max-width:660px){
+:root{--bar:58px}
+.top .wrap{gap:0;justify-content:space-between;width:94%}
+.top .thread{display:none}
+.brand{font-size:20px;letter-spacing:.035em;gap:5px}.seal{font-size:9px}
+nav{width:67%;font-size:16px}nav a{padding:0 .16em}nav a[aria-current]:after{height:4px;bottom:7px}
+.titleArt{aspect-ratio:2.62;object-position:50% 47%;mask-image:linear-gradient(#000 85%,transparent);width:100%}
+.opening{font-size:clamp(16px,4.25vw,19px);line-height:1.7;margin-top:.3em}
+.opening strong{font-size:1.36em;margin-top:.7em;margin-bottom:1.3em}
+.pair{grid-template-columns:1fr;gap:20px;width:min(460px,91%)}.pair:before{display:none}
+.pair figcaption{margin-top:9px}
+.ruled{font-size:20px;gap:.56em}
+.prologue,.instructions{font-size:16px;line-height:1.78}
+.more{margin-top:24px}
+.roster{justify-content:space-between;gap:0;width:95%;margin-bottom:6px}
+.roster button{font-size:clamp(13px,3.62vw,17px);padding:14px 2px 16px;letter-spacing:-.03em}
+.nameplate{left:3%;top:9%;gap:3px;width:30%}
+.nameplate h2{font-size:7vw}
+.nameplate .seal{font-size:max(.37em,9px)}
+.kingdom{font-size:clamp(12px,3vw,16px);letter-spacing:.12em}
+.kingdom:before,.kingdom:after{width:1.2em}
+.turn{width:36px;height:54px;font-size:26px;background:#fff9ed96}
+#prev{left:0}#next{right:0}
+.painting figcaption{left:8px;bottom:8px}
+#expression button{font-size:14px;padding:5px 10px}
+#expression button+button:before{left:-11px}
+.zoomCorner{bottom:8px;right:8px;width:34px;height:34px;font-size:16px}
+.tagbar{margin-top:10px;font-size:16px}
+.tagbar summary,#copy{min-height:50px;padding-block:11px}
+.tagbar summary{margin-right:7.3em}#copy{min-width:6em}
+.talk{margin-top:24px}.talk p{font-size:16px;gap:.65em}.talk b{min-width:5em;letter-spacing:-.035em}
+.qrBody{width:89%;font-size:16.5px;line-height:1.7}
+.qrHero{aspect-ratio:3.13;margin-bottom:8px;padding-left:9%}.qrHero h1{font-size:9.2vw}
+.qrHero:after{top:23%}
+.qrBody dl>div{grid-template-columns:7.05em 1fr;padding:.72em .1em;font-size:16px}
+.qrBody aside{line-height:1.7}
+.qrBody p br{display:none}
+.foot{gap:15px;margin-top:34px;font-size:14px;flex-wrap:wrap;padding-block:17px 24px}
+.lightbar{padding-inline:10px;gap:6px;font-size:16px}.actions{gap:10px}.actions a,.actions button{font-size:14px}
+}
+@media(max-width:440px){
+.brand{font-size:clamp(16px,4.8vw,20px);gap:3px}
+nav{width:68%;font-size:clamp(13.5px,3.74vw,16px)}
+.roster button{letter-spacing:-.04em}
+}
+@media(max-width:365px){
+.brand .seal{display:none}
+nav{width:72%}
+.nameplate[data-id=naka] h2{font-size:4.25vw}
+.lightbar span{font-size:14px}.actions svg{display:none}
+.foot{gap:11px;font-size:13px}
+}
+</style>
+</head>
+<body>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden" xmlns="http://www.w3.org/2000/svg">
+<symbol id="zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5"/><path d="M16 16l5 5M7.5 10.5h6M10.5 7.5v6"/></symbol>
+<symbol id="right" viewBox="0 0 24 24"><path d="M8 3l8.5 9-8.5 9"/></symbol>
+<symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M5 5h14v14"/></symbol>
+<symbol id="save" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></symbol>
+</svg>
+<header class="top">
+  <div class="wrap">
+    <a href="#card" class="brand" aria-label="삼국시대 봇카드">삼국시대<span class="seal" aria-hidden="true">三國<br>時代</span></a>
+    <span class="thread"></span>
+    <nav aria-label="안내서">
+      <a href="#card" aria-current="page">봇카드</a><a href="#world">월드인포</a><a href="#qr">통합 QR</a><a href="#royal">왕명</a>
+    </nav>
+  </div>
+</header>
+<main>
+<section id="cardPane" data-page="card" aria-label="봇카드">
+  <h1><img class="titleArt" src="title.png" alt="삼국시대 · 640년의 천하" fetchpriority="high"></h1>
+  <div class="opening">
+    <p>연개소문은 아직 정변을 일으키지 않았고,<br>부여의자는 왕위에 오르지 않았으며,<br>신라는 대야성을 잃지 않았다.</p>
+    <strong>천하를 지배할 자, 누구인가.</strong>
+  </div>
+  <div class="wrap pair">
+    <figure>
+      <h2 class="ruled"><button data-show="state" aria-label="국가 정세 확대">국가 정세 <svg aria-hidden="true"><use href="#zoom"/></svg></button></h2>
+      <button class="plate" data-show="state" aria-label="국가 정세 예시 크게 보기"><img id="state" src="state.png" width="920" height="998" alt="무왕 41년, 백제 사비성 왕궁. 다섯 나라의 통치·내정·군사·외교 등급이 담긴 상태창"></button>
+      <figcaption>다섯 나라의 국력을 한눈에 살펴봅니다.</figcaption>
+    </figure>
+    <figure>
+      <h2 class="ruled"><button data-show="choice" aria-label="선택지 확대">선택지 <svg aria-hidden="true"><use href="#zoom"/></svg></button></h2>
+      <button class="plate choice" data-show="choice" aria-label="선택지 예시 크게 보기"><img id="choice" src="choice.png" width="920" height="824" alt="봉니를 떼고 상소 읽기, 역졸에게 묻기, 곡식 헤아리기, 내일 아침까지 보류하기의 네 가지 행동과 선택·대필 버튼"></button>
+      <figcaption>다음 행동을 고르거나 대필로 초안을 받아봅니다.</figcaption>
+    </figure>
+  </div>
+  <div class="wrap more">
+    <details><summary>640년의 천하 더 읽기</summary><div class="prologue"><p>북방의 고구려는 여전히 강성하다.</p>
+<p>살수에서 수의 대군을 물리친 지 28년. 그해 평양성에서 수나라의 수군을 격파한 장수가 왕위에 올라 나라를 다스린 지도 올해로 23년. 근래 신라와의 싸움에서 고전하고 있으나 승전국의 자부심은 여전히 조정과 군영에 팽배하다.</p>
+<p>당나라와는 앞에서 웃고 뒤에서 장성을 쌓으며, 오랜 전란으로 소모된 국력을 회복하고 내정을 정비해 왔다. 왕의 권위는 건재하나 유력 귀족들은 저마다 가문의 세를 앞세워 국정을 좌우하며, 때로는 무력까지 동원하여 최고위 관직인 대대로(大對盧)의 자리를 다툰다.</p>
+<p>서남의 백제는 다시 패권에 도전한다.</p>
+<p>사비에 도읍을 정한 지 백여 년. 맹방 신라의 배신으로 한강을 빼앗기고 성왕마저 잃은 지 어언 80여 년. 그 오랜 세월 백제는 절치부심하며 안으로는 내실을 다지고 밖으로는 강대국 사이에서 웃었다.</p>
+<p>부여장의 치세도 어느덧 41년째. 궁궐을 고쳐 짓고 태자를 책봉하고 거대한 사찰을 세웠다. 사비의 강가에서는 왕과 귀족들이 한데 어울려 노래하고 춤을 춘다. 군신이 화합하는 백제의 깃발은 옛 가야의 땅에 꽂힌다.</p>
+<p>동남의 신라는 웅비하고자 웅크린다.</p>
+<p>이제는 신라의 땅이 된 한강. 그 강가에서 나고 자란 한집안 삼대는 저마다 제 무용담을 늘어놓고, 자손들은 고구려와 백제에 맞서 싸운 조상들의 영웅담을 들으며 자란다.</p>
+<p>혈통으로 왕위에 오른 여왕은 백성을 구휼하고 사찰을 세워 왕실의 위엄을 드높이려 하나, 귀족들은 혈통으로 저희끼리 높고 낮음을 가르고 어느 가문과 혼약을 맺어야 제 가문의 세가 더해질지 궁리하기에 여념이 없다. 입으로는 명분과 합의로 나라를 다스린다 하건만, 재주는 높되 골품이 낮은 자는 남몰래 눈물을 삼킨다.</p></div></details>
+    <details><summary>0.9.8 새 채팅 시작하기</summary>
+      <ol class="instructions">
+        <li>SillyTavern 1.19.1 이상에서 0.9.8 봇카드와 통합 QR을 가져옵니다. 이전 버전의 같은 QR은 꺼 주세요.</li>
+        <li>카드에 포함된 월드인포와 정규식을 활성화하고 Tavern Helper 메시지 렌더러를 켭니다. 내장 정규식을 전역에 중복 등록할 필요는 없습니다.</li>
+        <li>왕명을 쓴다면 1인 채팅에서 채팅 완성 연결을 사용하세요. 확장 설정의 ‘삼국시대’에서 ‘왕명 사용’을 켜고 보조 연결 프로필을 지정합니다. 실제 플레이 중에는 연결한 모델의 API 비용이 들 수 있습니다.</li>
+        <li>새 채팅에서 ‘삼국시대 · 통합’을 켜고 ‘전체 규약 적용’을 누릅니다. 이제 지도에서 이야기를 시작하세요.</li>
+      </ol>
+    </details>
+  </div>
+</section>
+
+<section id="worldPane" data-page="world" aria-label="월드인포" hidden>
+  <h1 class="sr">월드인포 인물화</h1>
+  <div id="roster" class="wrap roster" role="group" aria-label="인물 고르기"></div>
+  <figure class="painting">
+    <div class="portrait">
+      <button class="plate" id="paintBtn" data-show="portrait" aria-label="인물화 원본 보기"><img id="portrait" width="1888" height="1056" alt=""><span class="zoomCorner"><svg aria-hidden="true"><use href="#zoom"/></svg></span></button>
+      <div class="nameplate" aria-live="polite" aria-atomic="true"><span class="kingdom" id="kingdom"></span><h2><span id="who"></span><span class="seal" id="han" aria-hidden="true"></span></h2></div>
+      <button id="prev" class="turn" aria-label="이전 인물"><svg aria-hidden="true"><use href="#right"/></svg></button>
+      <button id="next" class="turn" aria-label="다음 인물"><svg aria-hidden="true"><use href="#right"/></svg></button>
+      <figcaption id="expression" aria-label="계백 표정 선택" hidden><button aria-pressed="true">기본</button><button aria-pressed="false">웃음</button></figcaption>
+    </div>
+  </figure>
+  <div class="tagbar wrap">
+    <details id="tagFold">
+      <summary><span id="tagTitle">PixAI 태그</span></summary>
+      <textarea spellcheck="false" id="tagText" readonly aria-label="PixAI 생성 태그" lang="en"></textarea>
+    </details>
+    <button id="copy"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="14" rx="1.5"/><path d="M4 16H3V2h12v2"/></svg><span id="copyLabel">태그 복사</span></button>
+  </div>
+  <div class="wrap" id="feedback" role="status"></div>
+  <div class="talk"><h3 class="ruled center">대사 예시</h3><blockquote id="lines"></blockquote></div>
+</section>
+<section id="qrPane" data-page="qr" aria-label="통합 QR" hidden>
+  <div class="qrHero"><h1>통합 QR<span class="seal" aria-hidden="true">統合<br>ＱＲ</span></h1></div>
+  <div class="qrBody">
+    <h2 class="ruled">규약을 켜면</h2>
+    <h3>국가 규약</h3>
+    <p>다섯 나라의 통치·내정·군사·외교 상황을 상태창에 기록합니다. <br>각국의 국력은 인물의 판단과 사건의 전개에 영향을 줍니다.</p>
+    <h3>책략 규약</h3>
+    <p>왕의 판단이 필요한 일이 생기면 신하가 상소를 올립니다. <br>이미 내린 왕명의 진행 상황이나 결과는 보고문으로 전해집니다.</p>
+    <aside>왕명 확장을 쓰려면 <strong>국가 규약과 책략 규약</strong>을 모두 켜세요. 최신 5국 상태창도 필요합니다.</aside>
+    <a href="#royal" class="stampLink">왕명 체험하기 <svg aria-hidden="true"><use href="#right"/></svg></a>
+    <h2 class="ruled">채팅에서 누르는 버튼</h2>
+    <dl>
+      <div><dt>전체 규약 적용</dt><dd>국가 정세와 책략 호출, 선택지를 모두 켭니다.</dd></div>
+      <div><dt>국가 규약 해제</dt><dd>상태창 갱신과 새 서신 도착이 멈춥니다.</dd></div>
+      <div><dt>책략 규약 해제</dt><dd>상태창은 유지하고 새 서신만 끕니다.</dd></div>
+      <div><dt>선택지 해제</dt><dd>다음 행동 네 가지를 제안하지 않습니다.</dd></div>
+      <div><dt>전체 규약 해제</dt><dd>세 가지 규약을 모두 끕니다. 기존 기록은 남습니다.</dd></div>
+    </dl>
+    <details><summary>‘전체 규약 적용’이 실행하는 세 항목</summary>
+      <ul>
+        <li><strong>국가 규약 적용</strong>은 매 응답마다 다섯 나라의 정세를 갱신합니다. 각 영역의 지표 세 개 가운데 가장 낮은 수치로 등급을 정합니다.</li>
+        <li><strong>책략 규약 적용</strong>은 왕명 확장과 연동해 상소와 보고문이 도착하도록 합니다.</li>
+        <li><strong>선택지 적용</strong>은 다음 응답부터 장면에 어울리는 행동 네 가지를 보여 줍니다.</li>
+      </ul>
+      <p>이 항목들은 채팅에 별도 버튼으로 나타나지 않습니다.</p>
+    </details>
+    <h2 class="ruled">지도와 선택지에서 실행</h2>
+    <details><summary>자동 개막</summary><p>지도에서 나라를 고르면 그곳을 무대로 640년의 첫 장면을 씁니다. 페르소나와 월드인포에 담긴 설정을 따르며, 시작하는 나라를 골라도 인물의 국적은 바뀌지 않습니다.</p></details>
+    <details><summary>맞춤 개막</summary><p>지도에서 원하는 시작 상황을 직접 적으면 그 조건과 인물 설정에 맞춰 이야기를 엽니다. 예를 들어 ‘사비성에 도착한 첫날, 궁문 앞에서 오래전 벗을 만난다’처럼 시작할 수 있습니다.</p></details>
+    <details><summary>행동 대필</summary><p>선택지 옆의 ‘대필’을 누르면 고른 행동을 바탕으로 내 캐릭터의 대사와 행동을 써 줍니다. 초안은 입력창에 남으니 직접 고쳐서 보내세요.</p></details>
+  </div>
+  <div class="land" aria-hidden="true"></div>
+</section>
+<section id="royalPane" data-page="royal" aria-label="왕명 체험판" hidden>
+  <div id="wait" role="status">왕명 체험판을 여는 중입니다.</div>
+  <iframe id="court" title="왕명 0.9.8 체험판"></iframe>
+</section>
+</main>
+<footer class="foot wrap">
+  <span>삼국시대 0.9.8</span>
+  <a href="https://github.com/KKANGTONG4948/st-samguk" target="_blank" rel="noopener noreferrer">GitHub <svg aria-hidden="true"><use href="#out"/></svg></a>
+  <a href="OFL.txt" download="OFL.txt">글꼴 이용 허가</a>
+</footer>
+<dialog id="light" aria-labelledby="lightTitle">
+  <div class="lightbar"><span id="lightTitle"></span><div class="actions">
+    <button id="scale">실제 크기</button>
+    <a id="original" download><svg aria-hidden="true"><use href="#save"/></svg>원본 저장</a>
+    <button id="close" aria-label="닫기">×</button>
+  </div></div>
+  <div class="lightArea" tabindex="0"><img id="enlarged" alt=""></div>
+</dialog>
+<script type="application/json" id="pictures">{"yeon":"yeon.png","gyebaek":"gyebaek.png","chunchu":"chunchu.png","li":"li.png","naka":"naka.png","gyebaek-smile":"gyebaek-smile.png"}</script>
+<script type="application/octet-stream" id="embedded"></script>
+
+<script>
+'use strict';
+const people=[{"state":"고구려","name":"연개소문","han":"淵蓋蘇文","key":"yeon","lines":[["부하","대인, 붓은 왜 부러뜨리십니까!"],["연개소문","본디 약한 붓이었다."],["부하","어제 막 만든 붓입니다만!"],["연개소문","그 붓 만든 놈 불러와라."]],"tags":"1boy, solo, adult male, alternate hairstyle, alternate costume, upper body, waist-up, eye-level view, centered composition, three-quarter face, head turned slightly to the side, looking to the side, head held level, slightly turned torso, relaxed seated pose, character filling most of the frame, handsome, sharp facial features, angular face, straight eyebrows, narrow eyes, grey eyes, blue-grey irises, black hair, long hair tied up, topknot, single hair bun, dark cloth hair tie, parted bangs, sidelocks, loose hair strands, calm expression, serious, composed, closed mouth, faint blush on cheeks, lean build, broad shoulders, Goguryeo clothing, ancient Korean clothing, Korean nobleman's attire, layered cross-collared robes, straight overlapping collars, charcoal grey outer robe, charcoal grey torso and shoulders, short wide charcoal grey outer sleeves, muted burgundy long-sleeved inner robe, full-length burgundy sleeves extending beneath the short outer sleeves, entire inner sleeves in solid muted burgundy from upper arms to wrists, moderately wide straight burgundy sleeves, muted burgundy collar trim, burgundy front edging, off-white innermost collar, narrow off-white cloth waist belt, flat woven fabric belt, fabric belt tied at the side, small flat knot, short hanging fabric ends, loose trousers, plain leather boots, anime illustration, delicate lineart, detailed face, soft shading, muted colors, subtle fabric texture, pale ink wash landscape background, misty mountains, sparse pine branches, warm ivory paper background, paper texture, low-contrast background, flat color"},{"state":"백제","name":"계백","han":"階伯","key":"gyebaek","lines":[["상관","네 방도는 위험하다고 했지. 확실한 쪽을 택하라 하지 않았느냐?"],["계백","예, 그리 말씀하셨습니다."],["상관","한데 왜 명을 어겼느냐?"],["계백","그렇게까지 안 해도 이길 만하겠다 싶었습니다. 우리 애들을 뭐 하러 더 잃습니까?"]],"tags":"1boy, solo, male focus, adult male, handsome man in his thirties, mature masculine appearance, large frame, sturdy build, solid athletic physique, broad shoulders, broad chest, broad upper torso, thick upper arms, substantial waist, balanced head-to-body proportions, moderately broad face, softly squared jaw, broad rounded chin, full lower face, thick natural eyebrows, moderately thick neck, clean-shaven, natural warm skin tone, determined expression, resolute expression, calm and composed, quiet determination, serious expression, steady gaze, focused eyes, open eyes, amber brown eyes, slightly narrowed eyes, slightly lowered eyebrows, relaxed forehead, closed mouth, firm lips, straight mouth, looking at viewer, dark chestnut brown hair, warm brown highlights, long hair tied up, topknot, single hair bun, dark plum cloth hair tie, swept-back hair, parted bangs, loose sidelocks, a few loose hair strands, upper body, waist-up, eye-level view, centered composition, near-frontal view, facing viewer, head upright, level shoulders, relaxed shoulders, upright seated posture, relaxed open posture, arms resting naturally, entire head visible, Baekje clothing, ancient Korean clothing, Three Kingdoms period clothing, Korean nobleman's attire, long cross-collared robe, straight overlapping collar, closed robe, covered chest, narrow off-white inner collar, muted brick red robe, reddish brown fabric, matching red collar, full-length outer sleeves, continuous red sleeves from shoulders to wrists, roomy sleeves, dark burgundy cuff trim, comfortable fit, robe draped over a broad torso, natural fabric folds, matte woven fabric, subtle fabric texture, narrow dark plum cloth waist belt, flat woven fabric belt, fabric belt tied at the side, small simple knot, short hanging fabric ends, anime illustration, delicate lineart, fine lines, detailed face, soft shading, muted colors, warm earthy colors, gentle lighting, pale ink wash landscape background, misty mountains, distant hills, quiet river, sparse pine trees, pine branch in upper corner, warm ivory paper background, paper texture, soft sepia tones, low-contrast background, wide horizontal composition, flat color"},{"state":"신라","name":"김춘추","han":"金春秋","key":"chunchu","lines":[["고타소","아버지, 전 언제가 제일 고와요?"],["김춘추","지금 이 순간."],["고타소","어째서요?"],["김춘추","아직 뭘 사 달라는 소리를 안 했거든."]],"tags":"1boy, solo, male focus, adult male, handsome mature man in his late thirties, sturdy masculine build, kind mature face, calm resolute expression, solid frame, broad shoulders, broad chest, solid upper torso, naturally strong arms, moderately thick neck, substantial waist, balanced adult proportions, proportionate head size, refined masculine features, moderately broad face, softly squared jaw, broad rounded chin, straight nose, naturally thick eyebrows, clean-shaven, natural fair skin, even skin tone, warm skin undertone, warm approachable appearance, quiet determination, composed expression, steady forward gaze, looking at viewer, open eyes, softly lowered upper eyelids, melancholy lingering in his eyes, tenderness in his gaze, relaxed forehead, gently set eyebrows, very faint under-eye shadows, thin pale taupe shading immediately beneath the lower eyelids, closed mouth, relaxed lips, a barely perceptible smile at the corners of his mouth, quiet composure, sorrowful eyes with an unwavering gaze, muted jade green eyes, grey-green irises, dark ash brown hair, long hair tied up, neatly tied topknot, single hair bun, dark purple cloth hair tie, side-parted hair, swept-back hair, neat sidelocks, a few loose strands framing the forehead, upper body, waist-up portrait, eye-level view, centered composition, near-frontal face, slightly turned torso, head held upright, relaxed seated pose, upright posture, level shoulders, arms resting naturally, entire head visible, upper torso filling most of the frame, Silla clothing, ancient Korean clothing, Three Kingdoms period clothing, Silla nobleman's attire, long cross-collared robe, straight overlapping collar, closed robe, covered chest, narrow ivory inner collar, muted plum purple robe, deep aubergine collar trim, dark purple front edging, full-length outer sleeves extending from shoulders to wrists, moderately wide straight sleeves, matching dark purple cuff trim, comfortable fit across the chest and waist, natural fabric folds, matte woven fabric, subtle fabric texture, understated decoration, narrow dark purple woven cloth sash, cloth sash loosely tied around the natural waist, small simple knot at the side, short hanging fabric ends, anime illustration, delicate lineart, fine lines, detailed face, soft shading, muted colors, gentle lighting, pale ink wash landscape background, misty mountains, distant hills, quiet river, sparse pine branches, warm ivory paper background, paper texture, soft grey and sepia tones, low-contrast background, wide horizontal composition, flat color"},{"state":"당나라","name":"이세민","han":"李世民","key":"li","lines":[["이세민","그런데 위징은 간언을 올렸다가 내가 받아들이지 않으면, 내가 말을 걸어도 번번이 대답하지 않는다. 어째서 그러는 것이냐?"],["이세민","사람들은 위징의 몸가짐이 무례하다고들 하지만, 내 눈에는 오히려 더 사랑스럽게 보인다. 바로 이런 점 때문이지!"]],"tags":"1boy, solo, male focus, adult male, mature male, handsome man in his late thirties, upper body, waist-up portrait, eye-level view, centered composition, near-frontal face, looking at viewer, head held upright, chin slightly raised, slightly turned torso, relaxed seated pose, upright posture, level shoulders, arms resting naturally, entire head and headwear visible, character filling most of the frame, handsome mature face, distinguished masculine features, moderately broad face, firmly defined jawline, broad rounded chin, straight nose, naturally thick eyebrows, lively expressive eyes, subtle smile lines around the eyes, clean-shaven, natural fair skin, warm skin undertone, sturdy masculine build, solid frame, broad shoulders, broad chest, substantial upper torso, naturally strong arms, moderately thick neck, substantial waist, balanced adult proportions, proportionate head size, confident friendly smile, proud expression, openly pleased expression, relaxed smiling eyes, bright attentive gaze, open eyes, relaxed eyebrows, smooth forehead, closed mouth, relaxed lips, naturally upturned mouth corners, warm self-assured expression, comfortable dignified bearing, deep copper amber eyes, muted reddish amber irises, blue-black hair, subtle dark indigo undertones, long hair gathered neatly beneath the headwear, swept-back hair, exposed forehead, neat hair at the temples, a few fine loose strands near the temples, early Tang dynasty clothing, 7th century Chinese clothing, Tang emperor's everyday court attire, Tang dynasty imperial changfu, traditional yuanlingpao, long round-collared silk robe, close-fitting circular neckline, concealed right-side fastening, closed robe, fully covered chest, narrow ivory inner collar just visible at the neckline, warm golden-ochre robe, muted reddish-yellow silk, matching ochre collar edging, plain continuous robe front, subtle same-color woven silk pattern, understated silk damask, full-length sleeves extending from shoulders to wrists, relatively narrow straight sleeves, gently tapered cuffs, comfortable fit across the chest and waist, natural fabric folds, soft restrained silk sheen, black soft cloth futou, early Tang flat-topped headwrap, low flat crown, neatly wrapped black silk gauze, two soft cloth tails hanging behind the head toward the nape, understated traditional headwear, traditional Tang dynasty plaque belt, narrow dark brown leather belt, evenly spaced small flat gold belt plaques, delicate engraved gold fittings, compact gold belt clasp, short leather belt end with a small metal tip, anime illustration, delicate lineart, fine lines, detailed face, soft shading, muted colors, gentle lighting, subtle fabric texture, pale ink wash landscape background, misty mountains, distant hills, quiet river, sparse pine branches, warm ivory paper background, paper texture, soft grey and sepia tones, low-contrast background, wide horizontal composition, flat color"},{"state":"왜국","name":"나카노오에 황자","han":"中大兄","key":"naka","lines":[["나카노오에","어제 그 아이를 내쫓으라고 했지? 그 명은 거두겠다."],["시종","분부하신 대로 어젯밤에 이미 내보냈습니다."],["나카노오에","어젯밤에? 그렇게 비가 쏟아질 때?"]],"tags":"1boy, solo, teenage boy, 15 years old, youthful male, alternate hairstyle, alternate costume, upper body, waist-up, eye-level view, centered composition, near-frontal face, looking at viewer, head upright, slightly turned torso, relaxed seated pose, character filling most of the frame, handsome, bishounen, youthful masculine features, boyish charm, slightly rounded cheeks, refined facial features, natural straight eyebrows, bright expressive eyes, honey amber eyes, clear golden amber irises, sparkling eyes, lively eyes, dark chestnut brown hair, subtle reddish brown undertones, silky long hair, traditional mizura hairstyle, center-parted hair, symmetrical looped sidelocks tied beside the ears, dark purple silk hair ties, parted bangs, fine loose hair strands, natural fair skin, innocent expression, childlike delight, bright innocent smile, carefree smile, genuine happiness, slightly open mouth, naturally upturned mouth corners, gently raised cheeks, curious gaze, wide attentive eyes, slightly raised eyebrows, playful excitement, unguarded expression, youthful energy, slender build, lean youthful physique, Asuka period Japanese clothing, 7th century ancient Japanese clothing, ancient Yamato prince's attire, deep violet silk robe, rich blue-purple outer robe, straight overlapping collar, wide lavender brocade collar trim, delicate pale gold floral embroidery along the collar and front edging, matching embroidered cuffs, white inner collar, small golden decorative chest knots, long moderately fitted sleeves, narrow white silk waist belt, long hanging white silk ribbons, loose white trousers, muted crimson trouser edging, anime illustration, delicate lineart, detailed face, soft shading, muted colors, subtle fabric texture, pale ink wash landscape background, misty mountains, sparse pine branches, warm ivory paper background, paper texture, low-contrast background, flat color"}];
+const $=s=>document.querySelector(s);
+const each=(s,fn)=>document.querySelectorAll(s).forEach(fn);
+let selected=1,smile=false,assets=null,copiedTimer,booted=false;
+const roster=$('#roster');
+people.forEach((p,i)=>{
+  const b=document.createElement('button');
+  b.textContent=p.name;b.addEventListener('click',()=>selectPerson(i));roster.append(b);
+});
+function selectPerson(i,expr=false){
+  selected=(i+people.length)%people.length;
+  const p=people[selected],extra=p.key==='gyebaek';
+  smile=extra&&expr;
+  each('#roster button',(btn,k)=>btn.setAttribute('aria-pressed',String(k===selected)));
+  $('#expression').hidden=!extra;
+  each('#expression button',(btn,k)=>btn.setAttribute('aria-pressed',String(Number(smile)===k)));
+  $('.nameplate').dataset.id=p.key;
+  $('#kingdom').textContent=p.state;
+  $('#who').textContent=p.name;
+  $('#han').textContent=p.han;
+  $('#portrait').alt=p.name+(smile?' 웃음':'')+' 인물화';
+  $('#paintBtn').setAttribute('aria-label',$('#portrait').alt+' 원본 보기');
+  $('#portrait').src=assets[p.key+(smile?'-smile':'')];
+  $('#tagTitle').textContent=extra?'PixAI 태그 · 기본 그림':'PixAI 태그';
+  $('#tagText').value=p.tags;
+  $('#tagText').scrollTop=0;
+  $('#copy').setAttribute('aria-label',p.name+(extra?' 기본 그림':'')+' PixAI 태그 복사');
+  $('#lines').replaceChildren();
+  for(const [who,line] of p.lines){
+    const row=document.createElement('p'),by=document.createElement('b'),words=document.createElement('span');
+    by.textContent=who;
+    if(p.name.startsWith(who))by.className='lead';
+    words.textContent='“'+line+'”';
+    row.append(by,words);$('#lines').append(row);
+  }
+  clearTimeout(copiedTimer);$('#feedback').textContent='';$('#copyLabel').textContent='태그 복사';
+}
+$('#prev').onclick=()=>selectPerson(selected-1);
+$('#next').onclick=()=>selectPerson(selected+1);
+each('#expression button',(b,n)=>b.onclick=()=>selectPerson(selected,!!n));
+$('#worldPane').addEventListener('keydown',e=>{
+  if(e.target.tagName!=='BUTTON'||e.altKey||e.ctrlKey||e.metaKey||!['ArrowLeft','ArrowRight'].includes(e.key))return;
+  e.preventDefault();selectPerson(selected+(e.key==='ArrowLeft'?-1:1));roster.children[selected].focus({preventScroll:true});
+});
+$('#copy').onclick=async()=>{
+  const idx=selected,tags=people[idx].tags,fold=$('#tagFold'),field=$('#tagText');
+  let success=false;
+  try{await navigator.clipboard.writeText(tags);success=true}
+  catch{
+    if(idx!==selected)return;
+    const wasOpen=fold.open;
+    fold.open=true;field.focus({preventScroll:true});field.select();field.setSelectionRange(0,tags.length);
+    try{success=document.execCommand('copy')}catch{}
+    if(success){fold.open=wasOpen;$('#copy').focus({preventScroll:true})}
+  }
+  if(idx!==selected)return;
+  clearTimeout(copiedTimer);
+  $('#copyLabel').textContent=success?'복사 완료':'태그 복사';
+  $('#feedback').textContent=success?'': '태그를 모두 선택했어요. 복사 메뉴를 눌러 주세요.';
+  if(success)copiedTimer=setTimeout(()=>{$('#copyLabel').textContent='태그 복사'},2200);
+};
+const light=$('#light'),area=$('.lightArea'),full=$('#enlarged');
+function scale(big){
+  area.classList.toggle('big',big);
+  $('#scale').textContent=big?'화면 맞춤':'실제 크기';
+  area.scrollTop=0;area.scrollLeft=big?(area.scrollWidth-area.clientWidth)/2:0;
+}
+each('[data-show]',b=>b.onclick=()=>{
+  const key=b.dataset.show,img=document.getElementById(key);
+  const title=key==='state'?'국가 정세':key==='choice'?'선택지':people[selected].name+(smile?' · 웃음':'');
+  full.src=img.src;full.alt=img.alt;
+  $('#lightTitle').textContent=title;
+  $('#original').href=img.src;$('#original').download=title+'.png';
+  light.showModal();scale(false);
+});
+$('#scale').onclick=full.onclick=()=>scale(!area.classList.contains('big'));
+$('#close').onclick=()=>light.close();
+light.addEventListener('click',e=>{if(e.target===light)light.close()});
+light.addEventListener('close',()=>{full.removeAttribute('src');$('#original').removeAttribute('href')});
+function boot(){
+  if(booted)return;
+  booted=true;
+  const frame=$('#court'),embedded=$('#embedded').textContent.trim();
+  frame.onload=()=>{$('#wait').hidden=true};
+  if(embedded){
+    const raw=atob(embedded),bytes=new Uint8Array(raw.length);
+    for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+    frame.srcdoc=new TextDecoder().decode(bytes);
+  }else frame.src='court.html';
+}
+function route(){
+  const loc=location.hash.slice(1);
+  const page=['world','qr','royal'].includes(loc)?loc:'card';
+  document.body.dataset.tab=page;
+  document.title='삼국시대 · '+({card:'640년의 천하',world:'월드인포',qr:'통합 QR',royal:'왕명 체험판'})[page];
+  if(light.open)light.close();
+  each('nav a',a=>{if(a.hash==='#'+page)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+  each('[data-page]',s=>s.hidden=s.dataset.page!==page);
+  if(page==='world'&&!assets){assets=JSON.parse($('#pictures').textContent);selectPerson(selected)}
+  if(page==='royal')boot();
+  window.scrollTo(0,0);
+}
+each('header a',a=>a.addEventListener('click',()=>{if(location.hash===a.hash)window.scrollTo(0,0)}));
+window.addEventListener('hashchange',route);
+route();
+</script>
+</body>
+</html>
