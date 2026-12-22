@@ -5,7 +5,7 @@ import {failRate} from './power.js';
 import {fields,groups,defaults,stamps,textOf,rpPrompt,usedBy,outline,macrosOf,problems} from './prompts.js';
 import {recipes} from './recipes.js';
 import {sent,asText} from './requests.js';
-import {activeFlags,replay,passage,scope,stageInjection,signature,getStore,unresolved,matter,missedFollowup,receive,mailRates} from './ledger.js';
+import {activeFlags,replay,passage,scope,stageInjection,signature,getStore,missedFollowup,receive,mailRates} from './ledger.js';
 const ctx=()=>SillyTavern.getContext();
 function el(tag,name,text){
     const n=document.createElement(tag);n.className=name;n.textContent=text??'';return n;
@@ -17,7 +17,6 @@ function renderList(container,total,blocking,refresh,transact,reader){
         total.textContent='';box.append(el('p','sg-empty','1인 채팅을 선택해 주세요.'));return;
     }
     const view=replay(c),display=reader.bind(view,prefs(c));
-    const affairs=unresolved(view),count=affairs.length;
     const missed=!blocking()&&missedFollowup(c,view);
     if(missed){
         const stamp=signature(c),repair=el('button','menu_button','마지막 응답 반영');
@@ -33,7 +32,7 @@ function renderList(container,total,blocking,refresh,transact,reader){
         };
         box.append(el('p','sg-empty','미반영 · '+missed),repair);
     }
-    total.textContent='미결 '+count+' · 경과 '+view.pending.length;
+    total.textContent='경과 '+view.pending.length+'건';
     if(!activeFlags(c).every(Boolean))box.append(el('p','sg-empty','국가·책략 규약 모두 필요 · 전달 일시정지'));
     else{
         const preview=el('details','sg-record');
@@ -43,7 +42,7 @@ function renderList(container,total,blocking,refresh,transact,reader){
         display(preview,body,()=>rpPrompt(replay(ctx()),prefs(ctx()).pieces));
         box.append(preview);
     }
-    if(!count&&!view.pending.length)box.append(el('p','sg-empty','현재 주입 중인 기록이 없습니다.'));
+    if(!view.pending.length)box.append(el('p','sg-empty','반영 대기 중인 경과가 없습니다.'));
     function handle(label,kind,g){
         const b=el('button','menu_button',label);
         b.type='button';b.title=g.title;
@@ -55,25 +54,19 @@ function renderList(container,total,blocking,refresh,transact,reader){
         };
         return b;
     }
-    if(count)box.append(el('h3','','미결 현안'));
-    for(const t of affairs){
-        const d=el('details','sg-record');
-        d.append(el('summary','','#'+t.id+' · '+t.title),el('p','sgc-log',matter(t)),handle('삭제','hideMatter',t));
-        display(d,d.querySelector('p'),matter(t),d.firstChild.textContent);
-        box.append(d);
-    }
     if(view.pending.length)box.append(el('h3','','반영 대기 중인 경과'));
     for(const g of view.pending){
         const d=el('details','sg-record');
         d.append(el('summary','','#'+g.id+' · '+g.title),el('p','sgc-log',passage(g)),handle('삭제','hide',g));
         display(d,d.querySelector('p'),passage(g),d.firstChild.textContent);box.append(d);
     }
-    if(view.trash.size){
+    const removed=[...view.trash.values()].filter(g=>g.steps?.length);
+    if(removed.length){
         const bin=el('div','sg-bin');bin.append(el('h3','','삭제한 기록'));
-        for(const g of [...view.trash.values()].reverse()){
+        for(const g of removed.reverse()){
             const d=el('details','sg-record');
-            d.append(el('summary','',(g.matter?'현안':'경과')+' #'+g.id+' · '+g.title),el('p','sgc-log',g.matter||passage(g)));
-            display(d,d.querySelector('p'),g.matter||passage(g),d.firstChild.textContent);
+            d.append(el('summary','','경과 #'+g.id+' · '+g.title),el('p','sgc-log',passage(g)));
+            display(d,d.querySelector('p'),passage(g),d.firstChild.textContent);
             const r=el('div','sg-revert');
             r.append(handle('복원','restore',g),handle('영구삭제','purge',g));bin.append(d,r);
         }
@@ -153,10 +146,9 @@ export async function mountSettings({blocked,saveHook,transact}){
     }
     const language=languageBox('#sgk-lang',conf.language),target=languageBox('#sgk-target',conf.translateTo,true);
     function syncLanguage(){
-        const separate=!!trProfile.value,auto=when.value==='auto',on=!!$('#sgk-target').value;
+        const separate=!!trProfile.value,on=!!$('#sgk-target').value;
         $('#sgk-tr-options').hidden=!on;$('#sgk-tr-off').hidden=on;
         $('#sgk-tr-own').hidden=!separate;
-        $('#sgk-cost').textContent=(auto?(separate?'생성 1회 + 번역 1회로 나누어 요청합니다.':'생성과 번역을 한 번에 요청합니다.'):'번역할 때마다 1회 호출합니다.')+' 번역 연결은 기본에서 고릅니다.';
         trProbe.disabled=!!checking||!separate;
     }
     // saveSettingsDebounced schedules an application-wide write. Mark only the
@@ -225,6 +217,14 @@ export async function mountSettings({blocked,saveHook,transact}){
     });
     let dirtyTr=false;
     let checking,options='',lastChat,lastList,dirtyProfile=false;
+    function resetTests(){
+        const prior=checking;
+        checking=null;
+        prior?.abort();
+        status.textContent=trResult.textContent='';
+        probe.disabled=!profile.value;
+        trProbe.disabled=!trProfile.value;
+    }
     // Save just this preference, independently of any unsaved panel edits.
     toggle.onchange=()=>{
         const c=ctx();
@@ -238,9 +238,9 @@ export async function mountSettings({blocked,saveHook,transact}){
         controls.hidden=!on;
         $('#sgk-off-hint').hidden=on;
         $('.sgk-switch-value').textContent=on?'켜짐':'꺼짐';
-        if(!on){lastList=undefined;return}
+        if(!on){resetTests();lastList=undefined;return}
         const flag=activeFlags(c),chat=scope(c);
-        if(lastChat!==chat){checking?.abort();status.textContent='';lastChat=chat}
+        if(lastChat!==chat){resetTests();lastChat=chat}
         const state=$('.sg-state');
         state.replaceChildren();
         if(!c.getCurrentChatId()||c.groupId)state.textContent='채팅 미선택';
@@ -262,7 +262,7 @@ export async function mountSettings({blocked,saveHook,transact}){
             for(const p of profiles)profile.add(new Option(p.name,p.id));
             if(chosen&&!profiles.some(p=>p.id===chosen))profile.add(new Option('연결을 확인하세요',chosen));
             profile.value=chosen;
-            options=key;status.textContent='';
+            options=key;resetTests();
         }
         probe.disabled=!!checking||!profile.value;syncLanguage();
         if(!$('#sgk-injections').hidden){
@@ -308,30 +308,32 @@ export async function mountSettings({blocked,saveHook,transact}){
     };
     checkRecovery();
     profile.onfocus=refresh;
-    profile.onchange=()=>{dirtyProfile=true;checking?.abort();status.textContent='';probe.disabled=!profile.value||!!checking;syncLanguage()};
-    trProfile.onchange=()=>{dirtyTr=true;checking?.abort();trResult.textContent='';syncLanguage()};
-    when.onchange=syncLanguage;
-    trProbe.onclick=async()=>{
-        const id=trProfile.value;
-        if(!id||checking||blocked())return;
-        const check=checking=new AbortController(),timer=setTimeout(()=>check.abort(),60000);
-        trProbe.disabled=true;trResult.textContent='확인 중…';
-        try{
-            await testProfile(ctx(),id,check.signal,model.value.trim());
-            if(!check.signal.aborted)trResult.textContent='연결 성공';
-        }catch(e){trResult.textContent=check.signal.aborted?'테스트 중단':e.message}
-        finally{clearTimeout(timer);checking=null;refresh()}
-    };
-    probe.onclick=async()=>{
-        if(!profile.value||checking||blocked())return;
-        const id=profile.value,check=checking=new AbortController(),timer=setTimeout(()=>check.abort(),60000);
-        probe.disabled=true;status.textContent='확인 중…';
-        try{
-            await testProfile(ctx(),id,check.signal);
-            if(id===profile.value&&!check.signal.aborted)status.textContent='연결 성공';
-        }catch(e){if(id===profile.value)status.textContent=check.signal.aborted?'테스트 중단':e.message}
-        finally{clearTimeout(timer);checking=null;probe.disabled=!profile.value}
-    };
+    profile.onchange=()=>{dirtyProfile=true;resetTests()};
+    trProfile.onchange=()=>{dirtyTr=true;resetTests();syncLanguage()};
+    model.oninput=resetTests;
+    async function runTest(select,result){
+        const c=ctx(),id=select.value,chat=scope(c);
+        if(!id||checking||blocked()||!isEnabled(c))return;
+        const check=checking=new AbortController();
+        const override=()=>select===trProfile?model.value.trim():'';
+        const name=override();
+        // Some profile providers may deliver an old reply after aborting.
+        function finish(message){
+            if(checking!==check)return;
+            checking=null;
+            result.textContent=chat===scope(ctx())&&select.value===id&&override()===name?message:'';
+            refresh();
+        }
+        probe.disabled=trProbe.disabled=true;
+        result.textContent='확인 중…';
+        const timer=setTimeout(()=>{check.abort();finish('테스트 중단')},60000);
+        check.signal.addEventListener('abort',()=>clearTimeout(timer),{once:true});
+        try{await testProfile(c,id,check.signal,name);finish('연결 성공')}
+        catch(e){finish(e.message)}
+        finally{clearTimeout(timer)}
+    }
+    trProbe.onclick=()=>runTest(trProfile,trResult);
+    probe.onclick=()=>runTest(profile,status);
     const group=$('#sgk-group');
     groups.forEach(([name],i)=>group.add(new Option(name,i)));
     // Edited while the default was another one. The edit stays in use until the user decides.
@@ -350,7 +352,7 @@ export async function mountSettings({blocked,saveHook,transact}){
     listItems();
     $('#sgk-problems').textContent=problems.join(' ');$('#sgk-problems').hidden=!problems.length;
     const combos=$('#sgk-recipes'),which=combos.querySelector('select'),order=combos.querySelector('ol');
-    const named=task=>({main:'본 RP 주입',main_idle:'본 RP 주입 · 전달할 현안이 없을 때'}[task]||taskNames[task]);
+    const named=task=>({main:'본 RP 주입',main_idle:'본 RP 주입 · 전달할 경과가 없을 때'}[task]||taskNames[task]);
     for(const task of Object.keys(recipes))which.add(new Option(named(task),task));
     which.onchange=()=>{
         // The same table builds the real request, so the two cannot differ.
@@ -363,7 +365,7 @@ export async function mountSettings({blocked,saveHook,transact}){
             if(when)li.append(el('small','',when));
             for(const one of choices||[])li.append(jump(one.key,one.name),el('small','',one.when));
             return li;
-        }),...which.value==='main_idle'?[]:[el('li','',which.value==='main'?'현안 태그 규칙 · 코드가 붙임':'출력 형식 · 코드가 붙임')]);
+        }),...which.value==='main_idle'?[]:[el('li','',which.value==='main'?'경과 태그 규칙 · 코드가 붙임':'출력 형식 · 코드가 붙임')]);
     };
     which.onchange();
     const log=$('#sgk-sent'),pick=log.querySelector('select'),about=log.querySelector('small'),parts=log.querySelector('.sgk-parts'),copy=log.querySelector('button');
@@ -456,5 +458,5 @@ export async function mountSettings({blocked,saveHook,transact}){
         };
     }
     show(0);
-    return {refresh,busy:()=>!!checking,abort:()=>{checking?.abort();reader.abort()}};
+    return {refresh,busy:()=>!!checking,abort:()=>{resetTests();reader.abort()}};
 }

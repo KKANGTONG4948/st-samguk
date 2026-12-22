@@ -1,7 +1,7 @@
 // The journal is saved with this chat. Each change belongs to the selected message prefix.
 // Replaying the visible prefix also restores the proper progress after a swipe or branch.
-import {eventRoute,meetingTask,mailName,describe} from './flow.js';
-import {countries,validState,controlZone,safeField,protocolText} from './affairs.js';
+import {meetingTask,mailName,describe} from './flow.js';
+import {countries,validState,controlZone,protocolText} from './affairs.js';
 import {storyText} from './power.js';
 export const META = 'samguk_royal_1';
 // Only accepted protocol values may start a new letter.
@@ -14,7 +14,6 @@ export function mailRates(input){
         return [kind,Number.isInteger(n)&&n>=0&&n<=100?n:100];
     }));
 }
-export const STAGES = ['결정 대기','진행 중','결과 대기','종결'];
 // Normalize protocol punctuation only. Preserve casing, spacing and punctuation of RP prose.
 export const control = /^[ \t]*[\[［][ \t]*(?:EVENT[ \t]*[:：][ \t]*(?:WAR|DIPLOMACY|DOMESTIC|STRATEGY)|SGK[ \t]*[:：][ \t]*(?:MAIL|BRIEF|CASE|SEEN|RP|READ)[ \t]*[|｜][^\]］\r\n]+)[ \t]*[\]］][ \t]*$/i;
 export const block=/<state\s*>\s*◆era:[\s\S]*?<\/state\s*>/gi;
@@ -23,7 +22,9 @@ export const choices=/<choices\s*>[\s\S]*?(?:<\/choices\s*>|$)/gi;
 // The status window of one message: exactly one block, and a valid one. Otherwise nothing.
 export function stateIn(m){
     const source=protocolText(m?.mes),found=source.match(block)||[];
-    return found.length===1&&source.trimStart().startsWith(found[0])&&String(m.mes).split(/<\/?state\b/i).length===3&&validState(found[0])?found[0]:'';
+    if(found.length!==1||String(m.mes).split(/<\/?state\b/i).length!==3||!validState(found[0]))return '';
+    const lead=source.slice(0,source.indexOf(found[0])).trim();
+    return !lead||/^[^<>\r\n]{1,140}$/.test(lead)?found[0]:'';
 }
 export const clean=s=>protocolText(s).replace(block,'').replace(/<sgview\s*>[\s\S]*?<\/sgview\s*>/gi,'').replace(choices,'').split(/\r?\n/).filter(l=>!control.test(l)).join('\n').trim();
 export const activeFlags=c=>['samguk_event_contract','samguk_state_contract'].map(id=>String(c.chatMetadata?.script_injects?.[id]?.value||'').trim());
@@ -68,24 +69,9 @@ function deadline(...values){
     return values.find(v=>typeof v==='string'&&v.trim()&&v.trim()!=='-')?.trim()||'';
 }
 function issue(id,title,due,event){
-    return {id,title,due,event,phase:'결정 대기',summary:'',country:'',mail:[],steps:[],stages:[],order:null,translations:new Map(),revision:0,through:0,world:null};
+    return {id,title,due,event,country:'',mail:[],steps:[],stages:[],translations:new Map(),through:0,closed:false};
 }
-// The inbox can be ahead of RP time. Never use an unacknowledged report as current facts.
-function advance(item,patch,order){
-    if(!item)return;
-    const old=item.world,summary=patch.summary??old?.summary??'';
-    item.world={title:old?.title||patch.title,phase:patch.phase,due:deadline(patch.due,old?.due),
-        summary,country:patch.country||old?.country||item.country,order};
-}
-// Resolve one RP turn once, independently of tag order. A newer RP deadline
-// must survive a delayed receipt for an older report.
-function applyTurn(item,patch,op){
-    const due=deadline(patch.due,op.letter?.id===item.id?op.letter.due:'');
-    if(due)item.due=due;
-    advance(item,{...patch,due},op.n);
-}
-// A superseding letter, independent RP deliberation or closure ends the local draft.
-// Only trim this replay. A swipe back to the earlier branch still recovers its drafts.
+// The last successful insertion is immutable. Only the remaining draft can be abandoned.
 function discardDraft(item){
     if(item.steps.length<=item.through)return;
     for(const stage of item.stages){
@@ -107,16 +93,8 @@ function sealInsertion(item,through,packet){
     for(let i=item.through;i<through;i++)item.steps[i].packet=packet;
     item.through=through;
 }
-function markRead(item,m){
+function markRead(m){
     m.inserted=true;m.deferred=false;
-    if(!item.world)advance(item,{title:item.title,phase:'진행 중',due:item.due},m.uid);
-}
-function fillDetails(item,due,order){
-    const firstDue=!item.due&&deadline(due);
-    if(firstDue)item.due=firstDue;
-    if(!item.world)return;
-    if(item.country&&!item.world.country){item.world.country=item.country;item.world.order=order}
-    if(!item.world.due&&firstDue){item.world.due=firstDue;item.world.order=order}
 }
 // Use only the header before the current branch cutoff. This is an output
 // template for the model. It is never written to a chat or used as current power.
@@ -126,7 +104,8 @@ function statusForm(chat){
         if(m.is_user||m.is_system)continue;
         const state=stateIn(m);
         if(!state)continue;
-        const display=protocolText(m.mes).trimStart().slice(state.length).trimStart()
+        const source=protocolText(m.mes);
+        const display=source.slice(source.indexOf(state)+state.length).trimStart()
             .match(/^<sgview>\s*((?:◇[^<>{}\r\n]{1,160}\r?\n){7})\s*<\/sgview>/)?.[0];
         return display?state+'\n'+display:state;
     }
@@ -138,104 +117,45 @@ export function replay(c,limit=c.chat.length,throughOp=Infinity){
     const chat=c.chat.slice(0,limit),path=chain(chat),fits=matcher(chat,path), cases=new Map(),letters=[],trash=new Map(),seen=new Set(),executions=[];
     const db=getStore(c),entries=committing.get(db)||db.journal,journal=throughOp===Infinity?entries:entries.filter(e=>e.n<=throughOp);
     let version=0;
-    const skipped=new Set();let missed=null;
     for(const op of journal){
-        if(op.kind==='defer'&&fits(op))for(const n of op.orders)skipped.add(n);
-    }
-    for(const op of journal){
-        if(skipped.has(op.n)||!fits(op))continue;
+        if(!fits(op))continue;
         // A translation changes nothing that a running request relies on.
         if(op.kind!=='translation')version=op.n;
         if(op.kind==='response'){
             seen.add(op.at+'@'+path[op.at]);
-            if(op.missed&&op.at===chat.findLastIndex(m=>!m.is_user&&!m.is_system)+1)missed=op.missed;
-            for(const ack of op.acks){
+            for(const ack of op.acks||[]){
                 const item=cases.get(ack.id);
                 if(item)for(const step of item.steps)if(ack.ids.includes(step.id)&&!step.hide)step.done=true;
             }
-            for(const action of op.readings){
-                const item=cases.get(action.id),m=item?.mail.at(-1);
-                if(!m||m.uid!==action.uid||m.royal)continue;
-                if(!m.body&&action.body){
-                    m.body=action.body;m.author=m.brief.author==='-'?'':m.brief.author;m.source=op.n;
-                }
-                m.readInRP=true;m.deferred=false;
-                if(m.body)m.filed=true;
-            }
-            for(const id of op.started){
-                const item=cases.get(id);
-                if(item){discardDraft(item);item.rpStarted=true;item.revision=op.n}
-            }
-            for(const update of responseUpdates(op,chat[op.at-1])){
-                const item=cases.get(update.id);
-                if(item&&(item.world||item.through)){
-                    if(update.phase==='종결')discardDraft(item);
-                    applyTurn(item,{...update,title:item.publicTitle},op);
-                    item.phase=update.phase;item.summary=update.summary;
-                    item.revision=op.n;
-                }
-            }
         }
         if(op.letter){
-            const m={...op.letter,uid:op.n,at:op.at,id:op.letter.id||op.n};
+            // Each delivery starts an independent draft. Keep the operation number
+            // solely for local identity, branch isolation and SEEN receipts.
+            const m={...op.letter,uid:op.n,at:op.at,id:op.n};
             m.due=deadline(m.due);
-            if(!op.letter.id)cases.set(m.id,issue(m.id,m.title,m.due,m.event));
-            const item=cases.get(m.id);if(!item)continue;
-            item.country ||= m.country||op.country||'';
-            // Keep the mail's contemporaneous CASE, even if later turns change the situation.
-            if(op.letter.id){
-                discardDraft(item);
-                const prior=item.order;
-                if(prior){
-                    m.type=eventRoute(m.event)||prior.type||eventRoute(item.event)||'domestic';
-                    m.prior=prior;m.previous=prior.body;
-                }
-                const update=op.updates.find(p=>p.id===m.id);
-                m.due=deadline(update?.due,m.due,item.world?.due);
-                m.context={title:m.title,phase:update?.phase||'결정 대기',
-                    summary:update?.summary||item.world?.summary||m.title,due:m.due};
-            }
-            item.event=m.event;
-            item.mail.push(m);letters.push(m);item.revision=op.n;
-            item.publicTitle=m.title;
-            if(!m.royal){
-                // A matching CASE has already applied this letter's deadline.
-                if(!op.updates?.some(p=>p.id===m.id)){
-                    applyTurn(item,{title:item.publicTitle,phase:'결정 대기',due:m.due,summary:m.title},op);
-                }
-                if(op.letter.id&&item.world){
-                    // A new decision and a receipt of older passages are independent.
-                    // Keep the pending paragraphs until SEEN, even after a closed order.
-                    item.world.title=item.publicTitle=item.title=m.title;
-                    item.phase=item.world.phase;
-                    item.summary=item.world.summary;
-                }
-            }
+            const item=issue(m.id,m.title,m.due,m.event);
+            item.country=m.country||op.country||'';
+            item.mail.push(m);letters.push(m);cases.set(m.id,item);
         }
         const item=cases.get(op.id);
         if(item&&op.language&&!item.language)item.language=op.language;
         if(item&&op.kind==='translation')item.translations.set(op.uid,{target:op.target,values:op.values,...(op.dueSource?{dueSource:op.dueSource}:{})});
         if(op.kind==='defer'&&item){
             const m=item.mail.find(x=>x.uid===op.uid);
-            if(m){m.deferred=true;item.revision=op.n}
+            if(m)m.deferred=true;
         }
         if(op.kind==='read'&&item){
             const mail=item.mail.find(x=>x.uid===op.uid);
             if(!mail||mail.body)continue;
-            const original=mail.context?.title||mail.title;
-            Object.assign(mail,op.data,{source:op.n,country:mail.country||item.country||op.data.country,due:mail.due||op.data.due,title:original||op.data.title});
-            if(mail.context)mail.title=original;
-            if(!item.country)item.country=mail.country;
-            if(mail===item.mail.at(-1)){
-                fillDetails(item,mail.due,op.n);
-            }
-            item.revision=op.n;
+            Object.assign(mail,op.data,{source:op.n,country:mail.country||item.country||op.data.country,due:mail.due||op.data.due,title:mail.title||op.data.title});
+            item.country ||= mail.country;
+            item.due ||= deadline(mail.due);
+            mail.deferred=false;
         }
         if(op.kind==='insertRead'&&item){
             const m=item.mail.at(-1);
-            if(m.uid!==op.uid||!m.body||m.readInRP||m.inserted||m.filed)continue;
-            fileMail(item,m);markRead(item,m);sealInsertion(item,item.steps.length,op.n);
-            item.revision=op.n;
+            if(m.uid!==op.uid||!m.body||m.inserted||m.filed)continue;
+            fileMail(item,m);markRead(m);sealInsertion(item,item.steps.length,op.n);
         }
         if(op.kind==='forecast'&&item){
             const h=item.stages.find(x=>x.uid===op.uid&&x.order),who=op.who||'people';
@@ -274,21 +194,20 @@ export function replay(c,limit=c.chat.length,throughOp=Infinity){
                 });
                 stage.end=item.steps.length;
             };
-            const stage={uid:op.n,name:op.name,body:op.beats.join('\n\n'),at:op.at,task:op.task,due:item.due,phase:item.phase,country:item.country,
+            const stage={uid:op.n,name:op.name,body:op.beats.join('\n\n'),at:op.at,task:op.task,due:item.due,country:item.country,
                 mailUid:op.mailUid,beats:op.beats,speakers:op.speakers,identities:op.identities,named:op.named,royalLine:op.royalLine,fromDraft:op.fromDraft,order:op.order,talk:{}};
             file(stage);
             if(op.order){
                 const mail=item.mail.find(x=>x.uid===op.mailUid);
                 if(mail?.royal)mail.order=op.order;
             }else if(waiting)file(waiting);
-            item.revision=op.n;
         }
         if(op.kind==='insert'&&item){
             const stage=item.stages.find(h=>h.uid===op.until);
             if(!stage||stage.end<=item.through)continue;
             const {order}=stage;
             const source=item.mail.find(m=>m.uid===stage.mailUid);
-            if(source)markRead(item,source);
+            if(source)markRead(source);
             if(order){
                 if(op.power){
                     stage.power=op.power;
@@ -299,16 +218,12 @@ export function replay(c,limit=c.chat.length,throughOp=Infinity){
                         executions.push({n:op.n,at:op.at,id:item.id,uid:stage.uid,form:order.form,power:op.power,step:item.steps.at(-1)});
                     }
                 }
-                // The extension has a fixed draft. Only the main RP's CASE updates world progress.
-                if(!order.noDocument)item.order={...order,body:stage.body,uid:stage.uid,at:op.at};
             }
             sealInsertion(item,stage.end,op.n);
-            if(item.world&&!item.world.due)item.world.due=stage.due;
-            item.revision=op.n;
         }
-        if(op.kind==='hideMatter'&&item?.world&&!item.mute){
-            item.mute=op.n;
-            trash.set(op.n,{uid:op.n,id:item.id,title:item.world.title,matter:op.text});
+        if(item&&(op.kind==='dismiss'||op.finish||op.kind==='insert'&&item.stages.some(h=>h.uid===op.until&&h.order))){
+            discardDraft(item);
+            item.closed=true;
         }
         if(op.kind==='hide'&&item){
             const steps=item.steps.filter(s=>op.ids.includes(s.id)&&!s.done&&!s.hide);
@@ -318,17 +233,14 @@ export function replay(c,limit=c.chat.length,throughOp=Infinity){
         }
         if(op.kind==='restore'||op.kind==='purge'){
             const removed=trash.get(op.uid);if(!removed)continue;
-            if(removed.matter){
-                const target=cases.get(removed.id);
-                if(target?.mute===op.uid)target.mute=op.kind==='restore'?0:-1;
-            }else for(const s of removed.steps){if(op.kind==='restore')delete s.hide;else s.hide=-1}
+                for(const s of removed.steps){if(op.kind==='restore')delete s.hide;else s.hide=-1}
             trash.delete(op.uid);
         }
     }
     const pending=[];
     for(const item of cases.values()){
         const steps=item.steps.filter(s=>s.seq<=item.through&&!s.done&&!s.hide);
-        if(steps.length)pending.push({id:item.id,title:item.publicTitle||item.title,country:item.country,steps});
+        if(steps.length)pending.push({id:item.id,title:item.title,country:item.country,steps});
     }
     // A missing header cannot update the journal. A later valid reply may
     // explicitly reconfirm a contiguous run of receipts on this chat branch.
@@ -360,58 +272,19 @@ export function replay(c,limit=c.chat.length,throughOp=Infinity){
     // A new status window alone says nothing about whether a decree was proclaimed.
     for(const x of executions)x.reflected=!!x.step.done;
     const header=pending.length&&activeFlags(c).every(Boolean)?statusForm(chat):'';
-    return {cases,letters,pending,trash,seen,version,executions,missed,header};
+    return {cases,letters:letters.filter(m=>!cases.get(m.id).closed),pending,trash,seen,version,executions,header};
 }
 export function stageInjection(c,kind,ref){
     const view=replay(c);
-    if(kind==='hideMatter'){
-        const live=unresolved(view).find(t=>t.id===ref.id);
-        if(!live||live.order!==ref.order)return false;
-        append(c,{kind,id:ref.id,text:matter(live)});
-    }else if(kind==='hide'){
+    if(kind==='hide'){
         const group=view.pending.find(g=>g.id===ref.id);
         if(!group||group.steps.map(s=>s.id).join()!==ref.steps.map(s=>s.id).join())return false;
         append(c,{kind,id:group.id,ids:group.steps.map(s=>s.id)});
     }else{
         if(!['restore','purge'].includes(kind)||!view.trash.has(ref.uid))return false;
-        const op=append(c,{kind,uid:ref.uid});
-        if(kind==='purge'){
-            // Only the copy made for the bin goes. The letters and talks of the matter are the
-            // originals that later rounds read.
-            const db=getStore(c);
-            db.journal=db.journal.map(e=>e.at===op.at&&e.mark===op.mark&&e.n===ref.uid&&e.kind==='hideMatter'?{...e,text:'삭제됨'}:e);
-        }
+        append(c,{kind,uid:ref.uid});
     }
     return true;
-}
-export const natural=s=>safeField(s);
-// 180 is the requested length. An otherwise valid English CASE may be longer.
-// Allow the same headroom as a BRIEF field, never a longer title or deadline.
-export const validPatch=x=>x&&Number.isSafeInteger(x.id)&&STAGES.includes(x.phase)&&safeField(x.summary,600)&&(!x.due||natural(x.due));
-function casePatch(id,phase,due,summary){
-    const update={id,phase,due:due==='-'?'':due,summary};
-    return validPatch(update)?update:null;
-}
-// Older receipts could acknowledge the right stage but discard the accompanying
-// CASE. Use only the acknowledged case on the exact branch matched by replay().
-// This repairs the derived view without changing the journal or rereading mail.
-function responseUpdates(op,message){
-    const ack=op.acks[0];
-    if(!ack||op.updates.some(p=>p.id===ack.id)||!message?.mes?.includes('[SGK:CASE|'))return op.updates;
-    const matches=controlZone(message.mes).tail.filter(line=>line.startsWith('[SGK:CASE|'+ack.id+'|'));
-    if(matches.length!==1)return op.updates;
-    const fields=matches[0].slice(1,-1).split('|').map(v=>v.trim());
-    if(fields.length!==5||fields[4].length<=180)return op.updates;
-    const patch=casePatch(ack.id,fields[2],fields[3],fields[4]);
-    return patch?[...op.updates,patch]:op.updates;
-}
-// Only extract an exact, unambiguous quotation from the current narrative.
-function quote(body,start,stop){
-    if(!natural(start)||!natural(stop))return '';
-    const text=clean(body),i=text.indexOf(start),j=text.indexOf(stop,i+start.length);
-    if(i<0||j<0||i!==text.lastIndexOf(start)||j!==text.lastIndexOf(stop))return '';
-    const result=text.slice(i,j+stop.length);
-    return result.length<=12000&&!/[<>{}]/.test(result)?result:'';
 }
 // Validate progress receipts after a reply only. Never use receipts to select a stage
 // for the model or to rewrite the RP text.
@@ -422,53 +295,20 @@ function receiptSpan(group,n=0){
     return steps.slice(0,end);
 }
 export function parseSignals(text,view,submitted=view){
-    const zone=controlZone(text);
-    const tags=zone.tail.filter(t=>t.startsWith('[SGK:')).map(l=>l.slice(5,-1).split('|').map(v=>v.trim()));
-    const updates=[],acks=[],started=[],readings=[];
-    const offeredIds=v=>new Set([...unresolved(v).map(x=>x.id),...v.pending.map(g=>g.id)]);
-    const given=offeredIds(submitted),live=offeredIds(view);
-    const offered=id=>given.has(id)&&live.has(id)&&view.cases.get(id)?.mail.at(-1)?.uid===submitted.cases.get(id)?.mail.at(-1)?.uid;
-    let letter;
-    if(zone.pair){
-        const {id:ref,kind,country,...rest}=zone.pair,id=ref==='NEW'?0:Number(ref),item=view.cases.get(id);
-        if(!id||(offered(id)&&item.world?.phase!=='종결'&&item.country===country&&
-            (kind==='상소'||submitted.cases.get(id).order)))letter={...rest,kind,country,id};
+    const zone=controlZone(text),acks=[];
+    const receipt=zone.tail.filter(t=>t.startsWith('[SGK:SEEN|'));
+    const m=receipt.length===1&&receipt[0].match(/^\[SGK:SEEN\|([1-9]\d*)\|([1-9]\d*)\]$/);
+    if(m){
+        const id=Number(m[1]),group=submitted.pending.find(g=>g.id===id);
+        const sent=receiptSpan(group,group?.recheck);
+        const current=view.pending.find(g=>g.id===id)?.steps||[];
+        const last=sent.findIndex(s=>s.seq===Number(m[2]));
+        const span=sent.slice(0,last+1);
+        if(span.length&&span.length>=(group?.recheck||0)&&
+            span.every((s,i)=>s.id===current[i]?.id&&s.packet===current[i]?.packet))
+            acks.push({id,ids:span.map(s=>s.id)});
     }
-    const keys=new Set();
-    for(const [k,ref,x,y,z,...rest] of tags){
-        const id=Number(ref),uniq=k+':'+ref;
-        if(!/^[1-9]\d*$/.test(ref)||keys.has(uniq)||!offered(id))continue;
-        const a=view.cases.get(id),m=a.mail.at(-1);
-        if(k==='RP'&&x===undefined&&!a.rpStarted){started.push(id);keys.add(uniq)}
-        if(k==='READ'&&!m.royal&&!m.readInRP&&z===undefined){
-            const body=m.body?'':quote(zone.body,x,y);
-            if(m.body||body){readings.push({id,uid:m.uid,body});keys.add(uniq)}
-        }
-        if(k==='CASE'&&!rest.length&&z!==undefined){
-            const update=casePatch(id,x,y,z);
-            if(update){updates.push(update);keys.add(uniq)}
-        }
-        if(k==='SEEN'&&!acks.length&&y===undefined&&/^[1-9]\d*$/.test(x)){
-            const group=submitted.pending.find(g=>g.id===id);
-            const sent=receiptSpan(group,group?.recheck);
-            const current=view.pending.find(g=>g.id===id)?.steps||[];
-            const last=sent.findIndex(s=>s.seq===Number(x));
-            if(last<0||last+1<(group?.recheck||0))continue;
-            const span=sent.slice(0,last+1);
-            if(span.some((s,i)=>s.id!==current[i]?.id||s.packet!==current[i]?.packet))continue;
-            const ids=span.map(s=>s.id);
-            if(ids.length){acks.push({id,ids});keys.add(uniq)}
-        }
-    }
-    // Do not accept a follow-up based solely on an inserted or manually hidden order.
-    // A report can accompany the turn acknowledging that order.
-    if(letter?.kind==='보고문'){
-        const item=view.cases.get(letter.id);
-        const stage=item.stages.find(h=>h.uid===item.order?.uid);
-        const last=stage&&item.steps[stage.end-1];
-        if(!last||last.hide||!(last.done||acks.some(a=>a.id===item.id&&a.ids.includes(last.id))))letter=undefined;
-    }
-    return {letter,updates,acks,started,readings};
+    return {letter:zone.pair?{...zone.pair,id:0}:undefined,acks};
 }
 // Explicit repair of a missed follow-up on the last turn only. Never scan
 // old messages or import an unrelated new incident when opening a chat.
@@ -480,10 +320,10 @@ export function missedFollowup(c,view=replay(c)){
     const markedTurn=m.extra?.samgukEligible;
     if(markedTurn&&markedTurn!==path.at(-1))return null;
     const parsed=parseSignals(m.mes,view);
-    if(parsed.letter&&!parsed.letter.id&&!m.extra?.samgukEligible)return null;
-    if(!parsed.letter&&!parsed.updates.length&&!parsed.acks.length&&!parsed.started.length&&!parsed.readings.length)return null;
+    if(parsed.letter&&!m.extra?.samgukEligible)return null;
+    if(!parsed.letter&&!parsed.acks.length)return null;
     if(getStore(c).journal.some(op=>op.at===c.chat.length&&fits(op)))return null;
-    return parsed.letter?.title||parsed.updates[0]?.summary||'경과 반영 확인';
+    return parsed.letter?.title||'경과 반영 확인';
 }
 export function receive(c,index,submitted,{random=Math.random}={}){
     const m=c.chat[index];
@@ -491,23 +331,16 @@ export function receive(c,index,submitted,{random=Math.random}={}){
     const view=replay(c);
     if(view.seen.has((index+1)+'@'+chain(c.chat).at(-1)))return;
     const op=parseSignals(m.mes,view,submitted);
-    if(!op.letter&&!op.updates.length&&!op.acks.length&&!op.started.length&&!op.readings.length)return;
-    if(op.letter?.id===0){
+    if(!op.letter&&!op.acks.length)return;
+    if(op.letter?.kind==='상소'){
         const rate=mailRates(c.extensionSettings?.[settingsKey]?.mailRates)[op.letter.kind];
         if(rate===0||(rate<100&&random()>=rate/100)){
-            op.missed={country:op.letter.country,title:op.letter.title};
+            // Keep the response marker. Never reroll an arrival on a redraw.
             delete op.letter;
         }
     }
     return append(c,{kind:'response',...op});
 }
-export function unresolved(view){
-    return [...view.cases.values()].filter(t=>t.world&&!t.mute&&t.world.phase!=='종결')
-        .map(t=>({id:t.id,...t.world}));
-}
-const inline=t=>String(t||'').replace(/\s+/g,' ').replaceAll('<','＜').replaceAll('>','＞').trim();
-export const matter=t=>['현안 '+t.id+' · '+inline(t.title),t.country, t.phase,'기한 '+(inline(t.due)||'미정'),
-    t.summary!==t.title?inline(t.summary):''].filter(Boolean).join(' / ');
 export const passage=g=>g.steps.map(s=>'#'+g.id+'.'+s.seq+' '+s.name+'\n'+s.body).join('\n\n');
 // What the main RP has to know, without the prompts around it. `needs` names the prompts
 // that only matter for such records. The tag rules belong to the parser above.
@@ -525,49 +358,24 @@ function stageBlocks(group,item){
     }
     return blocks.map(b=>'<stage id="'+group.id+'.'+b.seq+'">\n'+b.lines.join('\n\n')+'\n</stage>').join('\n\n');
 }
+const inline=t=>String(t||'').replace(/\s+/g,' ').replaceAll('<','＜').replaceAll('>','＞').trim();
 export function worldParts(view){
-    const active=unresolved(view),{pending}=view,material=[],format=[];
-    if(view.missed)material.push('The previous arrival did not open an extension case. Continue it freely in the main RP from its original BRIEF. No repeated trigger or case number. '+asRecord(inline(view.missed.country))+' · '+asRecord(inline(view.missed.title)));
-    if(!active.length&&!pending.length&&!material.length)return null;
+    const {pending}=view,material=[],format=[];
+    if(!pending.length)return null;
     // All stage boundaries are present together. The model finds the first unfinished
     // scene from the chat history. No per-turn range, role switch or extra generation.
     const open=pending.map(g=>'현안 '+g.id+' · '+g.country+' · '+asRecord(inline(g.title))+'\n'+stageBlocks(g,view.cases.get(g.id)));
-    // The sentences around the material are English. Names of records, matters and tag values
-    // stay as they are stored and shown, because the tags of the main RP refer to them.
-    if(active.length){
-        const materialFor=t=>{
-            const item=view.cases.get(t.id),m=item.mail.at(-1);
-            const stage=m.deferred?'deferred by player':m.readInRP?'read in RP':m.inserted?'queued in extension, reading not confirmed':m.body?'opened in extension, reading not yet inserted':'arrived, not opened';
-            const parts=[matter(t),item.rpStarted?'Main RP controls deliberation':''];
-            if(!m.royal){
-                parts.push(stage);
-                if(!m.body)parts.push('Private BRIEF, not yet disclosed: '+JSON.stringify(m.brief));
-                else if(!m.inserted&&!m.readInRP)parts.push('Fixed original for reference only; do not infer an in-world reading:\n'+m.body);
-            }
-            return parts.filter(Boolean).map(asRecord).join('\n');
-        };
-        material.push('Open matters. No new reminder solely for elapsed time.\n<samguk_affairs>\n'+active.map(materialFor).join('\n\n')+'\n</samguk_affairs>');
-    }
-    if(open.length){
-        material.push('<samguk_events>\n'+open.join('\n\n')+'\n</samguk_events>');
-    }
+    material.push('<samguk_events>\n'+open.join('\n\n')+'\n</samguk_events>');
     const queued=pending.flatMap(g=>g.steps),has=kind=>queued.some(s=>s.kind===kind);
     const needs={orders:has('decision')||has('order')||has('power'),power:has('power')};
-    if(active.length||pending.length)format.push(
-        'Enclose ALL EVENT and SGK lines together in ONE HTML comment after the narrative, before choices. Put each complete control tag on its own line. Use <!-- and --> on separate lines. Do not wrap prose, sgview or choices.',
-        'At the end of the reply, update only the matters that changed this turn, one line each: [SGK:CASE|number|status|deadline|progress so far and the decisions still open]. The status is one of 결정 대기, 진행 중, 결과 대기, 종결. Write - to keep the deadline. Put important developments into the progress even when the scene did not show them. '+
-            'When a matter is over, mark it [SGK:CASE|number|종결|-|result]. When you change the deadline of a matter, write the same deadline in CASE and in MAIL. Do not use square brackets or vertical bars inside a tag value.',
-        'Keep the same number and receiving state for a genuine follow-up. A report requires an actual royal command in the RP. An outline alone cannot trigger it. Never repeat an old notice.',
-        'When independent substantive deliberation or a decision begins in the main RP, append [SGK:RP|number] once. Reading alone or narrating extension records does not qualify. Never mark a new case without an assigned number.',
-        'When the main RP itself first reads an incoming document, use the fixed original if supplied and append [SGK:READ|number]. If only BRIEF exists, write the document in the narrative and append [SGK:READ|number|first exact words|last exact words]. Copy unique, separate, verbatim opening and closing fragments from that document so the original can be preserved.');
-    if(pending.length){
-        format.push('In the one stage advanced in this reply, each #case.step labels a record. After narrating it, append [SGK:SEEN|case|last consecutive step number] once. Use the last line actually covered, not the stage ID. Never count the supplied outline as prior narration. Omit SEEN while paused. Track an explicit hold and its expiry in CASE. Finishing a stage does not close the matter.');
+    format.push(
+        'Enclose all control lines together in one HTML comment after the narrative, before choices. Keep each on its own line.',
+        'Each #record.step belongs to an inserted passage. After narrating a stage, append [SGK:SEEN|record|last consecutive step number] once. Use the last line actually covered, not the stage ID. An outline is not prior narration. Omit SEEN while paused. Never put a record number in MAIL.');
         for(const g of pending)if(g.recheck){
-            format.push('Status recovery for case '+g.id+': verify the previous replies through #'+g.id+'.'+g.steps[g.recheck-1].seq+' against actual narration. If confirmed, repeat [SGK:SEEN|'+g.id+'|'+g.steps[g.recheck-1].seq+'] even if already finished, or use the higher step if advancing this turn. Update CASE to reflect current progress. Do not replay them. If a command was already proclaimed after the last valid status, include its missing delta once in the restored status. Never repeat a delta already reflected.');
-        }
-        format.push('OUTPUT ORDER for every new RP message, including an empty player turn within the same scene: comment-wrapped <state>, visible <sgview>, narrative, one separate comment with all controls if present, then any required choices. Never start directly with prose.');
-        if(view.header)format.push('Begin your reply with the following mandatory header. This is the last valid baseline. Reproduce every line, updating the date, time, place, role and scores as required now. Score order: 정치적 결속,행정력,학술력 | 생산력,민생,재정력 | 전력,병참력,지휘력 | 신뢰도,외교망,교섭력. Include a localized <sgview> immediately after the state comment closes.\n\n'+view.header.replace(/^<state>[\s\S]*?<\/state>/,state=>'<!--\n'+state+'\n-->'));
+        format.push('For record '+g.id+', verify the previous replies through #'+g.id+'.'+g.steps[g.recheck-1].seq+' against actual narration. If confirmed, repeat [SGK:SEEN|'+g.id+'|'+g.steps[g.recheck-1].seq+'] or use the higher step if advancing this turn. Do not replay them. If a command was already proclaimed after the last valid status, include its missing delta once in the restored status. Never repeat a delta already reflected.');
     }
+    format.push('OUTPUT ORDER for every new RP message, including an empty player turn within the same scene: comment-wrapped <state>, visible <sgview>, narrative, one separate comment with all controls if present, then any required choices. Never start directly with prose.');
+    if(view.header)format.push('Begin your reply with the following mandatory header. This is the last valid baseline. Reproduce every line, updating the date, time, place, role and scores as required now. Score order: 정치적 결속,행정력,학술력 | 생산력,민생,재정력 | 전력,병참력,지휘력 | 신뢰도,외교망,교섭력. Include a localized <sgview> immediately after the state comment closes.\n\n'+view.header.replace(/^<state>[\s\S]*?<\/state>/,state=>'<!--\n'+state+'\n-->'));
     const join=list=>list.join('\n\n').replaceAll('{{','{\u200b{');
     return {material:join(material),needs,format:join(format)};
 }
@@ -578,29 +386,55 @@ function fork(c){
     return {chat:c.chat,extensionSettings:c.extensionSettings,chatMetadata:{...c.chatMetadata,[META]:{journal}}};
 }
 // All insertion paths stage a single reversible change before saving.
-export function prepareInsert(c,id,until,version,power){
+export function prepareInsert(c,id,until,version,power,finish=false){
     const view=replay(c),item=view.cases.get(id),mail=item?.mail.at(-1);
     const state=stateIn(c.chat.findLast(m=>!m.is_user&&!m.is_system));
     if(view.version!==version||!activeFlags(c).every(Boolean)||!state||!countries.includes(item?.country)||
         !mail||describe(item,mail).locked||c.extensionSettings?.[settingsKey]?.enabled===false)return null;
     const temp=fork(c);
     if(until===null){
-        if(mail.royal||!mail.body||mail.inserted||mail.filed||mail.readInRP)return null;
-        append(temp,{kind:'insertRead',id,uid:mail.uid});
+        if(!mail.body||mail.inserted||mail.filed)return null;
+        append(temp,{kind:'insertRead',id,uid:mail.uid,finish});
     }else{
         const stage=item.stages.find(h=>h.uid===until&&h.mailUid===mail.uid);
         if(!stage||stage.end<=item.through||power&&power.nation!==item.country)return null;
-        append(temp,{kind:'insert',id,until,...(power&&stage.order?{power}:{})});
+        if(finish&&stage!==item.stages.at(-1))return null;
+        append(temp,{kind:'insert',id,until,finish:finish||!!stage.order,...(power&&stage.order?{power}:{})});
     }
     return {temp,view:replay(temp)};
 }
 export function prepareDefer(c,id,uid,version){
     const view=replay(c),item=view.cases.get(id),mail=item?.mail.at(-1);
-    if(view.version!==version||mail?.uid!==uid||!mail||describe(item,mail).locked)return;
-    const orders=item.stages.filter(h=>h.mailUid===uid&&h.end>item.through).map(h=>h.uid);
-    if(!orders.length&&mail.deferred)return;
+    if(view.version!==version||!mail||mail.uid!==uid||mail.body||mail.deferred||mail.inserted||item.closed||item.stages.length)return;
     const temp=fork(c);
-    append(temp,{kind:'defer',id,uid,orders});
+    append(temp,{kind:'defer',id,uid});
+    return temp;
+}
+// Explicitly ending a session never means "defer". Teardown on an interrupted
+// session does not call this path. Only compact drafts local to this branch.
+export function prepareDismiss(c,id,uid,version){
+    const view=replay(c),item=view.cases.get(id);
+    if(view.version!==version||!item||item.closed||item.mail[0]?.uid!==uid)return;
+    const temp=fork(c),end=append(temp,{kind:'dismiss',id,uid});
+    const keep=new Set(item.stages.filter(h=>h.end<=item.through).map(h=>h.uid));
+    const journal=getStore(temp).journal;
+    if(item.through)keep.add(item.mail[0].source);
+    getStore(temp).journal=journal.flatMap(op=>{
+        if(op===end||op.at!==end.at||op.mark!==end.mark)return [op];
+        if(!item.through&&op.n===uid){
+            // A consumed response still suppresses duplicate notices and may
+            // acknowledge a different insertion in this very message.
+            if(op.kind==='response'){
+                const {letter,...receipt}=op;
+                return [receipt];
+            }
+            return [];
+        }
+        if(op.id!==id)return [op];
+        if(op.kind==='translation'&&!keep.has(op.uid))return [];
+        if(op.kind==='read'&&!item.through||op.kind==='scene'&&!keep.has(op.n)||op.kind==='forecast'||op.kind==='defer')return [];
+        return [op];
+    });
     return temp;
 }
 // The first element returned by /api/chats/get is the chat header. Stop reading

@@ -97,7 +97,7 @@ export function assemble(task,options,material,format){
 // Called only with the event contract enabled. The very first turn has no ledger yet.
 export function rpPrompt(view,prompts={}){
     const world=worldParts(view),{before,after}=compose(world?'main':'main_idle',{prompts,needs:world?.needs});
-    const headers='Regardless of narrative language, write SGK:MAIL titles in Korean (sender and document type only, e.g. 남방 방령의 상소) and all SGK:MAIL and SGK:CASE deadlines in Korean (e.g. 3월 15일). Keep the prescribed dash for unknown or unchanged deadlines. This does not change the narrative or BRIEF language.';
+    const headers='Use NEW in every SGK:MAIL, including reports. Write each title in Korean (sender and document type only, e.g. 남방 방령의 상소) and each deadline in Korean (e.g. 3월 15일) or - if unknown. This does not change the language of the narrative or BRIEF.';
     return ['[SAMGUK_ACTIVE] Royal Orders is enabled. Follow the active Stratagem Call contract only with a valid state block. Place control tags one per line in a separate HTML comment after prose and before choices, with the opening and closing delimiters on their own lines. Do not reveal unread correspondence in action choices.',headers,...before.map(p=>p.text),world?.material,...after.map(p=>p.text),world?.format].filter(Boolean).join('\n\n');
 }
 // What the settings screen shows for one function: every piece in order, when it goes in, and

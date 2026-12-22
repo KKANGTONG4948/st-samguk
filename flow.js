@@ -16,8 +16,7 @@ export function mailTitle(m){
 export const mailSeal=m=>m.royal?forms[m.order?.form]||'王命':seals[m.kind]||'議';
 export const formsFor=()=>['교지','공표문'];
 export function firstDecision(m){
-    const prior=m.kind==='보고문'&&m.prior?.form;
-    return {form:formsFor().includes(prior)?prior:'교지',type:category(m)};
+    return {form:'교지',type:category(m)};
 }
 const way=(from,to)=>(from||to?' · ':'')+[from||'보낸 이 미상',to].filter(Boolean).join(' → ');
 // Names of the records. They always say whether a paper came in or went out.
@@ -32,12 +31,8 @@ export function thread(a,m){
 }
 export function describe(a,m){
     const records=thread(a,m),tail=records.at(-1);
-    const newest=a.mail.at(-1)?.uid===m.uid;
     const order=tail?.order?tail:null,sent=!!order&&order.end<=a.through,awaiting=!!order&&!sent;
-    const locked=!!a.rpStarted||!newest||sent||a.world?.phase==='종결'||a.phase==='종결';
-    // Only the latest letter follows the live case. Earlier letters keep their original date.
-    const due=newest?a.due:m.due;
-    return {records,tail,newest,awaiting,sent,locked,due};
+    return {records,tail,order,sent,awaiting,locked:!!a.closed||sent,due:m.due||a.due};
 }
 export function suggestion(current,prior,draft){
     const base=prior?.value===current?prior.base:current;

@@ -217,7 +217,7 @@ button{padding:9px 12px}
 </head>
 <body>
 <header class="top"><div class="shell">
-<div class="brand"><span class="logo" aria-hidden="true"><span>三</span><span>國</span><span>時</span><span>代</span></span><h1>왕명</h1><span class="edition">경로 체험</span><span class="badge">v0.9.4</span></div>
+<div class="brand"><span class="logo" aria-hidden="true"><span>三</span><span>國</span><span>時</span><span>代</span></span><h1>왕명</h1><span class="edition">경로 체험</span><span class="badge">v0.9.9</span></div>
 <div class="tools" id="tools"></div></div></header>
 <div class="shell layout">
 <aside id="side" aria-label="체험할 경로"></aside>
@@ -227,7 +227,7 @@ button{padding:9px 12px}
 <div id="notice" role="status" aria-live="polite"></div>
 <script>
 'use strict';
-// 0.9.4 경로 체험용 예시. 네트워크, 계정, 브라우저 저장소를 사용하지 않는다.
+// 0.9.9 경로 체험용 예시. 네트워크, 계정, 브라우저 저장소를 사용하지 않는다.
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const paths={
@@ -301,15 +301,15 @@ function matter(i,body,country='백제'){
  return {i,royal,country,kind,ko:[title,ko,author],en:[en,enBody,enName],due,opened:royal,tr:null,exchanges:[],through:0,speech:'',selection:-1,plan:-1,form:'교지',decision:'',order:null};
 }
 function initial(){
- return {page:'chat',land:1,cases:[...originals.map((_,i)=>matter(i)),matter(4,'가을걷이 전까지 각 고을의 곡창을 살피라.')],id:0,arrival:true,origin:'box',draft:'',returnTo:'letter',guest:'ministers',tab:0,log:[],scores:{},
+ return {page:'chat',land:1,cases:originals.map((_,i)=>matter(i)),id:0,arrival:true,origin:'box',draft:'',returnTo:'letter',guest:'ministers',tab:0,log:[],scores:{},
   options:{gen:'영어',to:'한국어',when:'자동',mode:'번역문',rate:50,prompt:promptSample,profile:'예시 보조 모델',translator:'생성 연결 사용',chance:30,count:4,depth:0}};
 }
 let s=initial(),timer;
 const active=()=>s.cases[s.id];
 const isDone=m=>!!m.order?.result;
-const phase=m=>isDone(m)?'진행 중':m.order?'삽입 대기':m.through?'진행 중':'결정 대기';
+const phase=m=>!m.opened?'미개봉':isDone(m)?'삽입됨':m.order?'삽입 대기':m.through?'진행 중':'결정 대기';
 function label(m){
- if(m.royal)return m.ko[0];
+ if(m.royal||!m.opened)return m.ko[0];
  if(s.options.mode==='원문')return m.en[0];
  const title=(s.options.to==='한국어'&&m.tr?.[0])||m.ko[0];
  return s.options.mode==='원문과 번역문'&&m.en[0]!==title?m.en[0]+' · '+title:title;
@@ -353,23 +353,22 @@ function screen(title,seal,sub,html,tools='',exit='chat'){
 function chat(){
  const m=s.cases[0];
  return [`<article class="paper chat"><div class="scene"><div class="between"><div><div class="eyebrow">백제 · 사비성</div><h2>삼국시대</h2></div><div class="line">${btn('home','命','sigil','aria-label="命 조정 열기"')}<span class="pen" aria-hidden="true">${ico('pencil')}</span></div></div><p class="intro">사흘 만에 비가 그쳤다.<br>흙탕물 위로 부서진 널판이 흘러가고, 강 건너 장터에는 등불 하나 보이지 않았다.</p><div class="entry">오른쪽 위 命을 눌러 조정을 여세요.</div></div>
- ${s.arrival?`<div class="arrival"><div class="mailIcon">${ico('mail')}</div><div class="grow"><small>상소가 도착하였습니다.</small><h3>${esc(label(m))}</h3></div>${row(btn('alert','펼쳐보기 '+ico('right'),'main'),btn('later','미루기','plain'))}</div>`:
+ ${m.closed?'':s.arrival&&!m.opened?`<div class="arrival"><div class="mailIcon">${ico('mail')}</div><div class="grow"><small>상소가 도착하였습니다.</small><h3>${esc(label(m))}</h3></div>${row(btn('alert','펼쳐보기 '+ico('right'),'main'),btn('later','미루기','plain'))}</div>`:
  `<div class="arrival"><div class="grow"><b>${isDone(m)?'왕명을 주입 관리에 반영했습니다.':'서신함에 받은 상소가 있습니다.'}</b><p class="sub">${esc(label(m))}</p></div>${btn('home','命  조정 열기','main')}</div>`}
  </article>${btn('settings',ico('settings')+'확장 설정 열기','plain settingLink')}`,
- '왕명 0.9.8의 주요 경로를 설치와 API 연결 없이 체험할 수 있습니다. 발언과 번역은 미리 쓴 문장입니다. 입력한 내용은 이 페이지 안에서만 쓰며 새로고침하면 사라집니다.'];
+ '왕명 0.9.9의 주요 경로를 설치와 API 연결 없이 체험할 수 있습니다. 발언과 번역은 미리 쓴 문장입니다. 입력한 내용은 이 페이지 안에서만 쓰며 새로고침하면 사라집니다.'];
 }
 function home(){
- return [screen('조정','朝廷','삼국시대',layout('court',route('box','mail','서신함　書函','상소와 후속 보고 읽기'),route('motion','pencil','내정　內政','안건을 직접 쓰거나 기존 안건 열기'))+actions(back('chat','채팅으로'))),
+ return [screen('조정','朝廷','삼국시대',layout('court',route('box','mail','서신함　書函','상소와 후속 보고 읽기'),route('motion','pencil','내정　內政','안건 직접 작성'))+actions(back('chat','채팅으로'))),
  '최근 응답의 命에서 여는 화면입니다. 서신은 수신국의 조정에서 열리고 내정에서는 나라를 직접 고릅니다. 전쟁이나 외교도 내정에서 제안할 수 있습니다.'];
 }
 function inbox(){
- const letters=s.cases.map((m,i)=>m.royal?'':route('open:'+i,'letter',m.kind+'　'+label(m),[phase(m),m.due].join(' · '))).join('');
- return [screen('서신함','書','삼국시대',letters+actions(back('home'))),'서신을 누르면 본문이 열립니다. 삽입 대기 중인 서신은 작성한 문서로 바로 이어집니다. 직접 올린 안건은 命 → 내정 → 기존 안건에서 찾을 수 있습니다.'];
+ const letters=s.cases.map((m,i)=>m.royal||m.closed?'':route('open:'+i,'letter',m.kind+'　'+label(m),[phase(m),m.due].join(' · '))).join('')||note('받은 서신이 없습니다.');
+ return [screen('서신함','書','삼국시대',letters+actions(back('home'))),'미개봉 서신만 미룰 수 있습니다. 읽고 나가면 목록에서 빠집니다.'];
 }
 function motion(){
- const history=s.cases.map((m,i)=>m.royal?route('open:'+i,'letter',m.ko[0],m.country+" · "+phase(m)):'').reverse().join('');
  return [screen('내정','內政','조정',layout('flow',layout('demoLands',...lands.map((v,i)=>btn('land:'+i,['고구려','백제','신라','당','왜'][i],i===s.land?'main':'','aria-label="'+v+'" aria-pressed="'+(i===s.land)+'"'))),`<label>조정에 올릴 안건${area('motion','조정에 올릴 안건',s.draft,5,'내정·전쟁·외교 등 논의할 안건을 적어 주세요.',12000)}</label>`,
- layout('tools','<small>예문 넣기</small>',...['내정','전쟁','외교'].map((v,i)=>btn('fill:'+i,v,'text'))),fold('기존 안건',history))+actions(back('home'),btn('submit','명령 하달','main'))),
+ layout('tools','<small>예문 넣기</small>',...['내정','전쟁','외교'].map((v,i)=>btn('fill:'+i,v,'text'))))+actions(back('home'),btn('submit','명령 하달','main'))),
  '명령 하달로 안건을 올린 뒤 군의를 열어 보세요. 실제 사용 시 국가 정세와 책략 호출 규약, 최신 5국 상태창이 필요합니다. 창을 닫기 전에 미제출 초안을 복사해 두세요.'];
 }
 function writing(fields){
@@ -383,10 +382,6 @@ function letter(m){
   if(!tr||s.options.mode!=='번역문')parts.push(writing(m.en));
   if(tr&&s.options.mode!=='원문'&&(s.options.mode==='번역문'||m.tr.some((v,i)=>v!==m.en[i])))parts.push(writing(m.tr));
   parts.push(layout('tools',s.options.to==='사용 안 함'?'':btn('translate',tr?'재번역':'번역','text')+(tr?btn('edit','번역 수정','text'):''),btn('lang',ico('lang')+'언어·번역','plain')));
-  if(m.i>0){
-   parts.push(fold('앞서 내린 교지',layout('writing',esc(['','북쪽 성의 사정을 알아보라.','사신의 뜻을 살피라.','비축한 곡식을 살피라.'][m.i]))));
-
-  }
  }
  parts.push(layout('state',phase(m)+(m.due?' · '+m.due:'')));
  if(m.order)parts.push(btn('document','내린 문서 '+ico('right'),'text'));
@@ -395,7 +390,7 @@ function letter(m){
  const dest=m.royal?'returnMotion':s.origin==='alert'?'chat':'box';
  const pending=!isDone(m)&&m.exchanges.length>m.through;
  return [screen(m.kind,m.royal?'王命':m.i?'奏狀':'上疏',m.country+(m.royal?' · 내정':' · 서신함'),layout('flow',...parts)+actions(back(dest),!m.royal&&!m.read&&!m.exchanges.length&&!isDone(m)?btn('read','삽입','text'):pending?btn('part:'+m.exchanges.length,'삽입','text'):''),tools),
- isDone(m)?'이 현안의 집행은 끝났습니다. 내린 문서에서 확정된 수치를 다시 확인하거나, 서신함에서 다른 안건을 골라 보세요.':m.royal?'직접 올린 안건은 군의 안에서 책략을 엽니다. 왕의 발언을 적고 곧바로 집행할 수도 있습니다.':'군의에서 먼저 의견을 듣거나 책략을 바로 고르세요. 이 예시의 상소 제목은 Interpres가 옮긴 제목을 가정하며, 번역을 수정하면 서신함에도 반영됩니다.'];
+ m.royal?'직접 올린 안건은 군의 안에서 책략을 엽니다.':'군의에서 먼저 의견을 듣거나 책략을 바로 고르세요.'];
 }
 function edit(m){
  return [screen('번역 수정','譯','한국어',layout('flow',...m.tr.map((v,i)=>`<label>${['제목','본문','서명'][i]}<br><small>${esc(m.en[i])}</small>${area('tr'+i,'번역문',v,i===1?5:2,'',12000)}</label>`))+actions(back('letter','취소'),btn('saveTranslation','저장','main')),'','letter'),'저장한 번역은 이 예시의 화면에만 표시됩니다. 원문은 그대로 남습니다.'];
@@ -460,13 +455,13 @@ function forecast(m){
  return [screen(name,people?'民聲':'朝議',o.form,fold(o.form+' 보기',layout('writing',esc(o.body)))+crowd+layout('rightTools',o[s.guest]<2?btn('moreReact','더 듣기　&gt;','plain'):'<small>준비된 예시를 모두 들었습니다.</small>')+actions(back('document','문서로')),'','document'),'예상 반응은 결정을 돕기 위한 가정입니다. 실제 사건이나 본 RP 기록으로 들어가지 않습니다.'];
 }
 function result(m){
- return [screen('삽입 완료','命','채팅 · 예시 결과',layout('flow','<h3>'+esc(label(m))+'</h3>',note('주입 관리에 반영했습니다. 실제 확장에서는 이때 창이 닫힙니다.'),effect(m,m.order.plan,m.order.result),route('document','order','내린 문서',m.order.form+' · 삽입됨'),route('logs','settings','주입 관리','미결 현안과 반영 대기 중인 경과 확인'))+actions(back('chat','채팅으로'),btn('home','命  조정으로','main'))),'이 체험판에서만 결과가 유지됩니다. 실제 후속 보고는 본 RP가 이어지면서 서신함으로 들어옵니다.'];
+ return [screen('삽입 완료','命','채팅 · 예시 결과',layout('flow','<h3>'+esc(label(m))+'</h3>',note('주입 관리에 반영했습니다. 실제 확장에서는 이때 창이 닫힙니다.'),effect(m,m.order.plan,m.order.result),route('document','order','내린 문서',m.order.form+' · 삽입됨'),route('logs','settings','주입 관리','삽입한 경과 확인'))+actions(back('chat','채팅으로'),btn('home','命  조정으로','main'))),'이 체험판에서만 결과가 유지됩니다. 실제 후속 보고는 본 RP가 이어지면서 서신함으로 들어옵니다.'];
 }
 function logList(){
- const sections=['미결 현안','반영 대기 중인 경과','삭제한 기록'];
+ const sections=['삽입한 경과','삭제한 기록'];
  return sections.map((heading,k)=>{
   const rows=s.log.map((l,i)=>{
-   if(l.removed||(l.hidden?2:l.kind)!==k)return '';
+   if(l.removed||Number(!!l.hidden)!==k)return '';
    const controls=l.hidden?row(btn('restore:'+i,'복원'),btn('purge:'+i,'영구삭제')):btn('hide:'+i,'삭제','text');
    return fold('#'+(i+1)+' · '+l.title,layout('writing',esc(l.text))+controls);
   }).join('');
@@ -477,7 +472,7 @@ function settings(){
  const o=s.options;
  const fields=[
   ()=>layout('flow','<h3>보조 모델</h3>',select('profile','생성 연결 프로필',['예시 보조 모델','예시 보조 모델 2'],o.profile),btn('probe','연결 테스트'),select('translator','번역 연결 프로필',['생성 연결 사용','예시 번역 모델'],o.translator),note('체험판의 연결 테스트는 예시 응답만 보여 줍니다. 실제 확장에서는 프로필을 지정해야 하며, 테스트와 생성에 비용이 들 수 있습니다.')),
-  ()=>layout('flow','<h3>본 RP 주입</h3>',logList(),note('미결 현안과 경과를 따로 삭제하고 복원해 보세요. 영구삭제해도 원래 서신은 서신함에 남습니다.')),
+  ()=>layout('flow','<h3>본 RP 주입</h3>',logList(),note('삭제한 경과는 영구삭제 전까지 복원할 수 있습니다.')),
   ()=>layout('flow','<h3>프롬프트 편집</h3>',`<label>상소 · 체험용 문안${area('prompt','상소 프롬프트',o.prompt,4,'',12000)}</label>`,btn('defaultPrompt','기본값으로'),fold('기능별 조합',note('서신 펼치기　공통 규칙과 상소 문안<br>군의　공통 규칙과 군의 발언 문안')),fold('보낸 요청',note('체험판은 요청을 보내지 않습니다. 실제 확장에서는 보조 모델로 보낸 내용을 이곳에서 확인합니다.'))),
   ()=>layout('flow','<h3>언어·번역</h3>',layout('pair',select('gen','생성 언어',['영어','한국어'],o.gen),select('to','번역 언어',['한국어','사용 안 함'],o.to),select('when','번역 시점',['자동','수동'],o.when),select('mode','표시 방식',['번역문','원문과 번역문','원문'],o.mode)),note('서신 예시에는 영어 원문과 한국어 번역을 준비했습니다. 생성 언어는 처음 펼치는 서신에, 표시 방식은 이미 펼친 서신에도 적용됩니다. 군의와 문서 예시는 한국어로 표시됩니다.')),
   ()=>layout('flow','<h3>생성 설정</h3>',layout('pair',...[
@@ -517,7 +512,6 @@ function render(page=s.page,focus='',keep=false){
 }
 function init(){
  $('tools').innerHTML=btn('nav',ico('menu')+'전체 경로','plain mobile')+btn('reset',ico('reset')+'<span class="resetname">처음부터</span>','plain','aria-label="처음부터 다시 체험" title="처음부터 다시 체험"');
- s.log=s.cases.slice(0,4).map((m,i)=>({kind:0,id:i,title:m.ko[0],text:m.ko[1]}));
 }
 function unfold(m){
  if(!m.opened){
@@ -527,26 +521,24 @@ function unfold(m){
  }
 }
 function begin(id,origin){
- s.id=id;s.origin=origin;s.arrival=false;
+ s.id=id;s.origin=origin;if(!id)s.arrival=false;
  const m=active();
  if(m.order&&!isDone(m))return render('document');
  unfold(m);
  render('letter');
 }
 function insert(m,through,final){
- if(isDone(m)||(!final&&through<=m.through))return;
+ if(isDone(m)||(!final&&through<=m.through&&m.read))return;
  const text=m.exchanges.slice(m.through,through).flat().map(([n,t])=>n+'  '+t);
- if(!m.royal&&!m.read){text.unshift(m.ko[1]);m.read=true}
+ if(!m.read){text.unshift(m.ko[1]);m.read=true}
  m.through=through;
  if(final){
   const o=m.order;
   o.result=change(m,o.plan,true);
   text.push(o.form+'　'+o.body,o.result);
  }
- const current=s.log.find(l=>l.kind===0&&l.id===s.id);
- if(current)current.text=final?m.order.decision:'군의 진행 중';
- else s.log.push({kind:0,id:s.id,title:m.ko[0],text:m.ko[1]});
- s.log.push({kind:1,title:m.ko[0],text:text.join('\n')});
+ if(final)m.closed=true;
+ if(text.length)s.log.push({title:m.ko[0],text:text.join('\n')});
 }
 function choose(m,k){
  m.via=s.returnTo;m.plan=k;m.decision=k<0?m.speech.trim():planAction(m,k);
@@ -568,11 +560,10 @@ function saveOptions(){
 function jump(page){
  if(paused){s=paused;paused=null}
  if(['chat','home','box','motion'].includes(page)){
-  if(page!=='chat')s.arrival=false;
   return render(page,page==='motion'?'motion':'');
  }
  if(page==='settings')return setTab(0,'chat');
- if(page==='letter'&&!s.cases[0].order)return begin(0,'box');
+ if(page==='letter'&&!s.cases[0].order&&!s.cases[0].closed)return begin(0,'box');
  paused=s;s=initial();s.options={...paused.options};init();
  const m=active();s.arrival=false;unfold(m);
  if(page!=='letter')addExchange(m);
@@ -591,7 +582,22 @@ function dispatch(cmd){
  const [key,arg]=cmd.split(':'),i=Number(arg),m=active();
  if($('pop').open)$('pop').close();
  clearTimeout(timer);$('notice').textContent='';
+ const leaving=['chat','home','box','returnMotion','jump','resume'].includes(key);
+ if(leaving&&m.opened&&!m.closed&&['letter','meeting','plans','review','decide','document','forecast','edit','settings'].includes(s.page)){
+  if(!m.read||m.through<m.exchanges.length||m.order){
+   s.exit=cmd;
+   const message=m.order?'작성한 '+m.order.form+'까지 본 RP에 삽입하시겠습니까?':'지금까지의 기록을 본 RP에 삽입하시겠습니까?';
+   return popup('<h3 id="popTitle">'+esc(message)+'</h3>'+note('아니오를 선택하면 삽입하지 않은 기록은 사라집니다.')+actions(btn('leaveNo','아니오'),btn('leaveYes','네','main')));
+  }
+  m.closed=true;
+ }
  switch(key){
+ case 'leaveNo':case 'leaveYes':{
+  const target=s.exit;
+  if(key==='leaveYes')insert(m,m.exchanges.length,!!m.order);
+  m.closed=true;m.exchanges=[];m.order=null;
+  return dispatch(target);
+ }
  case 'nav':return popup(navHtml(true));
  case 'dismiss':return;
  case 'reset':return confirmAction('입력과 기록을 지우고 처음부터 체험할까요?','restart','처음부터');
@@ -600,13 +606,13 @@ function dispatch(cmd){
  case 'jump':return jump(arg);
  case 'alert':return begin(0,'alert');
  case 'later':s.arrival=false;render('chat');return toast('命 → 서신함에서 다시 볼 수 있습니다.');
- case 'home':s.arrival=false;return render('home');
+ case 'home':return render('home');
  case 'chat':case 'box':case 'letter':case 'review':case 'edit':case 'document':case 'result':return render(key);
  case 'meeting':return render('meeting');
  case 'motion':return render('motion','motion');
  case 'returnMotion':return render('motion');
  case 'open':return begin(i,s.cases[i].royal?'motion':'box');
- case 'read':if(!m.royal&&!m.read){m.read=true;s.log.push({kind:1,title:m.ko[0],text:m.ko[1]})}return render('letter','',true);
+ case 'read':if(!m.royal&&!m.read){m.read=true;s.log.push({title:m.ko[0],text:m.ko[1]})}return render('letter','',true);
  case 'land':s.land=i;return render('motion','',true);
  case 'fill':s.draft=samples[i];$('motion').value=s.draft;$('motion').focus();return;
  case 'submit':{
@@ -647,7 +653,7 @@ function dispatch(cmd){
   if(!m.decision){$('decision').focus();return toast('결정할 내용을 입력하세요.')}
   draftOrder(m);return render('document');
  }
- case 'reconsider':m.plan=m.order.plan;m.form=m.order.form==='응수타진'?'교지':m.order.form;m.decision=m.order.decision;return render('decide');
+ case 'reconsider':m.plan=m.order.plan;m.form=m.order.form==='응수타진'?'교지':m.order.form;m.decision=m.order.decision;m.order=null;return render('decide');
  case 'react':s.guest=arg;return render('forecast');
  case 'moreReact':m.order[s.guest]=2;return render('forecast','',true);
  case 'insert':insert(m,m.exchanges.length,true);return render('result');
@@ -679,10 +685,9 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&s.page!=='chat')$('view').querySelector('.band button.icon')?.click();
 });
 function start(){
- if(paused){s=paused;paused=null}
  const dest=location.hash.slice(1);
- if(nav.some(([, ...list])=>list.some(([id])=>id===dest)))jump(dest);
- else render('chat');
+ if(nav.some(([, ...list])=>list.some(([id])=>id===dest)))dispatch('jump:'+dest);
+ else dispatch('chat');
 }
 init();
 start();

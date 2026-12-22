@@ -8,7 +8,7 @@ const tag=prefix+'(?:'+event+gap+'|'+directive+')'+String.raw`(?:[\]］】]|(?=\
 const start='(?:<!--|&lt;!--)',end='(?:-->|--&gt;)';
 const whole=start+'\\s*'+tag+'(?:\\s*'+tag+')*\\s*'+end;
 const one='(?:'+start+gap+')?'+tag+'(?:'+gap+tag+')*(?:'+gap+end+')?';
-export const displayControls=new RegExp('^'+gap+'(?:'+whole+'|'+one+')'+gap+'(?:\\r\\n?|\\n|$)','gim');
+export const displayControls=new RegExp('^'+gap+'(?:'+whole+'|'+one+')'+gap+'(?:\\r\\n?|\\n|$|(?=<choices>))','gim');
 const begins=new RegExp(prefix+'(?:SGK|EVENT|이벤트)'+gap+'[:：]','i');
 const protectedElements='iframe,textarea,script,style,button,input,select,svg,.sgc-note,[contenteditable="true"]';
 const block='br,p,div,section,article,li,pre,blockquote,hr,h1,h2,h3,h4,h5,h6';

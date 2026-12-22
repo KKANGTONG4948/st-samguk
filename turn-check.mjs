@@ -39,7 +39,7 @@ const stage=(start,end)=>{
 };
 const signal=n=>'[SGK:SEEN|1|'+n+']';
 const topic='[EVENT:DOMESTIC]\n[SGK:MAIL|NEW|高句麗|상소|호시|1월 28일]\n[SGK:BRIEF|방령|호시|부역|춘궁|책성|감면]';
-const report=topic.replace('NEW','1').replace('상소','보고문');
+const report=topic.replace('상소','보고문');
 turn('상소가 도착했다.\n'+topic);
 append(c,{kind:'read',id:1,uid:1,data:{body:'고유 상소 원문',author:'방령'}});
 const scene=(task,beats,extra={})=>append(c,{kind:'scene',id:1,mailUid:1,country:'고구려',name:task,task,beats,...extra});
@@ -48,41 +48,36 @@ scene('debate',['신하 6','신하 7','신하 8','신하 9']);
 const edict=scene('edict',['교지 원본'],{order:{form:'교지',decision:'감찰관을 파견하라'}});
 const power=settle({kind:'강수',gain:'행정력',loss:'정치적 결속',title:'공동 조사'},'고구려',standing(c).scores.고구려);
 await commit(c,prepareInsert(c,1,edict.n,replay(c).version,power).temp);
-// Long English summaries must not leave an acknowledged edict stuck in deliberation.
+// Old summary and ownership controls have no effects. Only SEEN advances the queue.
 {
     const b=structuredClone({chat:c.chat,chatMetadata:c.chatMetadata,extensionSettings:{}});
-    const samples=[[2,165],[7,317],[11,346],[14,333]];
-    for(const [seq,len] of samples){
-        const phase=seq===14?'결과 대기':'진행 중';
-        const summary=('Council record '+seq+' ').padEnd(len,'x');
-        const marker='[SGK:CASE|1|'+phase+'|-|'+summary+']';
+    for(const seq of [2,7,11,14]){
+        const summary=('Council record '+seq+' ').padEnd(340,'x');
+        const marker='[SGK:CASE|1|진행 중|-|'+summary+']\n[SGK:RP|1]\n[SGK:READ|1]';
         const v=replay(b);
+        assert.equal(parseSignals(marker,v).acks.length,0);
+        for(const invalid of [signal(seq)+'\n'+signal(seq),signal(seq)+'\n'+signal(99),
+            signal(seq)+'\n문장',signal(seq).replace('|1|','|0|'),signal(seq).replace('|1|','|2|')]){
+            assert.equal(parseSignals(invalid,v).acks.length,0);
+        }
         const mes=state()+'\nCouncil\n<!--\n'+signal(seq)+'\n'+marker+'\n-->\n<choices>\n[Observe] Wait\n</choices>';
         b.chat.push({mes,send_date:seq});
         const op=receive(b,b.chat.length-1,v);
         assert.equal(op.acks.length,1);
-        assert.equal(op.updates[0].summary,summary);
-        assert.equal(replay(b).cases.get(1).world.phase,phase);
-        if(len>180)op.updates=[]; // prior journal with SEEN but no CASE
-        const before=JSON.stringify(b),view=replay(b),world=view.cases.get(1).world;
-        assert.equal(world.summary,summary);assert.equal(world.phase,phase);
-        assert.equal(world.due,'1월 28일');
+        assert.equal(op.updates,undefined);
+        const before=JSON.stringify(b),view=replay(b),item=view.cases.get(1);
+        assert.equal(item.world,undefined);
+        assert.equal(item.due,'1월 28일');
+        assert.equal(view.letters.length,0);
+        assert.doesNotMatch(rpPrompt(view),/Council record |SGK:(CASE|READ|RP)\|/);
         assert.equal(JSON.stringify(b),before);
     }
     assert.equal(replay(b).pending.length,0);
     b.chat.at(-1).swipe_id=1;
-    assert.equal(replay(b).cases.get(1).world.phase,'진행 중');
     assert.equal(replay(b).pending[0].steps[0].seq,12);
     b.chat.at(-1).swipe_id=0;
-    assert.equal(replay(b).cases.get(1).world.phase,'결과 대기');
-    const patch=(s,phase='결과 대기',due='-')=>parseSignals('[SGK:CASE|1|'+phase+'|'+due+'|'+s+']',replay(c)).updates;
-    assert.equal(patch('a'.repeat(600)).length,1);
-    for(const bad of ['a'.repeat(601),'a'.repeat(300)+'|other','<bad>','[bad]','{bad}','']){
-        assert.equal(patch(bad).length,0);
-    }
-    assert.equal(patch('valid','invalid').length,0);
-    assert.equal(patch('valid','진행 중','a'.repeat(181)).length,0);
-    console.log('PASS English CASE updates, existing receipts, unchanged journal and swipe isolation');
+    assert.equal(replay(b).pending.length,0);
+    console.log('PASS SEEN independent of obsolete controls, duplicate rejection, unchanged journal and swipe isolation');
 }
 // Reproduce status-less council replies after a correct first receipt.
 {
@@ -99,13 +94,16 @@ await commit(c,prepareInsert(c,1,edict.n,replay(c).version,power).temp);
     assert.equal(send(b,missing(14)),undefined);
     assert.equal(replay(b).pending[0].steps.length,12);
     assert.equal(replay(b).executions[0].reflected,false);
-    assert.match(rpPrompt(replay(b)),/Status recovery for case 1[\s\S]+#1\.14/);
+    assert.match(rpPrompt(replay(b)),/For record 1, verify[\s\S]+#1\.14/);
     assert.match(rpPrompt(replay(b)),/empty player turn/);
     assert.equal(replay(b).header,state());
     const lang=branch();
     const sgview='<sgview>\n◇삼국\n◇정관 14년\n◇640년\n◇신분: 군주\n◇국가: 고구려 / 백제 / 신라 / 당 / 왜\n◇위치: 고구려 → 평양 → 편전\n◇통치 / 내정 / 군사 / 외교\n</sgview>';
     send(lang,state('17,19')+'\n'+sgview+'\n임의 본문\n'+signal(2));
     assert.equal(replay(lang).header,state('17,19')+'\n'+sgview);
+    const titled=branch();
+    send(titled,'제 1장 수레\n<!--\n'+state('17,19')+'\n-->\n'+sgview+'\n본문\n'+signal(2));
+    assert.equal(replay(titled).header,state('17,19')+'\n'+sgview);
     assert.equal(replay(lang,lang.chat.length-1).header,state());
     assert.doesNotMatch(rpPrompt(replay(lang)),/임의 본문/);
     assert.match(rpPrompt(replay(lang)),/◇신분: 군주/);
@@ -135,12 +133,13 @@ assert.doesNotMatch(prompt(),/왕이 결정하고/);
 assert.equal(executedElsewhere(initial,2).length,0);
 stage(1,2);
 for(const n of [0,3,7,11,14,15])assert.equal(parseSignals(signal(n),initial).acks.length,0);
-assert.equal(parseSignals(report,initial).letter,undefined);
+assert.equal(parseSignals(report,initial).letter.kind,'보고문');
+assert.equal(parseSignals(report.replace('NEW','1'),initial).letter,undefined);
 turn('봉함 유지\n[SGK:CASE|1|결정 대기|-|1월 12일에는 열지 않는다]');
-assert.match(prompt(),/1월 12일에는 열지 않는다/);
+assert.doesNotMatch(prompt(),/1월 12일에는 열지 않는다/);
 assert.equal(turn('다른 안건을 확인했다.'),undefined);
 stage(1,2);
-console.log('PASS unopened, explicit hold, no forced state edit, no future receipt');
+console.log('PASS obsolete hold ignored, no forced state edit, no future receipt');
 turn('봉함을 열었다.\n[SGK:READ|1]\n'+signal(1));stage(2,2);
 turn('왕이 물었다.\n'+signal(2));stage(3,7);
 turn('두 신하의 대답.\n'+signal(4));stage(5,7);
@@ -155,9 +154,9 @@ assert(stageInjection(c,'hide',hold));
 assert.doesNotMatch(prompt(),/samguk_turn|감찰관을 파견하라|공동 조사|교지 원본|왕이 결정하고|행정력 \+2/);
 const item=replay(c).cases.get(1),book=recordOf(item,item.mail[0]);
 assert.match(book,/신하 9/);assert.doesNotMatch(book,/감찰관을 파견하라|공동 조사|교지 원본/);
-assert.equal(parseSignals(report,replay(c)).letter,undefined);
+assert.equal(parseSignals(report,replay(c)).letter.kind,'보고문');
 const trash=[...replay(c).trash.values()][0];assert(stageInjection(c,'restore',trash));stage(12,14);
-console.log('PASS remove and restore, earlier debate retained, no orphaned effect or early report');
+console.log('PASS remove and restore, earlier debate retained, no orphaned effect and independent report');
 turn('교지를 초안으로 보관했다.\n'+signal(13),'17,19');stage(14,14);
 assert.equal(extract(prompt()),original);
 assert.match(prompt(),/교지 원본/);
@@ -165,7 +164,7 @@ assert.equal(executedElsewhere(replay(c),2).length,0);
 turn('교지를 선포했다.\n[SGK:CASE|1|결과 대기|-|현지 조사 중]\n'+signal(14),'16,21');
 assert.equal(replay(c).pending.length,0);
 assert.doesNotMatch(prompt(),/samguk_events|samguk_turn|감찰관을 파견하라|교지 원본|공동 조사|행정력 \+2/);
-assert.match(prompt(),/현지 조사 중/);
+assert.doesNotMatch(prompt(),/현지 조사 중/);
 assert.equal(executedElsewhere(replay(c),2).length,1);
 assert.equal(parseSignals(signal(14),replay(c)).acks.length,0);
 assert.equal(parseSignals(report,replay(c)).letter.kind,'보고문');

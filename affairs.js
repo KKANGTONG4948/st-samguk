@@ -56,8 +56,8 @@ function controlZone(text){
     const get=(i,name)=>lines[i]?.startsWith('[SGK:'+name+'|')?lines[i].slice(name.length+6,-1).split('|').map(s=>s.trim()):[];
     const mail=get(1,'MAIL'),fields=get(2,'BRIEF');
     const [id,key,kind,title,due]=mail;
-    const valid=lines.length===3&&event&&mail.length===5&&/^(NEW|[1-9]\d{0,12})$/.test(id)&&
-        countryKeys.includes(key)&&['상소','보고문'].includes(kind)&&!(id==='NEW'&&kind==='보고문')&&
+    const valid=lines.length===3&&event&&mail.length===5&&id==='NEW'&&
+        countryKeys.includes(key)&&['상소','보고문'].includes(kind)&&
         safeField(title)&&safeField(due)&&fields.length===6&&fields.every(v=>safeField(v,600))&&fields[1]!=='-';
     const [author,circumstances,position,grounds,interests,request]=fields;
     return {tail,body:body.join('\n').trim(),has:!!lines.length,pair:valid?{

@@ -53,15 +53,31 @@ async function lore(c,end,topic,fields){
     const active=new Map(),done=c.eventTypes?.WORLDINFO_SCAN_DONE;
     const note=data=>{for(const e of data?.activated?.entries?.values?.()||[])active.set(e.world+'.'+e.uid,e)};
     if(done)c.eventSource.on(done,note);
-    // Even a dry run writes entries around the author's note, and fails when no note is set yet
-    // after a chat change. Lend it a copy and put the real one back.
-    const prompts=c.extensionPrompts||{},slot='2_floating_prompt',real=prompts[slot];
-    prompts[slot]={position:-1,depth:0,scan:false,role:0,...real,value:''};
     let found;
     try{
-        const scanOnce=()=>c.getWorldInfoPrompt(scan,10_000_000,true,{
+        const run=()=>c.getWorldInfoPrompt(scan,10_000_000,true,{
             personaDescription:fields.persona||'',characterDescription:fields.description||'',characterPersonality:fields.personality||'',
             characterDepthPrompt:fields.charDepthPrompt||'',scenario:fields.scenario||'',creatorNotes:fields.creatorNotes||'',trigger:'normal'});
+        // Some ST versions try to read an absent author's note during a dry scan.
+        // Only retry that failure. Never replace an existing or newly written note.
+        const chat=c.getCurrentChatId?.(),prompts=c.extensionPrompts,slot='2_floating_prompt';
+        async function scanOnce(){
+            const missing=prompts&&!(slot in prompts);
+            try{return await run()}
+            catch(error){
+                if(!missing||error?.name!=='TypeError'||!/\bvalue\b/i.test(error.message)
+                    ||c.getCurrentChatId?.()!==chat||c.extensionPrompts!==prompts||slot in prompts||!Object.isExtensible(prompts))throw error;
+                const initial={position:-1,depth:0,scan:false,role:0,value:''};
+                const stub={...initial};
+                prompts[slot]=stub;
+                active.clear();
+                try{return await run()}
+                finally{
+                    if(prompts[slot]===stub&&Object.keys(stub).length===Object.keys(initial).length
+                        &&Object.keys(initial).every(k=>stub[k]===initial[k]))delete prompts[slot];
+                }
+            }
+        }
         found=await scanOnce();
         // Keyword sheets for the active national roster must take part in the same dry scan.
         const names=rosterFrom(active.values()).filter(p=>topic.includes(p.country)).flatMap(p=>p.names);
@@ -71,7 +87,6 @@ async function lore(c,end,topic,fields){
         }
     }
     finally{
-        if(real)prompts[slot]=real;else delete prompts[slot];
         if(done)c.eventSource.removeListener(done,note);
     }
     return {sheets:sheetsFrom(active.values()),roster:rosterFrom(active.values()),text:unique([found.worldInfoBefore,found.worldInfoAfter,...(found.worldInfoExamples||[]).map(e=>e.content),

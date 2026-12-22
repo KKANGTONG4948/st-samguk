@@ -46,10 +46,11 @@ const example=controlZone(contract.match(/<!--\n\[EVENT:[\s\S]*?\n-->/)[0].repla
 assert.equal(example.title,'남방 방령의 상소');
 assert.equal(example.due,'3월 15일');
 assert.equal(example.brief.author,'Southern District Governor');
-assert.match(contract,/MAIL and CASE deadline in Korean/);
+assert.match(contract,/MAIL deadline in Korean/);
+assert.doesNotMatch(contract,/SGK:(?:CASE|RP|READ)\b/);
 const idle=rpPrompt(replay({chat:[],chatMetadata:{},extensionSettings:{}}));
-assert.match(idle,/SGK:MAIL titles in Korean/);
-assert.match(idle,/SGK:CASE deadlines in Korean/);
+assert.match(idle,/SGK:MAIL.+each title in Korean/);
+assert.match(idle,/each deadline in Korean/);
 console.log('PASS Korean title and deadlines, fresh QR and first-turn activation');
 const items={items:[{id:null,text:'wrong'},{id:1,text:'성주'},{id:'',text:'wrong'},{id:9,text:'wrong'}]};
 assert.deepEqual(parseItems(JSON.stringify(items),['issuer','recipient'],sourceFields('edict',doc)),{recipient:'성주'});

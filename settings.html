@@ -22,18 +22,18 @@
 <div class="sgk-bar"><h2>보조 모델</h2><button class="sgk-help" aria-expanded="false" aria-label="보조 모델 도움말"></button></div>
 <p hidden class="sgk-tip">왕명은 국가·책략 규약과 최신 5국 상태창이 필요합니다. QR에서 바꿀 수 있어요. 생성 프로필에는 봇카드·페르소나·활성 월드 인포·요약 확장의 요약·숨기지 않은 본 RP 채팅 전체·같은 현안의 기록과 이 확장의 프롬프트를 보냅니다. 본 RP 프리셋의 지시문은 보내지 않아요. 서신은 도착한 때까지의 내용만 보고 씁니다. 채팅을 임의로 자르지 않으니 길이가 모델의 한도를 넘으면 오류가 날 수 있어요. 번역 프로필을 따로 고르면 번역할 글만 그 연결로 보냅니다.</p>
 <label>생성 연결 프로필<select class="text_pole" id="sgk-profile"><option value="">보조 프로필 선택</option></select></label>
-<div class="sg-probe"><span role="status" aria-live="polite" id="sgk-test-result"></span><button type="button" class="menu_button" id="sgk-test" disabled title="보조 프로필에 짧은 요청을 한 번 보냅니다.">연결 테스트</button></div>
+<div class="sg-probe"><span role="status" aria-live="polite" id="sgk-test-result"></span><button type="button" class="menu_button" id="sgk-test" disabled title="보조 프로필에 짧은 시험 요청을 보냅니다.">연결 테스트</button></div>
 <label>번역 연결 프로필<select class="text_pole" id="sgk-tr-profile"></select></label>
 <small id="sgk-tr-off">번역이 꺼져 있습니다. 언어·번역에서 번역 언어를 고르면 사용합니다.</small>
 <div id="sgk-tr-own" hidden>
 <label>번역 모델<input id="sgk-model" class="text_pole" placeholder="선택한 프로필 기본 모델" maxlength="180"></label>
-<div class="sg-probe"><span role="status" aria-live="polite" id="sgk-tr-result"></span><button type="button" class="menu_button" id="sgk-tr-test" title="번역 프로필에 짧은 요청을 한 번 보냅니다.">연결 테스트</button></div>
+<div class="sg-probe"><span role="status" aria-live="polite" id="sgk-tr-result"></span><button type="button" class="menu_button" id="sgk-tr-test" title="번역 프로필에 짧은 시험 요청을 보냅니다.">연결 테스트</button></div>
 </div>
 <div class="sgk-actions"><button type="button" class="menu_button">저장</button><span role="status" class="sgk-note">저장됨</span></div>
 </section>
 <section hidden role="tabpanel" class="sgk-panel" id="sgk-injections" aria-labelledby="sgk-injection-tab">
 <div class="sgk-bar"><h2>본 RP 주입</h2><button type="button" class="sgk-help" aria-expanded="false" aria-label="주입 관리 도움말"></button><span class="sg-total" role="status">0건</span></div>
-<p hidden class="sgk-tip">매 턴 전달하는 미결 현안과 반영 대기 중인 경과는 따로 삭제할 수 있어요. 영구삭제 전까지 복원할 수 있어요. 영구삭제해도 서신 원문과 채팅은 남아요.</p>
+<p hidden class="sgk-tip">반영 대기 중인 경과를 삭제하거나 복원할 수 있어요. 영구삭제해도 서신 원문과 채팅은 남아요.</p>
 <div class="sg-list"></div>
 </section>
 <section hidden role="tabpanel" class="sgk-panel" id="sgk-p1" aria-labelledby="sgk-t1">
@@ -66,7 +66,6 @@
 <label>번역 시점<select id="sgk-when" class="text_pole"><option value="auto">자동</option><option value="manual">수동</option></select></label>
 <label>표시 방식<select id="sgk-display" class="text_pole"><option value="replace">번역문</option><option value="both">원문과 번역문</option><option value="source">원문</option></select></label>
 </div>
-<small id="sgk-cost"></small>
 </div>
 <div class="sgk-actions"><button type="button" class="menu_button">저장</button><span role="status" class="sgk-note">저장됨</span></div>
 </section>

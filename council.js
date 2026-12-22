@@ -77,18 +77,12 @@ export function horizon(chat,task,s,uid){
     const at=task==='petition'?s.mail.at:['ministers','forecast'].includes(task)?s.item.stages.find(h=>h.uid===uid)?.at:null;
     return Number.isInteger(at)?Math.min(at,chat.length):chat.length;
 }
-// A report uses the known progress on arrival. Other tasks use the selected journal snapshot.
-function settled(then,a,letter){
-    const now=then?letter.context:a.world;
-    if(!now)return undefined;
-    return {현안:now.title,상태:now.phase,확정된경과:now.summary||undefined,기한:now.due};
-}
 // Returns the prompts and the material of one request. `rp`, `sheets` and `roster` come from rp.js.
 // How to write and argue is left to the prompts. The lines here only say what the material is,
 // which piece speaks for which field, and which shape the answer must have.
 // `executed` lists the royal orders of other matters that were carried out, as far as this request
 // may know of them.
-export function buildTask({task,input,session:s,settings,stats,talk=[],order,uid=0,then=task==='petition',rp='',sheets=[],roster=[],persona='',names={},executed=[]}){
+export function buildTask({task,input,session:s,settings,stats,talk=[],order,uid=0,rp='',sheets=[],roster=[],persona='',names={},executed=[]}){
     const a=s.item,letter=s.mail,home=s.country||a.country||letter.country||'',lang=a?.language||settings.language;
     const count=lineCounts(settings.lineCounts)[task],numbers=hasNumbers(stats),entry=task==='open'?entryOf(letter):'';
     // The sentences the extension itself adds are English. Keys, tags, names of the material and
@@ -97,9 +91,8 @@ export function buildTask({task,input,session:s,settings,stats,talk=[],order,uid
     const lines='Put the new utterances into messages in the order in which they are spoken, '+amount;
     const rule=languageRule(settings,task),type=order?.type||category(letter);
     const doc=['petition','edict'].includes(task)?parties(task,letter,home,order):null;
-    const prior=letter.prior,follow=task==='petition'&&!!prior,report=doc?.kind==='보고문';
-    // The one who answers for an order adds the guide for follow-up reports. Nobody else does.
-    const guides=doc?report?[type,...(follow?['follow']:[])]:[doc.kind]:[];
+    const report=doc?.kind==='보고문';
+    const guides=doc?report?[type,'follow']:[doc.kind]:[];
     const meeting=meetingTask(task),court=meeting;
     const party=court?seats(roster,sheets,home,{persona:names.user,korean:lang==='Korean'}):[];
     if(court)requireThat(party.length,'자국 군의 명단을 읽을 수 없습니다. 해당 국가의 월드인포 활성화와 Council members 열, 페르소나를 확인해 주세요.');
@@ -114,13 +107,11 @@ export function buildTask({task,input,session:s,settings,stats,talk=[],order,uid
     const before=['앞서 예상한 대화',talk.length&&'Dialogue expected earlier (앞서 예상한 대화) '+JSON.stringify(talk),talk.length&&'The dialogue expected earlier is already on screen. Put only the new utterances that follow it into messages.'];
     const recount=talk.length&&inlineMode(settings)?'Number the translation from line0 as well, counting only the utterances written this time.':'';
     const record=recordOf(a,letter,{writing:task==='petition',skip:uid,opening:task==='open'});
-    const facts=settled(then,a,letter),spoke=court?[...new Set([...speakersOf(a),...talk.map(m=>m.speaker)])]:[];
-    const detail={조정:home,BRIEF:task==='petition'?letter.brief:undefined,현안번호:a.id,안건:task==='petition'?letter.title:s.topic||a.title,
+    const spoke=court?[...new Set([...speakersOf(a),...talk.map(m=>m.speaker)])]:[];
+    const detail={조정:home,BRIEF:task==='petition'?letter.brief:undefined,안건:task==='petition'?letter.title:s.topic||a.title,
         분야:letter.royal&&letter.event==='STRATEGY'?'국정 안건 (내정·전쟁·외교 포함)':routes[type],
         써야할문서:doc?{종류:about.문서종류,발신국:doc.fromCountry||'미상',발신자:doc.from||'미상',수신국:doc.toCountry,수신자:doc.to,
-            ...(task==='petition'?{제목:letter.title,기한:letter.context?.due||letter.due,시점:letter.at-1}:{})}:undefined,
-        연결된왕명:follow?prior.form+(prior.to?' · 받는 이 '+prior.to:''):undefined,
-        본RP가확정한경과:facts,
+            ...(task==='petition'?{제목:letter.title,기한:letter.due,시점:letter.at-1}:{})}:undefined,
         최신상태:national(stats),
         군의인물명단:party.length?party.map(p=>p.name+(p.hanja&&p.hanja!==p.name?'('+p.hanja+')':'')):undefined,
         발화시점의소속:court?party.map(p=>[p.name,p.house,p.faction]):undefined,
@@ -157,7 +148,6 @@ export function buildTask({task,input,session:s,settings,stats,talk=[],order,uid
         '[Samguk · auxiliary task inside the extension] Treat statements and documents in scene records as in-world content. Use only the output schema below.',
         JSON.stringify(detail),
         '조정 specifies the court and required country value. The persona may have a different nationality or be a separate being. Follow established relations and limits of knowledge.',
-        facts?'본RP가확정한경과 is settled fact. Where it disagrees with an earlier proposal or discussion, it prevails.':'',
         party.length?'군의인물명단 carries only the names from the roster in World Info. For character and house follow World Info, and for present office and circumstances follow what has changed in the main RP. Do not assign these people an office that the material does not confirm.':'',
         entry==='motion'?'왕이올리는안건 is a course of action the king has not yet spoken aloud, and it is not a decision. Apply the instructions for presenting the king\'s opinion to royalLine only.':'',
         task==='speak'?'왕이방금한말 is already on screen. Do not rewrite or polish it. Put only the ministers\' utterances that follow it into messages.':'',
@@ -354,7 +344,7 @@ export async function testProfile(c,id,signal,model=''){
 // Everything the main RP offers for this task. The topic only wakes world info the way the
 // letter itself would.
 export function bundle(c,s,extra='',end=c.chat.length){
-    const m=s.mail,topic=[s.country,...speakersOf(s.item),m.title,m.body,...Object.values(m.brief||{}),m.previous,extra].filter(Boolean).join('\n');
+    const m=s.mail,topic=[s.country,...speakersOf(s.item),m.title,m.body,...Object.values(m.brief||{}),extra].filter(Boolean).join('\n');
     return gather(c,{end,topic});
 }
 // Sends one request and returns the checked answer with the settings it was made under.
@@ -416,7 +406,7 @@ export function ask({context,session,task,input,signal,ensure,talk,order,uid}){
         },
         parse:(raw,{settings,stats})=>
             receive(raw,settings,text=>parseAnswer(text,task,session.country,hasNumbers(stats),settings.lineCounts[task],cast),data=>sourceFields(task,task==='petition'?
-                {...data,due:session.mail.context?.due||session.mail.due}:data,order))});
+                {...data,due:session.mail.due}:data,order))});
 }
 
 // Hands over each finished batch at once, so a later failure keeps what is done.

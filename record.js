@@ -7,7 +7,6 @@ export function recordOf(item,until,{writing=false,skip=0,opening=false}={}){
     const put=(n,name,body)=>{if(body?.trim())out.push('['+(n+1)+'차 · '+name+']\n'+body.trim())};
     item.mail.slice(0,last+1).forEach((m,n)=>{
         const now=m===until;
-        if(m.prior&&!now)put(n-1,'왕명 뒤 본 RP에서 확정된 경과',m.progress||m.context?.summary);
         if(now&&writing)return;
         const records=thread(item,m),talks=records.filter(h=>!h.order);
         if(!(m.royal&&now)){
