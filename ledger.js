@@ -466,7 +466,7 @@ async function storedHeader(response){
 // SillyTavern 1.19.1 may resolve saveMetadata() with undefined even on HTTP
 // failure. Verify the exact operation in the original chat, never the active tab
 // after an await. Read only from the existing, same-origin SillyTavern server.
-export async function persist(c){
+export async function persist(c,draft){
     const db=getStore(c),index=db.journal.length-1;
     const target=JSON.stringify(db.journal[index]);
     const avatar_url=c.characters?.[c.characterId]?.avatar,file_name=c.getCurrentChatId?.();
@@ -480,6 +480,7 @@ export async function persist(c){
             cache:'no-store',signal:abort.signal,body:JSON.stringify({avatar_url,file_name})});
         if(!res.ok)throw Error('저장된 채팅을 읽을 수 없습니다.');
         const kept=(await storedHeader(res))?.chat_metadata?.[META],recorded=kept?.journal?.[index];
+        if(draft&&JSON.stringify(kept?.drafts?.[draft.key])!==draft.json)throw Error('초안 저장을 확인하지 못했습니다.');
         if(!recorded||JSON.stringify(recorded)!==target)throw Error('저장 결과가 일치하지 않습니다.');
     }finally{clearTimeout(timeout)}
 }
@@ -497,9 +498,15 @@ export async function commit(c,temp){
     c.chatMetadata[META]=db;
     committing.set(db,before);
     db.journal=next;
-    const size=next.length;
+    const size=next.length,last=next.at(-1),previous=db.drafts;
+    if(previous&&(last.kind==='dismiss'||last.finish)){
+        const path=chain(c.chat);
+        // Clean up only this branch's closed case. Never clear a sibling swipe.
+        db.drafts=Object.fromEntries(Object.entries(previous).filter(([,d])=>d.id!==last.id||path[d.at]!==d.mark));
+    }
     try{await persist(c)}
     catch{
+        if(previous)db.drafts=previous;
         if(db.journal===next)db.journal=before.concat(next.slice(size));
         throw Error('서버 저장을 확인하지 못했습니다. 변경 전 기록을 유지했어요. 다시 시도해 주세요.');
     }finally{committing.delete(db)}

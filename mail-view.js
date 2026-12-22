@@ -58,7 +58,7 @@ function anchor(body){
 // The journal of the selected branch is the sole source of active links.
 export function inlineMail({context,create,eligible}){
     let chat=null,frame=0,entries=new Map(),owner;
-    const dirty=new Set();
+    const dirty=new Set(),owned=new WeakSet();
     function paint(row){
         if(!chat?.contains(row))return;
         const body=row.querySelector('.mes_text'),index=Number(row.getAttribute('mesid'));
@@ -74,8 +74,8 @@ export function inlineMail({context,create,eligible}){
         }
         hideControls(body);
         const next=anchor(body);
-        const panel=old?.dataset.letter===entry.key?old:create(entry);
-        if(panel!==old){old?.remove();panel.dataset.letter=entry.key}
+        const panel=owned.has(old)&&old.dataset.letter===entry.key?old:create(entry);
+        if(panel!==old){owned.add(panel);old?.remove();panel.dataset.letter=entry.key}
         if(next){
             if(panel.nextSibling!==next)next.before(panel);
         }else if(body.lastChild!==panel)body.append(panel);

@@ -1,3 +1,5 @@
+import {lastDraft,restoreDraft,writeDraft,resumeLabel} from './drafts.js';
+import {archiveEntries,archiveLabel,openArchive} from './archive.js';
 import {inlineMail} from './mail-view.js';
 import {routes,category,mailTitle,mailSeal,forms,formsFor,firstDecision,orderName,meetingTask,thread,describe,suggestion,linesOf,messageFields} from './flow.js';
 import * as host from '../../../../script.js';
@@ -10,7 +12,7 @@ import {activeFlags as flags,scope,signature,chain,stateIn,append,replay,receive
 import {mountSettings} from './settings.js';
 import {countries} from './affairs.js';
 import {ruler,minister} from './people.js';
-import {labelKo,familyMark,factionColor,reviewBlocks,storageKey,restore,remember,forget,clearStrategyCache} from './court-ui.js';
+import {labelKo,familyMark,factionColor,reviewBlocks,storageKey,restore,remember as rememberTray,forget,clearStrategyCache} from './court-ui.js';
 const context=()=>SillyTavern.getContext();
 const {eventSource:bus,eventTypes:ev}=context();
 const dialog=document.createElement('dialog');
@@ -58,6 +60,7 @@ function row(...parts){const r=node('div','sgc-row');r.append(...parts);return r
 let dialogBack;
 function close(){
     dialog.onscroll=null;
+    clearTimeout(session?.timer);
     if(popup.open)popup.close();
     document.querySelector('dialog.sgc-confirm')?.close();
     active?.abort();
@@ -190,13 +193,13 @@ function openBox(uid){
     if(active||!canOpen())return;
     panelId=signature(context());session=null;
     const view=replay(context());
-    if(uid&&view.letters.some(m=>m.uid===uid))return selectMail(uid,close);
+    if(uid)return selectMail(uid,close);
     const body=sheet('서신함','삼국시대','書');
-    const inbox=view.letters.filter(m=>!m.royal);
+    const inbox=[...view.letters,...archiveEntries(view)].filter(m=>!m.royal).sort((a,b)=>a.uid-b.uid);
     if(!inbox.length)body.append(node('p','sgc-hint','아직 도착한 서신이 없습니다.'));
     for(const m of [...inbox].reverse()){
         const a=view.cases.get(m.id),{awaiting,due}=describe(a,m);
-        const phase=awaiting?'삽입 대기':m.body?'작성 중':m.deferred?'미룸':'미개봉';
+        const phase=a.closed?archiveLabel(a):awaiting?'삽입 대기':m.body?'작성 중':m.deferred?'미룸':'미개봉';
         const link=route('','',()=>selectMail(m.uid,openBox));
         mailStatus(link.lastChild,m,a,[a.country,phase],due);
         mailHeading(link.firstChild,m,a,mailTitle(m)+'　');
@@ -231,12 +234,12 @@ function propose(focusInput=false){
     // Focus during the original tap, before rebuilding history. Returning from
     // an existing motion should leave the keyboard closed.
     if(focusInput===true)field.focus();
-    const motions=view.letters.filter(m=>m.royal).reverse();
+    const motions=[...view.letters,...archiveEntries(view)].filter(m=>m.royal).sort((a,b)=>b.uid-a.uid);
     if(motions.length){
         const list=node('div');
         for(const m of motions){
             const a=view.cases.get(m.id);
-            list.append(route(m.title,[a.country,'작성 중'].join(' · '),()=>selectMail(m.uid,propose)));
+            list.append(route(m.title,[a.country,a.closed?archiveLabel(a):'작성 중'].join(' · '),()=>selectMail(m.uid,propose)));
         }
         body.append(disclosure('기존 안건',list));
     }
@@ -254,6 +257,46 @@ function propose(focusInput=false){
         save();selectMail(op.n,()=>propose());
     },'sgc-dark'));
 }
+// Working copies are bound to the same conversation and message prefix as their letter.
+// Only explicit insertions enter the RP journal's pending list.
+function autosave(s){
+    if(!s||s!==session||!s.owner||s.item.closed)return;
+    clearTimeout(s.timer);
+    s.timer=setTimeout(()=>flushDraft(s),500);
+}
+function remember(s){
+    rememberTray(s);
+    autosave(s);
+}
+async function flushDraft(s,closing=false){
+    clearTimeout(s?.timer);
+    if(!s||s!==session||!usable()||s.item.closed)return false;
+    s.timer=null;
+    if(s.owner!==getStore(context())){
+        tell('채팅 기록이 교체됐습니다. 현재 입력한 글을 복사한 뒤 서신함에서 다시 확인해 주세요.');
+        return false;
+    }
+    if(!closing&&saving){autosave(s);return false}
+    const c=context(),update=writeDraft(c,s);
+    const check=update||s.unverified;
+    if(!check&&!closing)return true;
+    if(check)s.unverified=check;
+    try{
+        await persist(c,check);
+        if(s.unverified===check)s.unverified=null;
+        if(session===s&&usable())notify();
+        return true;
+    }catch{
+        if(session===s&&usable()&&(closing||s.unverified===check))
+            tell('임시 저장을 확인하지 못했습니다. 연결을 확인한 뒤 다시 닫아 주세요.');
+        return false;
+    }
+}
+function flushOnHide(){
+    if(session?.timer&&!saving&&usable())void flushDraft(session);
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushOnHide()});
+window.addEventListener('pagehide',flushOnHide);
 function cacheAddress(s){
     return storageKey(signature(context()),s);
 }
@@ -265,14 +308,26 @@ function clearCards(s){
 }
 function selectMail(uid,back){
     if(!usable())return close();
-    const view=replay(context()),mail=view.letters.find(x=>x.uid===uid);
+    const c=context(),view=replay(c),mail=view.letters.find(x=>x.uid===uid)||archiveEntries(view).find(x=>x.uid===uid);
     if(!mail)return openBox();
     const item=view.cases.get(mail.id),country=item.country||mail.country||'';
-    session={item,mail,country,topic:mail.title,cache:cacheVersion,plans:null,review:'',version:view.version,back,unsent:''};
+    if(item.closed){
+        session=null;
+        openArchive(item,mail,{sheet,node,btn,footer,bubble,senderStamp,changeRows,back,prefs:prefs(c),message:c.chat[mail.at-1]});
+        dialogBack=back;
+        return;
+    }
+    session={item,mail,country,topic:mail.title,cache:cacheVersion,plans:null,review:'',version:view.version,back,unsent:'',owner:getStore(c)};
     const {awaiting,tail,locked}=describe(item,mail);
     session.storage=cacheAddress(session);
-    if(!locked)restore(session);
-    if(awaiting&&!locked&&ready(country))return edictView(tail.uid);
+    if(!locked&&!restoreDraft(session,lastDraft(c,item)))restore(session);
+    if(!locked&&ready(country)){
+        const s=session,talk=lastTalk();
+        if(s.page==='decision'&&s.decision)return decide();
+        if(awaiting&&s.page!=='meeting')return edictView(tail.uid);
+        if(talk)return talkView(talk.uid);
+        if(s.opinion&&s.unsent.trim())return meeting();
+    }
     detail();
     if(ready()&&!mail.royal&&!mail.body&&mail.brief)run('petition');
 }
@@ -292,6 +347,7 @@ function detail(){
     const s=session,a=s.item,m=s.mail,letter=!m.royal;
     const {locked,tail,due,awaiting,sent}=describe(a,m);
     const retired=!ready(s.country);
+    s.page='detail';
     const src=letter&&m.body?sourceFields('petition',{...m,due}):{title:m.title};
     const back=()=>leave(s.back);
     const paper=letter?documentSheet(m.kind,s.country,back):null;
@@ -299,6 +355,11 @@ function detail(){
     dialogBack=back;
     if(paper)paper.tools.append(btn('서신함',()=>leave(openBox),'sgc-link'));
     else headerTool('서신함',()=>leave(openBox));
+    if(!locked&&!retired&&(m.body||tail)){
+        const discard=btn('폐기',()=>discardQuestion(s),'sgc-link sgc-discard');
+        if(paper)paper.tools.append(discard);
+        else body.append(discard);
+    }
     if(m.royal){
         // Nothing has been said or decided yet. In council the king puts this into words.
         body.append(node('p','sgc-sender','왕이 올리는 안건'),node('div','sgc-text sgc-edict',m.body));
@@ -369,11 +430,17 @@ async function postpone(view,mail,next){
     }catch(e){tell(e.message)}
     finally{saving=false}
 }
-// Leaving a document is a user action. A refresh, chat change, failed save or
-// dismissed confirmation must leave the temporary record available for recovery.
+// Only an explicit, confirmed discard may retire a draft without inserting it.
+function discardQuestion(s){
+    if(active||saving||!usable()||session!==s)return;
+    const message=s.item.through?'이미 삽입한 기록만 남기고 이 현안을 종료할까요?':
+        (s.mail.royal?'이 안건':'이 서신')+'과 진행 기록을 폐기할까요?';
+    question(message,()=>finishSession(s,s.back));
+}
 async function finishSession(s,next){
     const c=context(),stamp=signature(c);
     if(saving||!usable()||s!==session||busy())return tell('현재 응답이 끝난 뒤 다시 시도해 주세요.');
+    clearTimeout(s.timer);
     const temp=prepareDismiss(c,s.item.id,s.mail.uid,s.version);
     const last=s.item.stages.at(-1);
     const discardKey=last?.order?.plan?.kind==='승부수'?rollKey(c,s.item.id,last):'';
@@ -384,25 +451,26 @@ async function finishSession(s,next){
         if(discardKey)forgetRoll(discardKey);
         if(stamp!==signature(context())||session!==s)return;
         clearCards(s);
+        stopTranslations();session=null;
         settings?.refresh();notify();next();
     }catch(e){if(stamp===signature(context()))tell(e.message)}
     finally{saving=false}
 }
-function leave(next){
-    const s=session,a=s?.item,m=s?.mail;
+async function leave(next){
+    const s=session;
     if(saving)return;
-    if(!usable()||!a||!ready(s.country))return next();
-    const {locked,tail}=describe(a,m);
-    if(locked)return next();
-    const stage=tail||reading(s);
-    if(!stage)return next();
-    if(active){active.abort();active=null;detail()}
-    if(stage.end<=a.through)return finishSession(s,next);
-    const ok=()=>session===s&&usable()&&!saving;
-    const message=stage.order?'작성한 '+stage.order.form+'까지 본 RP에 삽입하시겠습니까?':'지금까지의 기록을 본 RP에 삽입하시겠습니까?';
-    question(message,()=>{if(ok())insertStage(stage,next)},()=>{
-        if(ok())finishSession(s,next);
-    });
+    if(!s||!usable()||s.item.closed||s.owner!==getStore(context()))return next();
+    if(active){active.abort();active=null}
+    const controls=[...dialog.querySelectorAll('button:not(:disabled),textarea:not(:disabled)')];
+    controls.forEach(b=>b.disabled=true);
+    saving=true;
+    try{
+        if(!await flushDraft(s,true)||s!==session||!usable())return;
+        stopTranslations();session=null;next();
+    }finally{
+        saving=false;
+        controls.forEach(b=>b.disabled=false);
+    }
 }
 function stageButton(stage){
     const done=stage.end<=session.item.through;
@@ -419,7 +487,7 @@ function bottom(f,caption,back,stage){
 // is worked out here from the figures and the setting of this very moment, a gamble is drawn
 // here once, and all of it is saved in the same record as the insertion. Nothing before this
 // (writing, reading, reviewing, asking again, cancelling) changes a figure or draws anything.
-async function insertStage(stage,after){
+async function insertStage(stage){
     if(!ready(stage.country))return tell(blocked);
     if(!usable()||!session||active||saving||busy()||settings?.busy())return;
     const s=session,c=context(),stamp=JSON.stringify(prefs(c)),ac=active=new AbortController();
@@ -435,7 +503,7 @@ async function insertStage(stage,after){
         power=settle(link,nation,row,draw);
     }
     if(power?.void){active=null;return tell(power.void)}
-    const finish=!!after||!!stage.order;
+    const finish=!!stage.order;
     const candidate=prepareInsert(c,s.item.id,stage.uid,s.version,power,finish);
     if(!candidate){active=null;return tell('이미 삽입했거나 변경된 기록입니다.')}
     const check=()=>{
@@ -458,8 +526,9 @@ async function insertStage(stage,after){
         active=null;settings?.refresh();
         notify();
         if(finish){
+            stopTranslations();clearTimeout(s.timer);
             clearCards(s);
-            if(after)after();else close();
+            close();
             window.toastr?.success('주입 관리에 반영했습니다.'+fixed);return;
         }
         reloadSession(false);
@@ -545,6 +614,7 @@ function addExchange(parent,h,back){
 function meeting(h,appendOnly=false){
     const s=session,a=s.item,m=s.mail;
     const {records,tail,locked}=describe(a,m);
+    s.page='meeting';
     const firstDraft=!h&&!!s.opinion&&!locked;
     const last=firstDraft||h===lastTalk();
     const old=appendOnly&&dialog.querySelector('.sgc-thread:not(.sgc-awaiting):not(.sgc-pending)');
@@ -595,7 +665,7 @@ function meeting(h,appendOnly=false){
             if(field.value.trim())run('speak',draft?.original||field.value.trim(),null,{draft});
         },'sgc-light');
         field.oninput=()=>{
-            s.unsent=field.value;
+            if(s.unsent!==field.value){s.unsent=field.value;autosave(s)}
             if(preview){
                 preview.textContent=s.unsent;
                 preview.closest('.sgc-king').hidden=!s.unsent.trim();
@@ -657,6 +727,7 @@ async function decide(text,link,draft){
     const s=session,a=s.item,m=s.mail,{tail,awaiting,locked}=describe(a,m);
     if(active||locked)return;
     if(busy())return tell('현재 응답이 끝난 뒤 다시 시도해 주세요.');
+    s.page='decision';
     const d=s.decision??=awaiting?{...tail.order,text:tail.order.decision}:{...firstDecision(m),text:''};
     if(text!=null){
         d.text=text;d.edited=false;d.plan=link?.kind&&link.kind!=='응수타진'?link:undefined;
@@ -677,7 +748,7 @@ async function decide(text,link,draft){
     dialogBack=back;
     function draw(){
         const kinds=row(...formsFor(d.type).map(form=>{
-            const b=btn(form,()=>{if(d.form!==form){d.form=form;draw()}},form===d.form?'sgc-selected':'');
+            const b=btn(form,()=>{if(d.form!==form){d.form=form;autosave(s);draw()}},form===d.form?'sgc-selected':'');
             b.setAttribute('aria-pressed',form===d.form);return b;
         }));
         choices.replaceChildren(node('h4','','문서 종류'),kinds);
@@ -688,7 +759,9 @@ async function decide(text,link,draft){
     field.oninput=()=>{
         d.text=field.value===display?original:field.value;
         d.edited=field.value===display?edited:true;
+        autosave(s);
     };
+    autosave(s);
     body.append(node('h4','','결정 내용'),field);
     footer(btn('돌아가기',back,'sgc-light'),btn('결정',()=>{
         const value=d.text.trim();
@@ -711,6 +784,7 @@ async function decide(text,link,draft){
 function edictView(uid){
     const s=session,h=stageAt(uid);
     if(!h)return detail();
+    s.page='document';
     const {order:o}=h,done=h.end<=s.item.through,{locked}=describe(s.item,s.mail);
     const src=sourceFields('edict',h);
     const home=()=>done||locked?detail():decide();
@@ -1304,6 +1378,7 @@ function record(task,data,value,order,{draft,decisionCopy}={}){
     if(task==='petition')detail();
     else if(task==='edict')edictView(uid);
     else talkView(uid,task==='speak'||task==='debate');
+    autosave(s);
     return {uid,source:sourceFields(task,fields)};
 }
 async function run(task,value='',after,options={}){
@@ -1355,7 +1430,7 @@ async function run(task,value='',after,options={}){
         let kept;
         if(data.country)s.country=data.country;
         s.cache=cacheVersion;
-        // These are tab-local drafts, never world records.
+        // Working copies belong to the chat, outside the world's event record.
         if(task==='plans'||task==='review'){
             if(data.plans){
                 s.plans=data.plans;s.plansTr=data.translation;s.chosen=null;s.trayTop=null;
@@ -1401,17 +1476,18 @@ async function run(task,value='',after,options={}){
 }
 function availableLetters(c){
     if(!flags(c).every(Boolean)||!getStore(c).journal.length)return [];
-    const view=replay(c),items=[];
-    for(const mail of view.letters){
+    const view=replay(c),items=[],path=chain(c.chat);
+    for(const mail of [...view.letters,...archiveEntries(view)]){
         if(mail.royal||mail.deferred||!Object.hasOwn(NOTICE,mail.kind))continue;
         const item=view.cases.get(mail.id),state=describe(item,mail);
         const mayDefer=!state.locked&&!mail.body&&!mail.inserted&&!state.records.length;
         const title=displayMailTitle(mail,c.chat[mail.at-1],item.translations.get(mail.source));
-        items.push({mail,title,mayDefer,key:JSON.stringify([c.getCurrentChatId(),mail.uid,mail.kind,title,mayDefer])});
+        const action=item.closed?archiveLabel(item):resumeLabel(item,mail,lastDraft(c,item,path));
+        items.push({mail,title,mayDefer,action,key:JSON.stringify([c.getCurrentChatId(),mail.uid,mail.kind,title,mayDefer,action])});
     }
     return items;
 }
-function inlinePanel({key,mail:m,mayDefer,title}){
+function inlinePanel({key,mail:m,mayDefer,title,action}){
     const n=node('div','sgc-note'),panel=node('div','sgc-notice-text');
     n.translate=false;n.setAttribute('role','group');n.setAttribute('aria-label',title);
     const label=node('small','',title);label.translate=false;
@@ -1423,7 +1499,7 @@ function inlinePanel({key,mail:m,mayDefer,title}){
         if(!defer)return openBox(m.uid);
         if(current.mayDefer)postpone(replay(c),current.mail,sync);
     };
-    const actions=row(btn('펼쳐보기 〉',()=>act(false)));
+    const actions=row(btn(action+' 〉',()=>act(false)));
     if(mayDefer)actions.append(btn('미루기',()=>act(true)));
     panel.append(node('span','',m.kind==='보고문'?mailTitle(m)+'가 올라왔습니다.':NOTICE[m.kind]),label,actions);
     n.append(node('span','sgc-knot'),panel);
