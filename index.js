@@ -38,13 +38,26 @@ function btn(label,fn,cls='') {
     b.addEventListener('click',()=>{if(!b.disabled&&!saving)fn();});
     return b;
 }
+// The paper owns the scroll. Older WebViews need a height fallback for text fields.
+function fitField(field){
+    if(globalThis.CSS?.supports?.('field-sizing','content')||!field.isConnected)return;
+    const paper=field.closest('dialog'),pos=paper?.scrollTop;
+    field.style.height='auto';
+    field.style.height=(field.scrollHeight+2)+'px';
+    if(paper)paper.scrollTop=pos;
+}
 function input(label,val,rows=3){
     const x=node('textarea');x.rows=rows;x.value=val;x.setAttribute('aria-label',label);
+    if(!globalThis.CSS?.supports?.('field-sizing','content')){
+        x.addEventListener('input',()=>fitField(x));
+        requestAnimationFrame(()=>fitField(x));
+    }
     x.placeholder=label;return x;
 }
 function row(...parts){const r=node('div','sgc-row');r.append(...parts);return r;}
 let dialogBack;
 function close(){
+    dialog.onscroll=null;
     if(popup.open)popup.close();
     document.querySelector('dialog.sgc-confirm')?.close();
     active?.abort();
@@ -60,6 +73,7 @@ function tell(message){
     else window.toastr?.warning(message);
 }
 function sheet(title,sub='삼국시대',stamp='王命'){
+    dialog.onscroll=null;
     dialog.classList.remove('sgc-meeting','sgc-proposal','sgc-document');dialogBack=()=>leave(close);
     currentView=node('div','sgc-body');
     const h=node('header');
@@ -587,7 +601,7 @@ function meeting(h,appendOnly=false){
                 preview.closest('.sgc-king').hidden=!s.unsent.trim();
             }
             send.disabled=!field.value.trim();
-            field.style.height='auto';field.style.height=Math.max(64,field.scrollHeight+2)+'px';
+            fitField(field);
         };
         field.onkeydown=e=>{if(!e.isComposing&&e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();send.click()}};
         speech.append(field);f.insertBefore(speech,bar);bar.classList.add('sgc-three');bar.append(send);
@@ -601,31 +615,22 @@ function meeting(h,appendOnly=false){
         field.oninput();
         bottom(f,'현안으로',detail,h);
     }
-    if(old&&list.children[offset])raise(body,list.children[offset],24);
-    else if(s.scroll&&last)body.scrollTop=s.scroll;
-    body.onscroll=()=>{if(body.isConnected)s.scroll=body.scrollTop};
+    if(old&&list.children[offset])raise(body,list.children[offset],12);
+    else if(s.scroll&&last)dialog.scrollTop=s.scroll;
+    dialog.onscroll=()=>{if(body.isConnected)s.scroll=dialog.scrollTop};
 }
-// Brings a new line to the top of the view. A short batch gets empty room below it, so that
-// it rises just as far as a long one.
-let raised=null;
+// Scroll only the active sheet. Never scroll SillyTavern's chat or a page behind it.
+function inset(paper){
+    const bar=paper.querySelector(':scope > .sgc-paper-tools,:scope > header');
+    return bar&&getComputedStyle(bar).position==='sticky'?bar.getBoundingClientRect().height:0;
+}
+function offsetIn(paper,el){
+    return el.getBoundingClientRect().top-paper.getBoundingClientRect().top;
+}
 function raise(body,first,gap){
-    const room=body.querySelector(':scope>.sgc-room')||node('div','sgc-room');
-    body.append(room);
-    const place=()=>{
-        room.style.height='0px';
-        const to=body.scrollTop+first.getBoundingClientRect().top-body.getBoundingClientRect().top-gap;
-        const short=to-(body.scrollHeight-body.clientHeight);
-        if(short>0)room.style.height=Math.ceil(short)+'px';
-        body.scrollTop=to;
-    };
-    place();
-    // The status line under the body comes and goes, and the body grows and shrinks with it. The
-    // line stays where it was put through that, until the reader moves the view.
-    raised?.();
-    const watch=new ResizeObserver(()=>{if(first.isConnected&&body.isConnected)place();else stop()}),moves=['wheel','touchstart','pointerdown','keydown'];
-    const stop=()=>{watch.disconnect();for(const name of moves)body.removeEventListener(name,stop);if(raised===stop)raised=null};
-    for(const name of moves)body.addEventListener(name,stop,{passive:true});
-    watch.observe(body);raised=stop;
+    const paper=body.closest('dialog');
+    if(!paper||!first?.isConnected)return;
+    paper.scrollTop+=offsetIn(paper,first)-inset(paper)-gap;
 }
 const stageAt=uid=>session.item.stages.find(h=>h.uid===uid);
 function talkView(uid,appendOnly=false){
@@ -796,7 +801,7 @@ function reactionSheet(uid,who,place=0){
         more.hidden=false;
         // A new batch is read from its first line, however short it is. Only the very first one
         // stays put while there is room for all of it under the document.
-        const view=body.getBoundingClientRect(),{top}=first.getBoundingClientRect(),{bottom}=list.lastElementChild.getBoundingClientRect();
+        const view=popup.getBoundingClientRect(),{top}=first.getBoundingClientRect(),{bottom}=list.lastElementChild.getBoundingClientRect();
         if(!opening||top<view.top||bottom>view.bottom)raise(body,first,14);
         return ()=>{if(held)more.focus({preventScroll:true})};
     };
@@ -806,8 +811,8 @@ function reactionSheet(uid,who,place=0){
     for(const part of h.talk[who]||[])draw(part);
     const f=node('footer');f.append(more);popup.append(f);
     if(!popup.open)popup.showModal();
-    body.scrollTop=place;
-    body.onscroll=()=>{if(body.isConnected)place=body.scrollTop};
+    popup.scrollTop=place;
+    popup.onscroll=()=>{if(body.isConnected)place=popup.scrollTop};
     return add;
 }
 
@@ -889,13 +894,13 @@ function trOf(uid){
 }
 // Redraw what is on screen. The line being read stays in place, however long the new text is.
 function steady(draw){
-    const places=[dialog,popup].filter(d=>d.open).map(d=>d.querySelector('.sgc-body')).filter(Boolean).map(body=>{
-        const top=el=>el.getBoundingClientRect().top-body.getBoundingClientRect().top;
-        const el=[...body.querySelectorAll('.sgc-bubble')].findLast(b=>top(b)<30);
-        return {body,el,top,was:el?top(el):0};
+    const places=[dialog,popup].filter(paper=>paper.open).map(paper=>{
+        const edge=inset(paper)+24;
+        const el=[...paper.querySelectorAll('.sgc-bubble,.sgc-pick,.sgc-unit,.sgc-text')].findLast(b=>offsetIn(paper,b)<edge);
+        return {paper,el,was:el?offsetIn(paper,el):0};
     });
     draw();
-    for(const {body,el,top,was} of places)if(el?.isConnected)body.scrollTop+=top(el)-was;
+    for(const {paper,el,was} of places)if(el?.isConnected)paper.scrollTop+=offsetIn(paper,el)-was;
 }
 const refresh=uid=>steady(()=>{for(const w of [...watched])if(w.uid===uid&&w.el.isConnected)w.draw()});
 // If the translation connection itself is the reason, name it.
@@ -1076,9 +1081,11 @@ function withPlans(done){
 }
 function strategyToggle(f,meetingMode){
     const s=session;
+    // Remember where the current card sat within the paper, even if text above it reflows.
+    const anchor=()=>panel.querySelector('.sgc-pick[aria-expanded=true]')||toggle;
     function savePosition(){
         if(!panel.hidden&&panel.isConnected){
-            s.trayTop=panel.scrollTop;s.footerTop=f.scrollTop;remember(s);
+            s.trayTop=offsetIn(dialog,anchor());remember(s);
         }
     }
     const toggle=btn('책략',()=>{
@@ -1093,13 +1100,12 @@ function strategyToggle(f,meetingMode){
         panel.hidden=true;toggle.setAttribute('aria-expanded','false');panel.replaceChildren();
     }
     function reposition(){
-        if(!panel.isConnected||panel.hidden)return;
-        const pick=panel.querySelector('[aria-expanded=true]');
-        if(s.trayTop!=null)panel.scrollTop=s.trayTop;
-        else if(pick)panel.scrollTop+=pick.getBoundingClientRect().top-panel.getBoundingClientRect().top-1;
-        f.scrollTop=s.footerTop||0;
+        if(!panel.isConnected||panel.hidden||session!==s)return;
+        const target=anchor(),min=inset(dialog)+10;
+        const max=Math.max(min,dialog.clientHeight-target.offsetHeight-16);
+        const y=Math.max(min,Math.min(max,s.trayTop??min));
+        dialog.scrollTop+=offsetIn(dialog,target)-y;
     }
-    panel.addEventListener('scroll',()=>{if(!panel.hidden&&panel.isConnected)s.trayTop=panel.scrollTop});
     if(s.trayOpen&&s.plans&&s.cache===cacheVersion)draw();
     function draw(){
         if(!panel.isConnected||s!==session||!s.plans)return;
@@ -1115,7 +1121,8 @@ function strategyToggle(f,meetingMode){
                 }
                 s.chosen=opening?p.id:null;
                 if(opening){choices.hidden=false;pick.setAttribute('aria-expanded','true')}
-                s.trayTop=null;reposition();savePosition();
+                if(opening){s.trayTop=null;reposition()}
+                savePosition();
             },'sgc-pick');
             pick.append(kindMark(p.kind),live(node('span'),'plans',src,p.id+'.title'));
             pick.setAttribute('aria-expanded',String(p.id===s.chosen));pick.dataset.card=p.id;
@@ -1135,7 +1142,11 @@ function strategyToggle(f,meetingMode){
                 s.unsent=next.value;s.opinion=next;hide();
                 const fill=()=>{
                     const field=dialog.querySelector('.sgc-speech textarea');
-                    if(field){field.value=s.unsent;field.oninput();field.focus();field.scrollTop=field.scrollHeight}
+                    if(field){
+                        field.value=s.unsent;field.oninput();field.focus({preventScroll:true});
+                        if(offsetIn(dialog,field)<inset(dialog)||offsetIn(dialog,field)+field.offsetHeight>dialog.clientHeight)
+                            raise(field.parentElement,field,16);
+                    }
                 };
                 if(!meetingMode)callCouncil();
                 fill();
@@ -1175,6 +1186,7 @@ popup.onclose=()=>{
     popup.replaceChildren();
 };
 function popupSheet(title,stamp,kind=''){
+    popup.onscroll=null;popup.scrollTop=0;
     const header=node('header'),heading=node('h2','',title),body=node('div','sgc-body'),status=node('div','sgc-status');
     const x=btn('×',()=>popup.close(),'sgc-x');x.setAttribute('aria-label',title+' 닫기');
     heading.append(node('span','sgc-seal',stamp));header.append(heading,x);
@@ -1243,8 +1255,8 @@ function reviewSheet(){
     });
     translationTools(body,src,'review',reviewSheet);
     if(!popup.open)popup.showModal();
-    body.scrollTop=s.reviewTop||0;
-    body.onscroll=()=>{if(body.isConnected&&popup.open)s.reviewTop=body.scrollTop};
+    popup.scrollTop=s.reviewTop||0;
+    popup.onscroll=()=>{if(body.isConnected&&popup.open)s.reviewTop=popup.scrollTop};
 }
 const unsafe=s=>/\{\{|<\/?(?:script|state)\b|[\[［][ \t]*(?:SGK|EVENT)[ \t]*[:：]|^\s*\//im.test(s);
 // Puts an answer on record and on screen. Returns what there is to translate.
@@ -1346,7 +1358,7 @@ async function run(task,value='',after,options={}){
         // These are tab-local drafts, never world records.
         if(task==='plans'||task==='review'){
             if(data.plans){
-                s.plans=data.plans;s.plansTr=data.translation;s.chosen=null;s.trayTop=0;
+                s.plans=data.plans;s.plansTr=data.translation;s.chosen=null;s.trayTop=null;
                 s.review=null;s.reviewTop=0;s.reviewTr=null;
                 if(task==='review'&&apart&&!data.translation)queueTranslation('plans',sourceFields('plans',s));
             }

@@ -119,7 +119,7 @@ dialog.sgc-paper{
 #sgk-settings .sg-record summary::-webkit-details-marker{display:none}
 #sgk-settings .sg-record summary:after{content:"";width:7px;height:7px;flex:none;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 5px 4px 0;opacity:.72}
 #sgk-settings .sg-record[open] summary:after{transform:rotate(225deg);margin-bottom:-3px}
-#sgk-settings .sg-record p{margin:0 0 8px;line-height:1.7;font-size:.92em;white-space:pre-wrap;overflow-wrap:anywhere;max-height:14em;overflow-y:auto}
+#sgk-settings .sg-record p{margin:0 0 8px;line-height:1.7;font-size:.92em;white-space:pre-wrap;overflow-wrap:anywhere}
 #sgk-settings .sg-record .menu_button,#sgk-settings .sg-revert .menu_button{font-size:.86em;min-height:34px;padding:4px 10px;white-space:nowrap;margin:0 0 12px auto}
 #sgk-settings .sg-record .menu_button{display:flex}
 #sgk-settings .sg-bin{border-top:1px solid var(--sg-line);padding-top:12px;margin-top:4px}
@@ -234,8 +234,23 @@ dialog.sgc-confirm button{font:inherit;color:inherit;border:1px solid #baa376;ba
 /* Court UI. Styles apply only to this extension's own dialogs and notices. */
 @font-face{font-family:SamgukCourt;src:url('./court.woff2') format('woff2');font-display:swap}
 dialog.sgc-paper,.sgc-note{font-family:SamgukCourt,"Noto Serif KR",Batang,serif;font-size:clamp(16px,2.1vw,18px);background:#fdfbf9;--red:#a53726}
-dialog.sgc-paper[open]{display:flex;flex-direction:column;max-height:94dvh;overflow:hidden}
-.sgc-paper .sgc-body{min-height:0;overflow:auto;overscroll-behavior:contain;overflow-anchor:none;padding-bottom:.55em}
+/* One scrollport per open sheet. Cards, body and actions stay in document order. */
+dialog.sgc-paper[open]{
+    display:flex;flex-direction:column;max-height:94dvh;overflow-y:auto;overflow-x:hidden;
+    overscroll-behavior:contain;overflow-anchor:none;scrollbar-width:thin;scrollbar-color:#c9bfad transparent
+}
+body:has(dialog.sgc-popup[open],dialog.sgc-confirm[open]) dialog.sgc-paper[open]:not(.sgc-popup){overflow:hidden}
+dialog.sgc-paper[open]>.sgc-body{flex:0 0 auto;min-width:0;overflow:visible;padding-bottom:.55em}
+dialog.sgc-paper:is(.sgc-document,.sgc-meeting,.sgc-public)[open]>.sgc-body{flex:1 0 auto}
+dialog.sgc-paper[open]>footer{overflow:visible;max-height:none;flex:none}
+.sgc-paper textarea{max-height:none;field-sizing:content;overflow-y:hidden;resize:none}
+.sgc-paper .sgc-body textarea{resize:none}
+.sgc-meeting>header.sgc-with-review,.sgc-popup>header,.sgc-document>.sgc-paper-tools{
+    position:sticky;top:0;z-index:4;background:#fdfbf9;box-shadow:0 -1px #fdfbf9
+}
+@media(max-height:360px){
+    .sgc-meeting>header.sgc-with-review,.sgc-popup>header,.sgc-document>.sgc-paper-tools{position:relative}
+}
 .sgc-paper header,.sgc-paper footer{flex:none}
 .sgc-paper header,.sgc-paper header.sgc-with-review{padding-block:1.05em;min-height:5.4em}
 .sgc-paper header .sgc-review{top:50%;transform:translateY(-50%);right:2.5em;min-height:40px;white-space:nowrap}
@@ -247,9 +262,8 @@ dialog.sgc-paper[open]{display:flex;flex-direction:column;max-height:94dvh;overf
 .sgc-paper .sgc-ridge{min-height:0;flex-shrink:4;max-height:6.2em;background:url('./ink.webp') center 58%/100% auto no-repeat;opacity:.64}
 .sgc-paper .sgc-edict{font-size:1.1em;margin:1em .6em 2em}
 .sgc-paper .sgc-sender{color:#906840}
-.sgc-paper .sgc-status:not(:empty){flex:none;max-height:22dvh;overflow:auto;margin:.4em 0 0;padding:.45em 5%;font-size:.86em}
-.sgc-paper footer{padding-bottom:max(.45em,env(safe-area-inset-bottom));position:static;max-height:58dvh;overflow-y:auto}
-.sgc-paper footer:has(.sgc-strategies:not([hidden])){max-height:69dvh}
+.sgc-paper .sgc-status:not(:empty){flex:none;position:static;overflow:visible;margin:.4em 0 0;padding:.45em 5%;font-size:.86em}
+.sgc-paper footer{padding-bottom:max(.45em,env(safe-area-inset-bottom));position:static}
 .sgc-paper footer .sgc-links{margin-top:.12em}
 .sgc-paper .sgc-meeting-tools{display:flex;justify-content:flex-end}
 .sgc-paper .sgc-meeting-tools .sgc-link{min-height:38px;padding:.15em .1em}
@@ -266,7 +280,6 @@ dialog.sgc-paper[open]{display:flex;flex-direction:column;max-height:94dvh;overf
 #chat .mes_text .sgc-note button:focus-visible{outline:2px solid var(--ochre);outline-offset:1px}
 @media(max-width:420px){#chat .mes_text .sgc-note{padding:.15em .95em .35em .5em;gap:.4em;font-size:15px}}
 dialog.sgc-meeting[open]{height:min(94dvh,920px)}
-.sgc-meeting .sgc-body,.sgc-public .sgc-body{flex:1}
 .sgc-meeting .sgc-ridge,.sgc-meeting header :is(.sgc-knot,small){display:none}
 .sgc-paper [hidden]{display:none!important}
 .sgc-meeting header.sgc-with-review,.sgc-popup header{display:flex;align-items:center;gap:.55em;padding:.55em 6.5em .55em 0;min-height:3.35em}
@@ -293,7 +306,7 @@ dialog.sgc-meeting[open]{height:min(94dvh,920px)}
 .sgc-break:last-child,.sgc-break:empty{display:none}
 .sgc-break .sgc-link{font-size:.75em;min-height:32px}
 .sgc-meeting footer{padding-top:0;border-top:1px solid #d6c5ae}
-.sgc-speech textarea{display:block;width:100%;min-width:0;min-height:64px;resize:none;max-height:13dvh;overflow:auto;border-color:#bb9e66;background:white}
+.sgc-speech textarea{display:block;width:100%;min-width:0;min-height:64px;resize:none;border-color:#bb9e66;background:white}
 /* In one row the darkest button moves things on, the middle one opens something, the lightest is a light step. */
 .sgc-paper button:is(.sgc-light,.sgc-mid,.sgc-dark),.sgc-paper button:is(.sgc-light,.sgc-mid,.sgc-dark):not(:disabled):hover{background:var(--fill);border:1px solid var(--edge,var(--fill));color:var(--on,#fff);box-shadow:inset 0 0 0 2px var(--fill),inset 0 0 0 3px var(--trim)}
 .sgc-paper .sgc-light{--fill:#edc6bb;--on:#6a1f15;--edge:#cf8f80;--trim:#fff}
@@ -324,7 +337,7 @@ dialog.sgc-meeting[open]{height:min(94dvh,920px)}
 #sgk-settings #sgk-recipes li .sgk-jump~.sgk-jump{display:block;margin-top:.35em}
 #sgk-settings .sgk-view li small{display:block;opacity:.72;line-height:1.5;margin:-.1em 0 .35em}
 #sgk-settings #sgk-problems{color:color-mix(in srgb,#e0402f 55%,var(--SmartThemeBodyColor,#9c2511))}
-.sgc-strategies{max-height:32dvh;overflow-y:auto;overscroll-behavior:contain;margin-top:.4em;border-top:1px solid #d7c7b0}
+.sgc-strategies{margin-top:.4em;border-top:1px solid #d7c7b0}
 .sgc-paper .sgc-pick{width:100%;display:grid;grid-template-columns:6.6em 1fr 1em;align-items:center;text-align:left;border:none;border-bottom:1px solid #e5d8c6;font-size:.93em;min-height:48px}
 .sgc-pick>span:first-child{color:#825910}
 .sgc-kind{white-space:nowrap}
@@ -371,11 +384,8 @@ dialog.sgc-public[open]{height:min(84dvh,48em);max-height:calc(100dvh - 18px);bo
  .sgc-paper .sgc-ink,.sgc-paper .sgc-ridge{display:none}
  .sgc-public .sgc-thread{margin-top:.6em}
 /* Empty room under a short batch of new lines, so that its first line can rise to the top. */
-.sgc-room{height:0;pointer-events:none}
  .sgc-paper .sgc-cards{max-height:30dvh}
  .sgc-public .sgc-body .sgc-ink{display:grid;height:2.6em;margin-bottom:0}
- .sgc-paper footer:has(.sgc-strategies:not([hidden])){max-height:58dvh}
- .sgc-paper .sgc-strategies{max-height:23dvh}
  .sgc-meeting .sgc-meeting-tools .sgc-link{min-height:32px}
  .sgc-paper .sgc-status:not(:empty):has(button){margin-top:.2em;padding-block:0}
 }
@@ -392,8 +402,6 @@ dialog.sgc-public[open]{height:min(84dvh,48em);max-height:calc(100dvh - 18px);bo
 
 /* Inline plans share the same sheet, disclosure and controls as the council. */
 .sgc-paper .sgc-badge.sgc-compound{font-size:.82em;min-width:2.65em;min-height:2.65em}
-.sgc-paper .sgc-strategies{scrollbar-width:thin;scrollbar-color:#d1bfa4 transparent;overflow-anchor:none}
-.sgc-paper .sgc-strategies:has(.sgc-pick[aria-expanded=true]){max-height:min(40dvh,375px)}
 .sgc-card-body .sgc-analysis{line-height:1.59}
 .sgc-card-body .sgc-expected{color:#355948}
 .sgc-bars:not(:empty){margin:.4em 0 .5em;background:#eef3ef;padding:.4em .75em;border-radius:2px}
@@ -463,8 +471,7 @@ dialog.sgc-document[open]{
     letter-spacing:.15em;line-height:1.2;padding-block:0;
 }
 .sgc-document>.sgc-body{
-    flex:1;padding:clamp(.8em,3.3dvh,1.6em) 7.4% .25em;
-    scrollbar-width:thin;scrollbar-color:#c9bfad transparent;
+    padding:clamp(.8em,3.3dvh,1.6em) 7.4% .25em;
 }
 .sgc-document .sgc-body .sgc-text{
     font-family:inherit;font-size:1em;font-weight:400;
@@ -543,10 +550,8 @@ dialog.sgc-document[open]{
     .sgc-document header{height:5.5em}
     .sgc-document header .sgc-paper-title{font-size:1.32em}
     .sgc-document>.sgc-ridge{--ridge-height:3.5em}
-    .sgc-document:has(.sgc-strategies:not([hidden]))>header{display:none}
 }
 @media(max-height:510px){
     .sgc-document header{height:4.35em}
     .sgc-document header .sgc-paper-title{font-size:1.12em;letter-spacing:.09em}
 }
-.sgc-document:has(.sgc-strategies:not([hidden]))>.sgc-ridge{display:none}

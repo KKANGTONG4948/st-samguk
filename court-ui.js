@@ -58,7 +58,7 @@ export function reviewBlocks(text){
 
 // Only cache private UI state in this tab. Never append unselected plans to the RP journal.
 const prefix='sgc:strategy:091:';
-const keys=['plans','plansTr','review','reviewTr','trayOpen','chosen','trayTop','footerTop','reviewTop'];
+const keys=['plans','plansTr','review','reviewTr','trayOpen','chosen','trayTop','reviewTop'];
 export function storageKey(signature,s){
     const data=JSON.stringify([signature,s.country,s.item.id,s.mail.uid,s.mail.title,s.mail.body,
         s.item.stages.filter(h=>!h.order).map(h=>[h.uid,h.beats]),s.item.language]);
