@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#fbfaf6">
-<meta name="description" content="640년의 천하. 삼국시대 0.9.8 봇카드와 월드인포 인물화, PixAI 태그, 통합 QR 사용법을 살펴보고 왕명을 직접 체험하세요.">
-<meta property="og:title" content="삼국시대 · 640년의 천하">
-<meta property="og:description" content="봇카드 · 월드인포 · 통합 QR · 왕명 체험판">
+<meta name="description" content="三國時代 · 서기 640년의 삼국시대 봇카드와 월드인포 인물화, 통합 QR 사용법을 살펴보고 왕명 체험판에서 직접 안건을 올려 보세요.">
+<meta property="og:title" content="三國時代 · 640년의 천하">
+<meta property="og:description" content="봇카드 · 월드인포 · 통합 QR · 왕명 체험판 0.9.12">
 <meta property="og:image" content="https://kkangtong4948.github.io/st-samguk/guide/title.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 38 38'%3E%3Crect width='38' height='38' rx='4' fill='%23a53522'/%3E%3Crect x='3' y='3' width='32' height='32' rx='2' fill='none' stroke='white'/%3E%3Cpath d='M10 10h18M12 18h14M8 27h22' fill='none' stroke='white' stroke-width='2.4'/%3E%3C/svg%3E">
-<title>삼국시대 · 640년의 천하</title>
+<title>三國時代 · 640년의 천하</title>
 <style>
 @font-face{font-family:Gowun;src:url("court.woff2") format("woff2");font-display:swap}
 :root{--font:Gowun,"Batang","AppleMyungjo","Noto Serif KR",serif;--paper:#fcfaf6;--text:#222b27;--red:#a43822;--gold:#855825;--muted:#6f614f;--hair:#d1bea0;--faint:#e4dacf;--bar:76px;--mountains:url("ink.webp")}
@@ -92,7 +92,7 @@ details[open]>summary:after{content:"−"}
 .tagbar details[open] summary:after{transform:translateY(25%) rotate(225deg)}
 #copy{position:absolute;right:0;top:0;display:flex;align-items:center;gap:.45em;justify-content:center;min-height:56px;padding:14px .45em;min-width:6.8em}
 #copy:before{content:"";background:var(--hair);left:-.5em;position:absolute;height:1em;width:1px}
-#tagText{font:15px/1.65 system-ui,sans-serif;width:100%;height:178px;resize:vertical;color:#443d34;display:block;border:1px solid var(--faint);padding:12px 16px;background:#fffef9;margin:0 0 14px;overflow-wrap:anywhere}
+#tagText{font:15px/1.65 system-ui,sans-serif;width:100%;field-sizing:content;height:auto;min-height:7em;resize:none;overflow:hidden;color:#443d34;display:block;border:1px solid var(--faint);padding:12px 16px;background:#fffef9;margin:0 0 14px;overflow-wrap:anywhere}
 #feedback{font-size:16px;text-align:right;color:var(--red);margin-top:.5em}
 #feedback:empty{display:none}
 .talk{margin:32px auto 0;width:min(800px,92%)}
@@ -116,7 +116,14 @@ details[open]>summary:after{content:"−"}
 .qrBody dl>div{display:grid;grid-template-columns:7.9em 1fr;border-bottom:1px solid var(--faint);padding:.57em .22em;line-height:1.55}
 dt{font-weight:bold}
 .qrBody details p,.qrBody details ul{font-size:.94em;margin:.15em .3em 1.05em;color:#4e482f}
-.qrBody details ul{padding-left:1.5em;line-height:1.85}
+.qrBody details ul,.qrBody details ol{padding-left:1.55em;line-height:1.8}
+.qrBody details ol{font-size:.94em;margin:.15em .3em 1.05em;color:#4e482f}
+.qrBody details li+li{margin-top:.4em}
+.qrBody details li::marker{color:var(--gold)}
+.qrBody .stampLink{margin-top:.45em}
+.qrBody .repo{color:var(--red);text-decoration:underline;text-underline-offset:.2em;font: .89em/1.65 system-ui,sans-serif;overflow-wrap:anywhere;user-select:all}
+.more .start{width:min(92%,780px);margin:.25em auto 1.2em;line-height:1.8}
+.start .stampLink{margin-top:.45em}
 .land{position:relative;height:clamp(95px,16vw,185px);width:min(1080px,100%);margin:auto;background-position:center 92%;opacity:.82}
 #royalPane{height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar));background:#f6f3ec}
 #court{border:none;width:100%;height:100%;display:block}
@@ -248,6 +255,10 @@ nav{width:72%}
     </figure>
   </div>
   <div class="wrap more">
+    <details><summary>三國時代 시작하기</summary>
+      <div class="start"><p>봇카드, 월드인포, 빠른 답장 세트의 이름은 모두 <strong>三國時代</strong>입니다. 수묵화가 있는 첫 화면에서 직접 첫 말을 건네거나, 오른쪽 화살표로 한 번 넘겨 개막 지도를 여세요. 왕명 확장 없이도 이야기를 시작할 수 있습니다.</p>
+      <a href="#qr" class="stampLink">카드와 통합 QR 연결하기 <svg aria-hidden="true"><use href="#right"/></svg></a></div>
+    </details>
     <details><summary>640년의 천하 더 읽기</summary><div class="prologue"><p>북방의 고구려는 여전히 강성하다.</p>
 <p>살수에서 수의 대군을 물리친 지 28년. 그해 평양성에서 수나라의 수군을 격파한 장수가 왕위에 올라 나라를 다스린 지도 올해로 23년. 근래 신라와의 싸움에서 고전하고 있으나 승전국의 자부심은 여전히 조정과 군영에 팽배하다.</p>
 <p>당나라와는 앞에서 웃고 뒤에서 장성을 쌓으며, 오랜 전란으로 소모된 국력을 회복하고 내정을 정비해 왔다. 왕의 권위는 건재하나 유력 귀족들은 저마다 가문의 세를 앞세워 국정을 좌우하며, 때로는 무력까지 동원하여 최고위 관직인 대대로(大對盧)의 자리를 다툰다.</p>
@@ -285,43 +296,80 @@ nav{width:72%}
 <section id="qrPane" data-page="qr" aria-label="통합 QR" hidden>
   <div class="qrHero"><h1>통합 QR<span class="seal" aria-hidden="true">統合<br>ＱＲ</span></h1></div>
   <div class="qrBody">
-    <h2 class="ruled">규약을 켜면</h2>
-    <h3>국가 규약</h3>
-    <p>다섯 나라의 통치·내정·군사·외교 상황을 상태창에 기록합니다. <br>각국의 국력은 인물의 판단과 사건의 전개에 영향을 줍니다.</p>
-    <h3>책략 규약</h3>
-    <p>왕의 판단이 필요한 일이 생기면 신하가 상소를 올립니다. <br>이미 내린 왕명의 진행 상황이나 결과는 보고문으로 전해집니다.</p>
-    <aside>왕명 확장을 쓰려면 <strong>국가 규약과 책략 규약</strong>을 모두 켜세요. 최신 5국 상태창도 필요합니다.</aside>
-    <a href="#royal" class="stampLink">왕명 체험하기 <svg aria-hidden="true"><use href="#right"/></svg></a>
-    <h2 class="ruled">채팅에서 누르는 버튼</h2>
+    <h2 class="ruled">첫 장면을 열기 전에</h2>
+    <p>새 채팅에서 <strong>전체 규약 적용</strong>을 누르고, 쓰지 않을 기능만 해제하세요. 이 설정은 채팅마다 따로 저장됩니다.</p>
+    <details><summary>카드와 QR 연결하기</summary>
+      <ol>
+        <li>별도로 받은 <strong>三國時代.png</strong>를 캐릭터로 가져오고 카드에 든 월드인포와 정규식, Tavern Helper 스크립트를 활성화하세요. 지도와 선택지는 Tavern Helper의 메시지 렌더러를 사용합니다.</li>
+        <li>확장 설정에서 <strong>빠른 답장</strong>을 켜고 <strong>三國時代 QR.json</strong>을 가져오세요. 이 캐릭터의 빠른 답장 세트에 <strong>三國時代</strong>를 추가하세요.</li>
+        <li>예전 ‘삼국시대 · 통합’ 세트는 꺼 두세요. 버튼을 눌렀을 때 명령문이 입력창에 남으면 세트 편집에서 ‘전송 비활성화’를 끄세요.</li>
+      </ol>
+    </details>
+    <details><summary>지도로 시작하기</summary>
+      <p>첫 메시지의 오른쪽 화살표로 소개 화면을 한 번 넘기세요.</p>
+      <p><strong>자동 개막</strong>은 지도에서 나라 이름을 누르면 시작합니다. 첫 장면이 열리는 장소만 정해지고 페르소나의 국적이나 소속은 바뀌지 않습니다.</p>
+      <p><strong>맞춤 개막</strong>은 ‘사비성에 도착한 첫날, 궁문 앞에서 오래전 벗을 만난다’처럼 원하는 상황을 직접 적어 시작합니다.</p>
+    </details>
+    <details class="keys"><summary>채팅에서 누르는 버튼</summary>
     <dl>
       <div><dt>전체 규약 적용</dt><dd>국가 정세와 책략 호출, 선택지를 모두 켭니다.</dd></div>
       <div><dt>국가 규약 해제</dt><dd>상태창 갱신과 새 서신 도착이 멈춥니다.</dd></div>
-      <div><dt>책략 규약 해제</dt><dd>상태창은 유지하고 새 서신만 끕니다.</dd></div>
+      <div><dt>책략 규약 해제</dt><dd>새 서신 호출을 끕니다. 국가 규약은 그대로 둡니다.</dd></div>
       <div><dt>선택지 해제</dt><dd>다음 행동 네 가지를 제안하지 않습니다.</dd></div>
       <div><dt>전체 규약 해제</dt><dd>세 가지 규약을 모두 끕니다. 기존 기록은 남습니다.</dd></div>
     </dl>
-    <details><summary>‘전체 규약 적용’이 실행하는 세 항목</summary>
-      <ul>
-        <li><strong>국가 규약 적용</strong>은 매 응답마다 다섯 나라의 정세를 갱신합니다. 각 영역의 지표 세 개 가운데 가장 낮은 수치로 등급을 정합니다.</li>
-        <li><strong>책략 규약 적용</strong>은 왕명 확장과 연동해 상소와 보고문이 도착하도록 합니다.</li>
-        <li><strong>선택지 적용</strong>은 다음 응답부터 장면에 어울리는 행동 네 가지를 보여 줍니다.</li>
-      </ul>
-      <p>이 항목들은 채팅에 별도 버튼으로 나타나지 않습니다.</p>
     </details>
-    <h2 class="ruled">지도와 선택지에서 실행</h2>
-    <details><summary>자동 개막</summary><p>지도에서 나라를 고르면 그곳을 무대로 640년의 첫 장면을 씁니다. 페르소나와 월드인포에 담긴 설정을 따르며, 시작하는 나라를 골라도 인물의 국적은 바뀌지 않습니다.</p></details>
-    <details><summary>맞춤 개막</summary><p>지도에서 원하는 시작 상황을 직접 적으면 그 조건과 인물 설정에 맞춰 이야기를 엽니다. 예를 들어 ‘사비성에 도착한 첫날, 궁문 앞에서 오래전 벗을 만난다’처럼 시작할 수 있습니다.</p></details>
-    <details><summary>행동 대필</summary><p>선택지 옆의 ‘대필’을 누르면 고른 행동을 바탕으로 내 캐릭터의 대사와 행동을 써 줍니다. 초안은 입력창에 남으니 직접 고쳐서 보내세요.</p></details>
+    <h2 class="ruled">규약을 켜면</h2>
+    <h3>국가 정세</h3>
+    <p>고구려·백제·신라·당나라·왜국의 통치·내정·군사·외교를 기록합니다. 채팅에서 등급을 누르면 세 지표와 레이더 차트가 펼쳐집니다.</p>
+    <details><summary>국력 등급 읽는 법</summary>
+      <p>각 지표는 1~30점입니다. 세 지표 중 가장 낮은 점수가 1~3점이면 1등급, 4~6점이면 2등급, 28~30점이면 최고인 10등급입니다. 전력이 20점이어도 병참력이 13점, 지휘력이 17점이면 군사는 5등급입니다.</p>
+    </details>
+    <h3>선택지</h3>
+    <p>장면에 어울리는 행동 네 가지를 제안합니다. ‘선택’은 행동을, ‘대필’은 대사와 행동을 담은 초안을 입력창에 옮깁니다. 내용을 고쳐서 직접 보내세요.</p>
+    <aside>지난 턴의 선택지는 모델에 전달되지 않습니다. 번호만 보내면 어떤 행동을 골랐는지 모를 수 있으니 <strong>행동 내용까지</strong> 보내세요.</aside>
+    <h3>책략 호출</h3>
+    <p>왕명 확장과 국가 규약을 함께 켜면 왕의 판단이 필요한 때 본문 아래에 상소가 도착합니다. 채팅에서 직접 내린 왕명도 이후에 보고문으로 경과를 받아볼 수 있습니다.</p>
+    <a href="#royal" class="stampLink">왕명 체험하기 <svg aria-hidden="true"><use href="#right"/></svg></a>
+    <h2 class="ruled">왕명 확장</h2>
+    <p>군주로 직접 명을 내리거나, 왕에게만 보이는 유령으로 조정에 관여할 수 있습니다. 서신을 열면 그 글을 받은 나라의 조정에서 논의합니다.</p>
+    <details><summary>왕명 사용 설정</summary>
+      <p>SillyTavern 1.19.1 이상에서 1인 채팅과 채팅 완성 연결을 사용하세요. 확장 설치 창에 아래 저장소 주소를 넣으세요.</p>
+      <p><a class="repo" href="https://github.com/KKANGTONG4948/st-samguk" target="_blank" rel="noopener noreferrer">https://github.com/KKANGTONG4948/st-samguk</a></p>
+      <p>확장 설정의 <strong>三國時代</strong>에서 ‘왕명 사용’을 켜고 ‘생성 연결 프로필’에 보조 모델을 지정한 뒤 저장하세요. 국가 규약과 책략 규약이 모두 켜져 있고 최신 응답에 다섯 나라의 상태창이 있어야 합니다.</p>
+      <p>보조 모델에는 카드, 페르소나, 활성 월드인포, 채팅 기록과 요약, 현안 자료가 전달될 수 있습니다. 생성과 번역에 별도 API 비용이 들 수 있습니다.</p>
+    </details>
+    <details><summary>상소를 읽거나 직접 안건 올리기</summary>
+      <p>‘펼쳐보기’로 상소를 읽거나 ‘미루기’로 남겨 두세요. 미룬 글은 연필 옆의 <strong>命 → 서신함</strong>에서 다시 엽니다. 수신 확률은 새 상소에만 적용됩니다.</p>
+      <p>먼저 논의하고 싶다면 <strong>命 → 내정</strong>에서 나라를 고르고 안건을 적으세요. 전쟁과 외교도 같은 곳에서 제안합니다.</p>
+    </details>
+    <details><summary>군의와 책략</summary>
+      <p>상소에서 바로 책략을 펼치거나 먼저 군의를 여세요. 군의에서 ‘책략’을 누르면 발언 아래에 2~4장의 책략이 이어집니다. 각 제목을 누르면 예상 국력 변화와 설명이 펼쳐집니다. ‘의견 제시’로 왕의 발언을 다듬어 논의하거나 ‘집행’으로 결정을 내립니다. ‘책략 검토’에서는 신하들의 속내와 각 수의 득실을 한눈에 비교할 수 있습니다.</p>
+      <ul>
+        <li><strong>정수</strong>는 한 지표를 1점 올립니다.</li>
+        <li><strong>강수</strong>는 한 지표를 2점 올리고 다른 지표를 1점 내립니다.</li>
+        <li><strong>승부수</strong>는 성공하면 한 지표가 2점 오릅니다. 실패 확률은 고급 설정에서 정합니다.</li>
+        <li><strong>응수타진</strong>은 문서를 발신하지 않고 대응만 기록합니다. 국력 점수는 그대로입니다.</li>
+      </ul>
+    </details>
+    <details><summary>결정한 내용을 본 RP에 삽입하기</summary>
+      <p>교지와 공표문에서 지배층의 예상 반응을, 공표문에서는 백성들의 예상 반응도 볼 수 있습니다. 예상 반응은 실제 사건으로 기록되지 않습니다.</p>
+      <p>군의 도중 ‘삽입’을 누르면 그 지점까지 기록하고 회의를 계속합니다. 최종 결정을 삽입하면 창이 닫힙니다. 기록은 본 RP에서 단계별로 이어지며 국력은 왕명이 선포되거나 시행될 때 반영됩니다.</p>
+      <p>읽은 서신을 닫을 때 ‘네’를 누르면 남은 진행도 삽입합니다. ‘아니오’를 누르면 삽입하지 않은 부분을 버립니다. 두 경우 모두 해당 서신은 서신함에서 빠집니다.</p>
+    </details>
+    <details><summary>번역 설정</summary>
+      <p>본 RP의 표시 문구는 Interpres로, 왕명 안의 문서와 발언은 三國時代의 ‘언어·번역’에서 번역합니다. 개봉 전 서신 제목과 기한은 한국어로 표시합니다. 관인과 어보, 성씨 인장과 책략의 한자 표기는 그대로 둡니다.</p>
+    </details>
   </div>
   <div class="land" aria-hidden="true"></div>
 </section>
 <section id="royalPane" data-page="royal" aria-label="왕명 체험판" hidden>
   <div id="wait" role="status">왕명 체험판을 여는 중입니다.</div>
-  <iframe id="court" title="왕명 0.9.8 체험판"></iframe>
+  <iframe id="court" title="왕명 0.9.12 체험판"></iframe>
 </section>
 </main>
 <footer class="foot wrap">
-  <span>삼국시대 0.9.8</span>
+  <span>三國時代 · 왕명 0.9.12</span>
   <a href="https://github.com/KKANGTONG4948/st-samguk" target="_blank" rel="noopener noreferrer">GitHub <svg aria-hidden="true"><use href="#out"/></svg></a>
   <a href="OFL.txt" download="OFL.txt">글꼴 이용 허가</a>
 </footer>
@@ -347,6 +395,14 @@ people.forEach((p,i)=>{
   const b=document.createElement('button');
   b.textContent=p.name;b.addEventListener('click',()=>selectPerson(i));roster.append(b);
 });
+function fitTags(){
+  const field=$('#tagText');
+  if(field.clientWidth&&!CSS.supports('field-sizing','content')){
+    field.style.height='auto';field.style.height=(field.scrollHeight+2)+'px';
+  }
+}
+$('#tagFold').addEventListener('toggle',fitTags);
+window.addEventListener('resize',fitTags);
 function selectPerson(i,expr=false){
   selected=(i+people.length)%people.length;
   const p=people[selected],extra=p.key==='gyebaek';
@@ -363,7 +419,7 @@ function selectPerson(i,expr=false){
   $('#portrait').src=assets[p.key+(smile?'-smile':'')];
   $('#tagTitle').textContent=extra?'PixAI 태그 · 기본 그림':'PixAI 태그';
   $('#tagText').value=p.tags;
-  $('#tagText').scrollTop=0;
+  fitTags();
   $('#copy').setAttribute('aria-label',p.name+(extra?' 기본 그림':'')+' PixAI 태그 복사');
   $('#lines').replaceChildren();
   for(const [who,line] of p.lines){
@@ -426,13 +482,13 @@ function boot(){
     const raw=atob(embedded),bytes=new Uint8Array(raw.length);
     for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
     frame.srcdoc=new TextDecoder().decode(bytes);
-  }else frame.src='court.html';
+  }else frame.src='court.html?v=0.9.12';
 }
 function route(){
   const loc=location.hash.slice(1);
   const page=['world','qr','royal'].includes(loc)?loc:'card';
   document.body.dataset.tab=page;
-  document.title='삼국시대 · '+({card:'640년의 천하',world:'월드인포',qr:'통합 QR',royal:'왕명 체험판'})[page];
+  document.title='三國時代 · '+({card:'640년의 천하',world:'월드인포',qr:'통합 QR',royal:'왕명 체험판'})[page];
   if(light.open)light.close();
   each('nav a',a=>{if(a.hash==='#'+page)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
   each('[data-page]',s=>s.hidden=s.dataset.page!==page);
