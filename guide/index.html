@@ -57,12 +57,9 @@ summary{display:flex;align-items:center;justify-content:space-between;gap:10px;l
 summary::-webkit-details-marker{display:none}
 summary:after{content:"+";font:normal 1.18em/1 Arial,sans-serif;color:var(--gold);flex:none}
 details[open]>summary:after{content:"−"}
-.prologue,.instructions{margin:4px auto 28px;width:min(92%,780px);line-height:1.95}
+.prologue{margin:4px auto 28px;width:min(92%,780px);line-height:1.95}
 .prologue p:nth-child(3n+1){font-size:1.18em;font-weight:700;margin:1.5em 0 .5em;color:var(--gold)}
 .prologue p+p{margin-top:.65em}
-.instructions{padding-left:1.6em}
-.instructions li{margin-bottom:.5em;padding-left:.3em}
-.instructions li::marker{color:var(--gold)}
 .roster{display:flex;justify-content:space-evenly;gap:8px;border-bottom:1px solid var(--hair);margin-bottom:12px;align-items:stretch}
 .roster button{position:relative;font-size:clamp(17px,1.9vw,22px);padding:18px 6px 23px;line-height:1.45;white-space:nowrap;font-weight:bold}
 .roster button[aria-pressed=true]{color:var(--red)}
@@ -173,7 +170,7 @@ nav{width:67%;font-size:16px}nav a{padding:0 .16em}nav a[aria-current]:after{hei
 .pair{grid-template-columns:1fr;gap:20px;width:min(460px,91%)}.pair:before{display:none}
 .pair figcaption{margin-top:9px}
 .ruled{font-size:20px;gap:.56em}
-.prologue,.instructions{font-size:16px;line-height:1.78}
+.prologue{font-size:16px;line-height:1.78}
 .more{margin-top:24px}
 .roster{justify-content:space-between;gap:0;width:95%;margin-bottom:6px}
 .roster button{font-size:clamp(13px,3.62vw,17px);padding:14px 2px 16px;letter-spacing:-.03em}
@@ -260,14 +257,6 @@ nav{width:72%}
 <p>동남의 신라는 웅비하고자 웅크린다.</p>
 <p>이제는 신라의 땅이 된 한강. 그 강가에서 나고 자란 한집안 삼대는 저마다 제 무용담을 늘어놓고, 자손들은 고구려와 백제에 맞서 싸운 조상들의 영웅담을 들으며 자란다.</p>
 <p>혈통으로 왕위에 오른 여왕은 백성을 구휼하고 사찰을 세워 왕실의 위엄을 드높이려 하나, 귀족들은 혈통으로 저희끼리 높고 낮음을 가르고 어느 가문과 혼약을 맺어야 제 가문의 세가 더해질지 궁리하기에 여념이 없다. 입으로는 명분과 합의로 나라를 다스린다 하건만, 재주는 높되 골품이 낮은 자는 남몰래 눈물을 삼킨다.</p></div></details>
-    <details><summary>0.9.8 새 채팅 시작하기</summary>
-      <ol class="instructions">
-        <li>SillyTavern 1.19.1 이상에서 0.9.8 봇카드와 통합 QR을 가져옵니다. 이전 버전의 같은 QR은 꺼 주세요.</li>
-        <li>카드에 포함된 월드인포와 정규식을 활성화하고 Tavern Helper 메시지 렌더러를 켭니다. 내장 정규식을 전역에 중복 등록할 필요는 없습니다.</li>
-        <li>왕명을 쓴다면 1인 채팅에서 채팅 완성 연결을 사용하세요. 확장 설정의 ‘삼국시대’에서 ‘왕명 사용’을 켜고 보조 연결 프로필을 지정합니다. 실제 플레이 중에는 연결한 모델의 API 비용이 들 수 있습니다.</li>
-        <li>새 채팅에서 ‘삼국시대 · 통합’을 켜고 ‘전체 규약 적용’을 누릅니다. 이제 지도에서 이야기를 시작하세요.</li>
-      </ol>
-    </details>
   </div>
 </section>
 
