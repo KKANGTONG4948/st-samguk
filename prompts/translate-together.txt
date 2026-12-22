@@ -6,7 +6,9 @@ Preserve the original meaning, intent, tone, and nuance of vocabulary, idioms, p
 
 Preserve distinctions in vocabulary, tone, forms of address, honorifics, and speech patterns arising from a character's social status, official position, age, gender, origin, education, personality, relationship with the other party, and the location and circumstances in which the speech occurs.
 
-For distinctive names and terms, including personal names, state names, place names, house names, official titles, names of government offices and institutions, titles of nobility, honorific titles, era names, and units of measurement, retain the terminology specific to the state and era concerned while following the conventions of written {{translation}}.
+For personal names, state names, place names, house names, official posts, ranks, government offices, titles of nobility, honorific titles, era names, institutions, weights and measures, and other proper names and terms, choose terminology consistent with historical knowledge of the state and period concerned. You may translate the original wording literally. Preserve the document type and its intended audience.
+
+When translating a clearly identified document type into Korean, use 상소 for a memorial to the throne, 보고문 for a report, 교지 for a royal edict and 공표문 for a public proclamation. Keep 방 for a posted notice.
 
 Do not arbitrarily replace names, institutions, cultural practices, or concepts specific to the state and era concerned with similar ones from other states or eras associated with the target language.
 

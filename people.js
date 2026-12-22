@@ -97,10 +97,30 @@ export function seats(roster,sheets,country,{persona='',korean=true}={}){
     }
     return out;
 }
-function seatOf(speaker,list){
+// Some previews return romanized names even when the roster uses Hanja. Compare
+// whole names only, after trying the spellings supplied by the active sheets.
+const initials=['g','kk','n','d','tt','r','m','b','pp','s','ss','','j','jj','ch','k','t','p','h'];
+const vowels='a ae ya yae eo e yeo ye o wa wae oe yo u wo we wi yu eu ui i'.split(' ');
+const finals=['','k','k','k','n','n','n','t','l','k','m','l','l','p','l','l','m','p','p','t','t','ng','t','t','k','t','p','t'];
+function romanNameMatches(seat,key){
+    const name=seat.names.find(n=>/^[가-힣]+$/.test(n))||readName(seat.hanja);
+    if(!/^[가-힣]{2,}$/.test(name))return false;
+    const parts=[...name].map(ch=>{
+        const n=ch.charCodeAt(0)-0xac00;
+        return initials[Math.floor(n/588)]+vowels[Math.floor(n%588/28)]+finals[n%28];
+    });
+    if(parts.join('')===key)return true;
+    const variants={이:['yi','lee'],김:['kim'],고:['ko'],박:['park']};
+    return variants[name[0]]?.some(first=>first+parts.slice(1).join('')===key);
+}
+function seatOf(speaker,list,preview){
     const whole=speaker.replace(/\s*[(（][^()（）]*[)）]/g,'').trim(),words=[whole,...speaker.split(/[\s()（）·,，/]+/)].filter(Boolean);
     const exact=list.filter(p=>p.names.some(n=>words.some(w=>sameName(n,w))||[...n].every(isHanja)&&plain(speaker).includes(plain(n))));
     if(exact.length)return exact.length===1?exact[0]:null;
+    if(preview&&/^[a-z]+$/.test(plain(whole))){
+        const key=plain(whole),matches=list.filter(p=>romanNameMatches(p,key));
+        return matches.length===1?matches[0]:null;
+    }
     // 의자 for 부여의자, 복신 for 귀실복신.
     const given=list.filter(p=>p.names.some(n=>/^[가-힣]{4,}$/.test(n)&&words.some(w=>w===n.slice(-2))));
     return given.length===1?given[0]:null;
@@ -132,13 +152,15 @@ export const markOf=speaker=>speaker.match(/\S\s*[(（]\s*([^()（）\s]{1,12})\
 // before the name stays only if the active sheet or the record bears it out.
 // Without a roster a sheeted courtier keeps the name, a marked one stays as written, and anybody
 // else who was given a bare name becomes 신하 with a mark.
-export function casting(speaker,{sheets,home,persona='',evidence='',court=[],taken=[]}){
+export function casting(speaker,{sheets,home,persona='',evidence='',court=[],taken=[],preview=false}){
     if(persona&&Array.from(persona).length>1&&plain(speaker).includes(plain(persona)))return null;
     if(court.length){
-        const seat=seatOf(speaker,court);
-        if(!seat)return null;
+        const seat=seatOf(speaker,court,preview);
+        // A ruling-class reaction may also come from someone outside the council.
+        if(!seat)return preview?{speaker}:null;
         return {speaker:seat.name,name:seat.name,house:seat.house,faction:seat.faction,country:seat.country,hanja:seat.hanja};
     }
+    if(preview)return {speaker};
     const known=personIn(speaker,sheets),post=office(speaker);
     if(known){
         if(known.country!==home||known.ruler||post&&!holds(known,post,evidence))return null;

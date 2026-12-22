@@ -425,3 +425,128 @@ dialog.sgc-public[open]{height:min(84dvh,48em);max-height:calc(100dvh - 18px);bo
 #sgk-settings .sg-read-tools[hidden]{display:none}
 #sgk-settings .sg-record summary{white-space:pre-line}
 #sgk-settings .sg-record .sg-read-tools+.menu_button{margin-left:0}
+
+/* 교지 · 공표문 · 상소 · 보고문. The page uses the court's font and ink wash. */
+dialog.sgc-document[open]{
+    --doc-rule:1px solid #796e61;
+    --doc-margin:3.6%;
+    height:min(94dvh,49em);
+    background:#fdfbf9;
+    font-synthesis:none;
+}
+.sgc-document .sgc-paper-tools{
+    flex:none;display:flex;align-items:center;margin:0 var(--doc-margin);
+    gap:.4em;color:#81572d;
+}
+.sgc-document .sgc-paper-options{
+    flex:1;min-width:0;display:flex;align-items:center;justify-content:flex-end;
+    gap:.3em;flex-wrap:wrap;
+}
+.sgc-document .sgc-paper-tools .sgc-translate{margin:0;gap:.24em;flex-wrap:wrap;font-size:inherit}
+.sgc-document .sgc-paper-tools .sgc-link{
+    color:#81572d;font:inherit;font-size:.84em;min-height:44px;padding:0 .22em;
+}
+.sgc-document .sgc-paper-tools>button{flex:none}
+.sgc-document .sgc-paper-tools>.sgc-x{
+    position:static;transform:none;min-width:44px;padding:0;
+    font:inherit;font-size:1.32em;margin-inline-end:-.45em;
+}
+.sgc-document header{
+    margin:0 var(--doc-margin);padding:0 3.1%;
+    height:clamp(6.4em,16dvh,8.6em);min-height:0;
+    display:flex;justify-content:flex-end;align-items:center;
+    border-block:var(--doc-rule);
+}
+.sgc-document header .sgc-paper-title{
+    display:block;writing-mode:vertical-rl;text-orientation:upright;
+    white-space:nowrap;font:inherit;font-weight:400;font-size:1.54em;
+    letter-spacing:.15em;line-height:1.2;padding-block:0;
+}
+.sgc-document>.sgc-body{
+    flex:1;padding:clamp(.8em,3.3dvh,1.6em) 7.4% .25em;
+    scrollbar-width:thin;scrollbar-color:#c9bfad transparent;
+}
+.sgc-document .sgc-body .sgc-text{
+    font-family:inherit;font-size:1em;font-weight:400;
+    line-height:1.88;margin:0;white-space:pre-wrap;
+}
+.sgc-document .sgc-body .sgc-issue{margin:0 0 1em;font-size:1em;line-height:1.75;color:#765532}
+.sgc-document .sgc-letter-end{display:flex;align-items:baseline;gap:.3em .8em;flex-wrap:wrap;justify-content:space-between;margin-top:1.25em}
+.sgc-document .sgc-letter-end :is(.sgc-sender,.sgc-hint){font-size:.86em;margin:0;color:#766143}
+.sgc-document .sgc-letter-end .sgc-document-due{margin-left:auto;text-align:right}
+.sgc-document .sgc-letter-end:has(.sgc-sender-stamp){
+    display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.15em .52em;align-items:end;margin-top:.85em;
+}
+.sgc-document .sgc-letter-end:has(.sgc-sender-stamp) .sgc-document-due{grid-area:2/2}
+.sgc-document .sgc-letter-end:has(.sgc-sender-stamp) .sgc-letter-category{grid-area:1/1;align-self:center}
+.sgc-document .sgc-letter-end:has(.sgc-sender-stamp) .sgc-stamp-date{
+    grid-area:1/2;align-self:center;justify-self:end;margin-right:1.1rem;
+    z-index:1;font-size:.91em;line-height:1.1;color:#201912;white-space:nowrap;
+}
+.sgc-document .sgc-letter-end:has(.sgc-sender-stamp>span:nth-child(3)) .sgc-stamp-date{margin-right:4.1rem}
+.sgc-document .sgc-sender-stamp{
+    grid-area:1/2;justify-self:end;display:flex;flex-direction:column;
+    width:4.55rem;aspect-ratio:1;color:#bd4234;border:.19rem solid currentColor;
+    padding:.19rem .37rem;line-height:1;box-sizing:border-box;
+}
+.sgc-document .sgc-sender-stamp>span{
+    flex:1;display:flex;align-items:center;justify-content:space-around;
+    font-size:calc(3.16rem / var(--side));-webkit-text-stroke:.05em currentColor;
+}
+/* Original 1280 × 853 sheet. Only the visible rectangle changes. */
+.sgc-document .sgc-royal-seal{
+    --height:4.65em;display:block;box-sizing:border-box;
+    margin:.9em 0 .2em auto;height:var(--height);width:calc(var(--height) * var(--w) / var(--h));
+    background-image:url('./royal-seals.jpg');background-repeat:no-repeat;
+    background-size:calc(100% * 1280 / var(--w)) calc(100% * 853 / var(--h));
+    background-position:calc(100% * var(--x) / (1280 - var(--w))) calc(100% * var(--y) / (853 - var(--h)));
+}
+.sgc-document .sgc-royal-seal[data-country="고구려"]{--x:91;--y:70;--w:302;--h:301}
+.sgc-document .sgc-royal-seal[data-country="백제"]{--x:581;--y:29;--w:111;--h:383;--height:5.85em}
+.sgc-document .sgc-royal-seal[data-country="신라"]{--x:877;--y:70;--w:309;--h:301}
+.sgc-document .sgc-royal-seal[data-country="당나라"]{--x:266;--y:468;--w:327;--h:327}
+.sgc-document .sgc-royal-seal[data-country="왜국"]{--x:682;--y:468;--w:329;--h:327}
+.sgc-document>.sgc-body>details{margin-top:1em}
+.sgc-document>.sgc-body>details>summary{font-size:.86em;color:#81572d;border:0;min-height:44px;justify-content:flex-start}
+.sgc-document>.sgc-ridge{
+    --ridge-height:clamp(3.4em,12dvh,6.2em);
+    flex:none;height:var(--ridge-height);max-height:none;
+    aspect-ratio:auto;position:relative;margin-bottom:-2em;
+}
+.sgc-document>.sgc-body:has(.sgc-sender-stamp,.sgc-royal-seal){position:relative;z-index:1;padding-top:1.15em}
+.sgc-document>.sgc-body:has(.sgc-sender-stamp,.sgc-royal-seal) .sgc-text{line-height:1.74}
+.sgc-document>.sgc-body:has(.sgc-sender-stamp,.sgc-royal-seal)~.sgc-ridge{margin-top:calc(3em - var(--ridge-height))}
+.sgc-document>footer{
+    background:transparent;margin-inline:var(--doc-margin);padding:0 0 max(.3em,env(safe-area-inset-bottom));
+}
+.sgc-document>footer>.sgc-row{
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+    align-items:center;gap:0;
+}
+.sgc-document>footer>.sgc-row::after{
+    content:'';grid-column:1/-1;grid-row:2;border-top:var(--doc-rule);
+}
+.sgc-document.sgc-paper>footer>.sgc-row>button{
+    background:none;box-shadow:none;border:0;font-family:inherit;font-size:.86em;font-weight:400;
+    color:#81572d;line-height:1.45;min-width:44px;min-height:46px;
+    grid-row:1;text-align:left;padding:.28em .38em;
+}
+.sgc-document.sgc-paper>footer>.sgc-row>button:nth-child(2){text-align:right}
+.sgc-document.sgc-paper>footer>.sgc-row>button.sgc-doc-back{
+    grid-row:3;grid-column:1;text-align:left;
+}
+.sgc-document.sgc-paper>footer>.sgc-row>button.sgc-insert{
+    grid-row:3;grid-column:2;text-align:right;
+}
+.sgc-document.sgc-paper>footer>.sgc-row>button:not(:disabled):hover{background:none;border:0;box-shadow:none;color:#982b19;text-decoration:underline;text-underline-offset:.28em}
+@media(max-height:650px){
+    .sgc-document header{height:5.5em}
+    .sgc-document header .sgc-paper-title{font-size:1.32em}
+    .sgc-document>.sgc-ridge{--ridge-height:3.5em}
+    .sgc-document:has(.sgc-strategies:not([hidden]))>header{display:none}
+}
+@media(max-height:510px){
+    .sgc-document header{height:4.35em}
+    .sgc-document header .sgc-paper-title{font-size:1.12em;letter-spacing:.09em}
+}
+.sgc-document:has(.sgc-strategies:not([hidden]))>.sgc-ridge{display:none}

@@ -93,9 +93,9 @@ export function buildTask({task,input,session:s,settings,stats,talk=[],order,uid
     const doc=['petition','edict'].includes(task)?parties(task,letter,home,order):null;
     const report=doc?.kind==='보고문';
     const guides=doc?report?[type,'follow']:[doc.kind]:[];
-    const meeting=meetingTask(task),court=meeting;
+    const meeting=meetingTask(task),court=meeting||task==='ministers';
     const party=court?seats(roster,sheets,home,{persona:names.user,korean:lang==='Korean'}):[];
-    if(court)requireThat(party.length,'자국 군의 명단을 읽을 수 없습니다. 해당 국가의 월드인포 활성화와 Council members 열, 페르소나를 확인해 주세요.');
+    if(meeting)requireThat(party.length,'자국 군의 명단을 읽을 수 없습니다. 해당 국가의 월드인포 활성화와 Council members 열, 페르소나를 확인해 주세요.');
     const about={...names,해당국가:home,language:languageName(lang),'발언 수':count?String(count):'',
         ...(doc?{발신국:doc.fromCountry,발신자:doc.from,수신국:doc.toCountry,수신자:doc.to,문서종류:report?reportNames[type]:doc.kind}:{})};
     const result=(material,format)=>assemble(task,{includePlans:task==='review'&&!s.plans,prompts:settings.pieces,home,guides,numbers,entry,roster:party.length>0,more:talk.length>0,
@@ -107,7 +107,7 @@ export function buildTask({task,input,session:s,settings,stats,talk=[],order,uid
     const before=['앞서 예상한 대화',talk.length&&'Dialogue expected earlier (앞서 예상한 대화) '+JSON.stringify(talk),talk.length&&'The dialogue expected earlier is already on screen. Put only the new utterances that follow it into messages.'];
     const recount=talk.length&&inlineMode(settings)?'Number the translation from line0 as well, counting only the utterances written this time.':'';
     const record=recordOf(a,letter,{writing:task==='petition',skip:uid,opening:task==='open'});
-    const spoke=court?[...new Set([...speakersOf(a),...talk.map(m=>m.speaker)])]:[];
+    const spoke=meeting?[...new Set([...speakersOf(a),...talk.map(m=>m.speaker)])]:undefined;
     const detail={조정:home,BRIEF:task==='petition'?letter.brief:undefined,안건:task==='petition'?letter.title:s.topic||a.title,
         분야:letter.royal&&letter.event==='STRATEGY'?'국정 안건 (내정·전쟁·외교 포함)':routes[type],
         써야할문서:doc?{종류:about.문서종류,발신국:doc.fromCountry||'미상',발신자:doc.from||'미상',수신국:doc.toCountry,수신자:doc.to,
@@ -115,7 +115,7 @@ export function buildTask({task,input,session:s,settings,stats,talk=[],order,uid
         최신상태:national(stats),
         군의인물명단:party.length?party.map(p=>p.name+(p.hanja&&p.hanja!==p.name?'('+p.hanja+')':'')):undefined,
         발화시점의소속:court?party.map(p=>[p.name,p.house,p.faction]):undefined,
-        이미말한신하:court?spoke:undefined,
+        이미말한신하:spoke,
         왕이최종결정한내용:task==='edict'?order.decision:undefined,
         선택한책략:task==='edict'&&order.plan?{title:order.plan.title,action:order.plan.source}:undefined,
         왕의문서:task==='ministers'?{종류:order.form,본문:input}:undefined,
@@ -130,7 +130,7 @@ export function buildTask({task,input,session:s,settings,stats,talk=[],order,uid
     const reviewFields='"people":[{"name":"speaker","text":"analysis"}],"qa":[{"q":"question","a":"answer"}],"analyses":[{"index":0,"how":"content and mechanism","interests":"goals and interests","cost":"conditions, resources and burdens","failure":"failure conditions"}]';
     const reviewSchema=s.plans?'{"country":"country name",'+reviewFields+'}':cards.slice(0,-1)+','+reviewFields+'}'+cardRules;
     const format={
-        petition:'{"country":"country name","title":"title of the letter","author":"office and duty, name only if in BRIEF","body":"the letter itself","due":"deadline for the decision","domain":"domestic"} domain tells the field the matter really belongs to: domestic for domestic affairs, diplomacy for diplomacy, war for war. Put the deadline found in the material into due, and leave an empty string when there is none.',
+        petition:'{"country":"country name","title":"title of the letter","author":"office and duty, name only if in BRIEF","authorSeal":{"kind":"name or office","source":"exact excerpt from BRIEF.author","ko":"Hangul reading"},"body":"the letter itself","due":"deadline for the decision","domain":"domestic"} domain tells the field the matter really belongs to: domestic for domestic affairs, diplomacy for diplomacy, war for war. Put the deadline found in the material into due, and leave an empty string when there is none.',
         edict:'{"country":"country name","signer":"nominal authority","issuer":"issuing office","recipient":"addressee","body":"the document itself"} body holds nothing but the text of the document, from its opening to its closing.',
         // The answer of the plans request. The parser, the cards, the translation and the record of
         // an execution all hang on these keys and values, whatever the prompt above them says.
@@ -159,10 +159,12 @@ export function buildTask({task,input,session:s,settings,stats,talk=[],order,uid
         task==='edict'&&order.plan?'선택한책략 fixes the substance. 왕이최종결정한내용 supplies the king’s phrasing. Preserve the original policy even if the phrasing changes.':'',
         doc?'Square brackets in the form are places to fill with real content. Leave no square brackets or blanks in the text of the document.':'',
         doc?'Do not invent prior correspondence, return, delegation, consent or events to fill a template. The decision maker, nominal authority, actual issuer, and recipient are separate. Only name an office as issuer when authorized. Leave unknown routing empty. Document preparation does not imply delivery or execution.':'',
-        task==='petition'?'Always write title and due in Korean, regardless of the letter language. Copy a Korean 제목 exactly, otherwise translate it faithfully. Preserve the original deadline and leave due empty if absent. Keep the letter itself in the requested language. State only established facts and sincere intent as of receipt. Preserve the author in BRIEF. Never invent a name.':'',
+        task==='petition'?'Always write title and due in Korean, regardless of the letter language. Copy a Korean 제목 exactly, otherwise translate it faithfully. Preserve the original deadline and leave due empty if absent. Keep the letter itself in the requested language. Preserve established facts and the writer’s sincere intent as of receipt. Preserve the author in BRIEF. Never invent a name.':'',
+        task==='petition'?'For authorSeal use only BRIEF.author. If it explicitly names the sender, use kind "name" and copy just that personal name into source. Otherwise use kind "office" and copy the office with its jurisdiction. If neither is given, return null. Give its Korean rendering in ko without any seal suffix. Keep the seal out of author, body and translations.':'',
         task==='forecast'?'Private background is for plausibility only. The only official public disclosure is the supplied notice.':'',
         task==='edict'?'Among the demands received, do not dress up one that the king did not answer as a deferral or a refusal.':'',
-        count?lines+(court?' '+who:'')+(meeting?' Write due in Korean (e.g. 3월 15일) regardless of dialogue language. Use the existing deadline or a time limit that has grounds. Leave an empty string when it is unknown.':''):'',
+        count?lines+(meeting?' '+who:'')+(meeting?' Write due in Korean (e.g. 3월 15일) regardless of dialogue language. Use the existing deadline or a time limit that has grounds. Leave an empty string when it is unknown.':''):'',
+        task==='ministers'&&party.length?'For speakers on 군의인물명단, copy the listed name before any parenthesis exactly into speaker, regardless of dialogue language. Keep house and faction separate.':'',
         rule,recount]);
 }
 // Measures the main RP itself, so this one still builds its whole prompt. Only capture our
@@ -202,6 +204,16 @@ const shown=v=>v==null||v===''?'(없음)':'‘'+String(typeof v==='string'?v:JSO
 // No one at court speaks for the throne.
 const throne=/^(?:(?:고구려|백제|신라|당나라|당|왜국|왜)\s*)?(?:왕|왕상|국왕|여왕|대왕|태왕|어라하|건길지|천황|천자|성상|군주|전하|폐하|임금|황제|나레이션|서술자|플레이어|사용자|user|king|queen|emperor|empress|narrator)$/i;
 const label=/^(?:[가-힣]{0,4}\s?(?:왕|대왕|태왕|여왕|황제|어라하|천황)|king|emperor)\s*[:：]\s*/i;
+// A seal is display metadata. A missing or invalid seal never invalidates the letter.
+function sealLabel(mark,author){
+    if(!mark||!['name','office'].includes(mark.kind)||!author||author==='-')return '';
+    const {source,ko}=mark;
+    if(typeof source!=='string'||!source.trim()||source.trim()==='-'||!author.includes(source))return '';
+    const label=typeof ko==='string'?ko.replace(/\s/g,''):'';
+    if(!/^[가-힣]{1,14}$/.test(label))return '';
+    if(/^[가-힣\s]+$/.test(source)&&source.replace(/\s/g,'')!==label)return '';
+    return label+(mark.kind==='name'?'인':'지인');
+}
 // `cast` says who may speak here: the active roster and sheets, the persona, the marks in use.
 export function parseAnswer(raw,task,country,numeric,count,cast={}){
     const data=structured(String(raw||'').trim().replace(/\r\n?/g,'\n'));
@@ -233,7 +245,8 @@ export function parseAnswer(raw,task,country,numeric,count,cast={}){
             const text=string(m?.text,3000);
             requireThat(!/[:：\n\r]/.test(speaker),'허용되지 않은 화자가 있습니다.');
             if(throne.test(speaker)&&task==='open'&&!i)continue;
-            const who=throne.test(speaker)?null:!meetingTask(task)?persona&&speaker.trim()===persona?null:{speaker}:casting(speaker,{sheets,home:nation,persona,evidence,court,taken});
+            if(throne.test(speaker)||speaker===persona){dropped++;continue}
+            const who=task==='forecast'?{speaker}:casting(speaker,{sheets,home:nation,persona,evidence,court,taken,preview:task==='ministers'});
             if(!who){dropped++;continue}
             if(!who.speaker){
                 if(!nameless.has(speaker))nameless.set(speaker,unnamed(who.post,[...taken,...said,...nameless.values()]));
@@ -250,7 +263,9 @@ export function parseAnswer(raw,task,country,numeric,count,cast={}){
         return {...base,...(royalLine?{royalLine}:{}),messages,kept,dropped,named:[...named],beats:messages.map(m=>m.speaker+'：'+m.text),due:string(data.due,180,true)};
     }
     if(task==='petition'){
-        return {...base,domain:Object.hasOwn(routes,data.domain)?data.domain:'',title:string(data.title,180),author:string(data.author,100,true),body:string(data.body),due:string(data.due,180,true)};
+        const authorSeal=sealLabel(data.authorSeal,cast.briefAuthor);
+        return {...base,domain:Object.hasOwn(routes,data.domain)?data.domain:'',title:string(data.title,180),author:string(data.author,100,true),
+            ...(authorSeal?{authorSeal}:{}),body:string(data.body),due:string(data.due,180,true)};
     }
     if(task==='edict')return {...base,body:string(data.body),signer:string(data.signer,100,true),issuer:string(data.issuer,100,true),recipient:string(data.recipient,120,true)};
     if(task==='review'){
@@ -398,6 +413,7 @@ export function ask({context,session,task,input,signal,ensure,talk,order,uid}){
             const item=view.cases.get(session.item.id),mail=item?.mail.find(m=>m.uid===session.mail.uid);
             requireThat(cutoff==null||mail,'해당 시점의 기록을 찾지 못했습니다. 현안을 다시 열어 주세요.');
             const source=cutoff==null?session:{...session,item,mail,topic:mail.title};
+            if(task==='petition')cast.briefAuthor=source.mail.brief?.author;
             const {text:rp,sheets,roster}=await bundle(c,source,task==='petition'?'':input,end(c));
             const prompt=buildTask({session:source,task,input,settings,stats,talk,order,uid,names,rp,sheets,roster,
                 executed:['plans','review'].includes(task)?executedElsewhere(view,source.item.id):[]});

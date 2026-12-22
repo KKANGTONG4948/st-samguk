@@ -2,6 +2,8 @@
 
 Write the document based on the sovereign's final decision, following the format appropriate to the document type.
 
-Preserve the purpose and intent, means, responsible parties and intended targets, authority and scope, conditions, and timing of the sovereign's final decision.
+Preserve the purpose and intent, means, responsible parties and intended targets, authority and scope, conditions, timing, and any rewards or penalties in the sovereign's final decision.
+
+Do not introduce nonessential provisions that the sovereign has not decided on. A reward or penalty mentioned only during deliberation or in an unchosen plan is not part of the decision. Keep the operative clauses within the decision, including the closing lines. Do not add new duties, reporting or appeals procedures, deadlines or sanctions for the sake of completeness.
 
 Include all and only the content that the sovereign has decided to convey to the recipient, and write plausibly within the scope of the stated intent.

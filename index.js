@@ -60,7 +60,7 @@ function tell(message){
     else window.toastr?.warning(message);
 }
 function sheet(title,sub='삼국시대',stamp='王命'){
-    dialog.classList.remove('sgc-meeting','sgc-proposal');dialogBack=()=>leave(close);
+    dialog.classList.remove('sgc-meeting','sgc-proposal','sgc-document');dialogBack=()=>leave(close);
     currentView=node('div','sgc-body');
     const h=node('header');
     const x=btn('×',()=>leave(close),'sgc-x');x.setAttribute('aria-label','닫기');
@@ -76,6 +76,40 @@ function sheet(title,sub='삼국시대',stamp='王命'){
 }
 function footer(...buttons){
     const f=node('footer');f.append(row(...buttons));front().append(f);return f;
+}
+// One sheet for incoming letters and issued documents. Keep navigation and
+// translation controls outside the ruled page, even while the body scrolls.
+function documentSheet(title,country,back){
+    const body=sheet(title);
+    dialog.classList.add('sgc-document');
+    dialogBack=back;
+    const header=dialog.querySelector('header');
+    const nav=node('nav','sgc-paper-tools'),tools=node('div','sgc-paper-options');
+    nav.append(tools,header.querySelector('.sgc-x'));
+    const heading=node('h2','sgc-paper-title',title);
+    heading.translate=false;
+    header.replaceChildren(heading);
+    header.before(nav);
+    const ridge=dialog.querySelector('.sgc-ridge');
+    ridge.dataset.country=country;
+    ridge.setAttribute('aria-hidden','true');
+    return {body,tools,back:btn('돌아가기',back,'sgc-link sgc-doc-back')};
+}
+function senderStamp(label){
+    const seal=node('span','sgc-sender-stamp');
+    seal.translate=false;
+    seal.setAttribute('role','img');
+    seal.setAttribute('aria-label',label);
+    const chars=Array.from(label);
+    const side=Math.ceil(Math.sqrt(chars.length));
+    seal.style.setProperty('--side',side);
+    const rows=Math.ceil(chars.length/side);
+    for(let i=rows;i>0;i--){
+        const row=node('span');
+        for(const ch of chars.splice(0,Math.ceil(chars.length/i)))row.append(node('span','',ch));
+        seal.append(row);
+    }
+    return seal;
 }
 // A small window over the screen. Without `yes` it only tells something.
 function question(message,yes,decline){
@@ -244,34 +278,50 @@ function detail(){
     const s=session,a=s.item,m=s.mail,letter=!m.royal;
     const {locked,tail,due,awaiting,sent}=describe(a,m);
     const retired=!ready(s.country);
-    const body=sheet(mailTitle(m),m.royal?[s.country,routes[category(m)]].filter(Boolean).join(' · '):
-        [s.country,'서신함'].filter(Boolean).join(' · '),mailSeal(m));
     const src=letter&&m.body?sourceFields('petition',{...m,due}):{title:m.title};
     const back=()=>leave(s.back);
+    const paper=letter?documentSheet(m.kind,s.country,back):null;
+    const body=paper?.body||sheet(mailTitle(m),[s.country,routes[category(m)]].filter(Boolean).join(' · '),mailSeal(m));
     dialogBack=back;
-    headerTool('서신함',()=>leave(openBox));
+    if(paper)paper.tools.append(btn('서신함',()=>leave(openBox),'sgc-link'));
+    else headerTool('서신함',()=>leave(openBox));
     if(m.royal){
         // Nothing has been said or decided yet. In council the king puts this into words.
         body.append(node('p','sgc-sender','왕이 올리는 안건'),node('div','sgc-text sgc-edict',m.body));
-    }else body.append(mailHeading(node('h3','sgc-issue'),m,a));
+    }else body.append(mailHeading(node('div','sgc-issue'),m,a));
     if(letter){
         if(m.body)body.append(live(node('div','sgc-text'),m.source,src,'body'));
         else if(retired)body.append(node('p','sgc-hint','작성되지 않은 이전 서신입니다.'));
         else body.append(btn('서신 펼치기',()=>run('petition'),'sgc-mid'));
-        if(m.author)body.append(live(node('p','sgc-sender'),m.source,src,'author'));
-        if(m.body&&!retired)translationTools(body,src,m.source,detail);
+        if(m.body&&!retired)translationTools(paper.tools,src,m.source,detail);
     }
-    if(!m.royal||tail)body.append(mailStatus(node('p','sgc-hint'),m,a,
-        [awaiting?'삽입 대기':m.body?'작성 중':'미개봉'],due));
+    if(letter){
+        const meta=node('div','sgc-letter-end');
+        if(m.authorSeal)meta.append(senderStamp(m.authorSeal));
+        else if(m.author)meta.append(live(node('span','sgc-sender'),m.source,src,'author'));
+        const facts=[m.kind==='보고문'&&mailTitle(m),awaiting&&'삽입 대기'].filter(Boolean);
+        if(facts.length)meta.append(node('span','sgc-hint sgc-letter-category',facts.join(' · ')));
+        if(due)meta.append(mailStatus(node('span','sgc-hint sgc-document-due'),m,a,[],due));
+        if(meta.childNodes.length)body.append(meta);
+    }else if(tail)body.append(mailStatus(node('p','sgc-hint'),m,a,[awaiting?'삽입 대기':'작성 중'],due));
     const talk=lastTalk();
     if(tail?.order&&(!locked||sent))body.append(btn('내린 문서  〉',()=>edictView(tail.uid),'sgc-link'));
     if(retired)body.append(node('p','sgc-hint','이전 기록으로 열람만 할 수 있습니다.'));
     if(talk&&locked)body.append(btn('군의 기록  〉',()=>talkView(talk.uid),'sgc-link'));
-    if(retired||locked||letter&&!m.body){bottom(footer(),'돌아가기',back,null);return}
+    if(retired||locked||letter&&!m.body){
+        if(!letter)bottom(footer(),'돌아가기',back,null);
+        else footer(paper.back);
+        return;
+    }
     const f=footer(btn('군의',callCouncil,'sgc-mid'));
-    if(!m.royal)strategyToggle(f,false);
+    if(letter){
+        strategyToggle(f,false);
+        f.firstChild.append(paper.back);
+    }
 
-    bottom(f,'돌아가기',back,tail?.order?null:tail||reading(s));
+    const stage=tail?.order?null:tail||reading(s);
+    if(!letter)bottom(f,'돌아가기',back,stage);
+    else if(stage)f.firstChild.append(stageButton(stage));
 }
 function callCouncil(){
     const s=session,talk=lastTalk();
@@ -340,14 +390,15 @@ function leave(next){
         if(ok())finishSession(s,next);
     });
 }
+function stageButton(stage){
+    const done=stage.end<=session.item.through;
+    const insert=btn(done?'삽입됨':'삽입',()=>insertStage(stage),'sgc-link sgc-insert');
+    insert.disabled=done;return insert;
+}
 function bottom(f,caption,back,stage){
     const links=node('div','sgc-links');
     links.append(btn(caption,back,'sgc-link'));
-    if(stage){
-        const done=stage.end<=session.item.through;
-        const insert=btn(done?'삽입됨':'삽입',()=>insertStage(stage),'sgc-link sgc-insert');
-        insert.disabled=done;links.append(insert);
-    }
+    if(stage)links.append(stageButton(stage));
     f.append(links);
 }
 // Inserting the final document is the one act that fixes an execution. The effect of its plan
@@ -656,21 +707,22 @@ function edictView(uid){
     const s=session,h=stageAt(uid);
     if(!h)return detail();
     const {order:o}=h,done=h.end<=s.item.through,{locked}=describe(s.item,s.mail);
-    const body=sheet(o.form,[h.country,routes[o.type]].filter(Boolean).join(' · '),forms[o.form]),src=sourceFields('edict',h);
+    const src=sourceFields('edict',h);
     const home=()=>done||locked?detail():decide();
+    const paper=o.noDocument?null:documentSheet(o.form,h.country||s.country,home);
+    const body=paper?.body||sheet(o.form,[h.country,routes[o.type]].filter(Boolean).join(' · '),forms[o.form]);
     dialogBack=home;
-    if(!o.noDocument){
-        const address=node('p','sgc-hint');
-        body.append(watch(address,uid,()=>{
-            const p=prefs(context()),tr=trOf(uid),translated={...o};
-            for(const key of ['signer','issuer','recipient']){
-                if(src[key])translated[key==='recipient'&&o.to?'to':key]=editableText(src[key],tr,key,p);
-            }
-            address.textContent=renderText(orderName(o,h.country),orderName(translated,h.country),p.trDisplay);
-        }));
-    }
     body.append(live(node('div','sgc-text'),uid,src,'body'));
-    translationTools(body,src,uid,()=>edictView(uid));
+    const country=h.country||s.country;
+    if(paper&&['교지','공표문'].includes(o.form)&&countries.includes(country)){
+        const seal=node('span','sgc-royal-seal');
+        seal.dataset.country=country;
+        seal.translate=false;
+        seal.setAttribute('role','img');
+        seal.setAttribute('aria-label',country+' 어보');
+        body.append(seal);
+    }
+    translationTools(paper?.tools||body,src,uid,()=>edictView(uid));
 
     if(o.plan){
         const box=node('div','sgc-plan-note'),p=h.power;
@@ -685,30 +737,25 @@ function edictView(uid){
             box.append(changeRows(p.kind==='승부수'?(p.failed?'승부수 실패':'승부수 성공'):'집행 확정',p.changes));
             if(p.kind==='승부수')box.append(node('p','sgc-hint','실패 확률 '+p.failRate+'%'));
         }
-        body.append(box);
+        body.append(paper?disclosure('책략',box):box);
     }
     if(o.noDocument){
         footer(btn('돌아가기',home,'sgc-link'),btn(done?'삽입됨':'삽입',()=>!done&&insertStage(h),'sgc-dark')).querySelector('.sgc-dark').disabled=done||locked;
         return;
     }
-    body.append(disclosure('왕이 정한 내용',live(node('div','sgc-text'),uid,src,'decision')));
     const talk=lastTalk();
-    if(talk)body.append(btn('군의 기록 〉',()=>talkView(talk.uid),'sgc-link'));
+    if(talk)paper.tools.prepend(btn('군의 기록 〉',()=>talkView(talk.uid),'sgc-link'));
     if(!ready(s.country)||locked&&!done){
-        const f=footer(btn('돌아가기',detail,'sgc-link'));
-        if(done){
-            const status=btn('삽입됨',()=>{},'sgc-light');status.disabled=true;f.append(status);
-        }
+        if(done)footer(paper.back,stageButton(h));
+        else footer(paper.back);
         return;
     }
     const bar=[],asks=['교지','공표문'].includes(o.form);
     if(asks||h.talk.ministers)bar.push(btn('지배층의 예상 반응',()=>asks?react(uid,'ministers'):reactionSheet(uid,'ministers'),'sgc-mid'));
     if(o.form==='공표문')bar.push(btn('백성들의 예상 반응',()=>react(uid,'people'),'sgc-mid'));
-    const insert=btn(done?'삽입됨':'삽입',()=>insertStage(h),'sgc-dark');
+    const insert=btn(done?'삽입됨':'삽입',()=>insertStage(h),'sgc-dark sgc-insert');
     insert.disabled=done;
-    const f=footer(...bar,insert),links=node('div','sgc-links');
-    f.firstChild.classList.add('sgc-three');
-    links.append(btn('돌아가기',home,'sgc-link'));f.append(links);
+    footer(...bar,paper.back,insert);
 }
 // The document stays underneath, untouched. Saved talk opens without a request;
 // only the first visit and > ask the model.
@@ -738,7 +785,7 @@ function reactionSheet(uid,who,place=0){
         const from=list.children.length,source=messageFields(part.messages);
         part.messages.forEach((m,i)=>{
             const {name,badge}=who==='people'?{name:m.speaker}:minister(m.speaker,part.named);
-            live(bubble(list,name,'','','',badge),part.uid,source,'line'+i);
+            live(bubble(list,name,'','','',badge,m),part.uid,source,'line'+i);
         });
         translationTools(list,source,part.uid,()=>reactionSheet(uid,who,place));
         return list.children[from];
@@ -778,13 +825,30 @@ const partial=new Map(),jobs=new Map(),troubles=new Map();
 // letter's own read operation, including jobs completed after leaving detail.
 const headings=new Map();
 let headingTimer;
+// Only the short month/day display on the document changes. Dates in the
+// inbox, model inputs and stored deadlines retain their original values.
+function documentDeadline(value){
+    const parts=/^(\d{1,2})월\s*(\d{1,2})일$/.exec(value);
+    if(!parts)return value;
+    const month=Number(parts[1]),day=Number(parts[2]);
+    if(month<1||month>12||day<1||day>31)return value;
+    const months=['','일','이','삼','사','오','유','칠','팔','구','시','십일','십이'];
+    const digits=' 일이삼사오육칠팔구';
+    return months[month]+'월 '+['','십','이십','삼십'][Math.floor(day/10)]+digits[day%10].trim()+'일';
+}
 function paintHeading(el,row,c){
     const msg=c.chat[row.mail.at-1],display=msg?.extra?.display_text;
     const tr=partial.get(row.mail.source)||row.saved;
     if(row.painted&&row.display===display&&row.tr===tr)return;
     Object.assign(row,{painted:true,display,tr});
     const title=row.parts?'':displayMailTitle(row.mail,msg,tr);
-    const text=row.parts?[...row.parts,displayDeadline(row.mail,row.due,tr)].filter(Boolean).join(' · '):
+    let due=row.parts&&displayDeadline(row.mail,row.due,tr);
+    if(due&&el.classList.contains('sgc-document-due')){
+        el.title='기한 '+due;
+        due=documentDeadline(due);
+        el.classList.toggle('sgc-stamp-date',/^[가-힣]{1,2}월 [가-힣]{1,3}일$/.test(due));
+    }
+    const text=row.parts?[...row.parts,due].filter(Boolean).join(' · '):
         (row.prefix&&title.endsWith(row.prefix.trim())?'':row.prefix)+title;
     if(el.textContent!==text)el.textContent=text;
 }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {receive} from './council.js';
+import {receive,parseAnswer} from './council.js';
+import {labelKo,familyMark} from './court-ui.js';
 import {sourceFields,displayDeadline,languageRule,parseItems,editableText} from './language.js';
 import {HANJA} from './power.js';
 import {readFileSync} from 'node:fs';
@@ -40,7 +41,8 @@ assert.equal(displayDeadline({},'After the harvest',conditional),'기한 확인 
 assert.deepEqual(sourceFields('petition',{title:'성주의 상소',author:'Governor',due:'3월 15일',body:'English body'}),
     {body:'English body',author:'Governor'});
 const json=path=>JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'));
-const qr=json('./companion/삼국시대-통합QR_왕명_'+json('./manifest.json').version+'.json');
+// The extension and its companion QR can ship independently.
+const qr=json('./companion/삼국시대-통합QR_왕명_0.9.9.json');
 const contract=qr.qrList.find(x=>x.label==='책략 규약 적용').message;
 const example=controlZone(contract.match(/<!--\n\[EVENT:[\s\S]*?\n-->/)[0].replaceAll('\\|','|')).pair;
 assert.equal(example.title,'남방 방령의 상소');
@@ -52,6 +54,20 @@ const idle=rpPrompt(replay({chat:[],chatMetadata:{},extensionSettings:{}}));
 assert.match(idle,/SGK:MAIL.+each title in Korean/);
 assert.match(idle,/each deadline in Korean/);
 console.log('PASS Korean title and deadlines, fresh QR and first-turn activation');
+const letterWithSeal=(briefAuthor,kind,source,ko)=>parseAnswer(JSON.stringify({
+    title:'명부 대조',author:briefAuthor,body:'대조한 결과를 아룁니다.',authorSeal:{kind,source,ko}
+}),'petition','고구려',false,0,{briefAuthor});
+const named=letterWithSeal('북부 대인 高延壽','name','高延壽','고연수');
+assert.equal(named.authorSeal,'고연수인');
+assert.equal(letterWithSeal('국내성 성주','office','국내성 성주','국내성 성주').authorSeal,'국내성성주지인');
+assert.equal(letterWithSeal('국내성 성주','name','고연수','고연수').authorSeal,undefined);
+assert.equal(letterWithSeal('고연수','name','고연수','다른사람').authorSeal,undefined);
+assert(!Object.hasOwn(sourceFields('petition',named),'authorSeal'));
+const roster=[['연개소문','淵蓋蘇文'],['고연수','高延壽']].map(names=>({country:'고구려',names,house:'',faction:''}));
+const lines=parseAnswer(JSON.stringify({messages:[{speaker:'Yeon Gaesomun',text:'First.'},{speaker:'高延壽',text:'Second.'}]}),
+    'ministers','고구려',false,2,{roster,korean:false}).messages;
+assert.deepEqual(lines.map(m=>[labelKo(m.speaker),familyMark(m.house,m.hanja,m.speaker)]),[['연개소문','淵'],['고연수','高']]);
+console.log('PASS seals from BRIEF, excluded seal translations, roster names and surnames');
 const items={items:[{id:null,text:'wrong'},{id:1,text:'성주'},{id:'',text:'wrong'},{id:9,text:'wrong'}]};
 assert.deepEqual(parseItems(JSON.stringify(items),['issuer','recipient'],sourceFields('edict',doc)),{recipient:'성주'});
 const speech={messages:[{speaker:'淵蓋蘇文',hanja:'淵',text:'Hello'},{speaker:'高惠眞',hanja:'高',text:'Goodbye'}],kept:[0,2]};
