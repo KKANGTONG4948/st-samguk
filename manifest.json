@@ -1,12 +1,12 @@
 {
-  "display_name": "삼국시대",
+  "display_name": "三國時代",
   "loading_order": 125,
   "requires": [],
   "optional": [],
   "js": "index.js",
   "css": "style.css",
   "author": "KKANGTONG4948",
-  "version": "0.9.10",
+  "version": "0.9.11",
   "minimum_client_version": "1.19.1",
   "auto_update": false,
   "homePage": "https://github.com/KKANGTONG4948/st-samguk"

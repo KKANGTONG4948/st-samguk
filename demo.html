@@ -276,7 +276,7 @@ const nav=[
  ['첫걸음',['chat','chat','채팅 · 도착 알림'],['home','palace','命  조정']],
  ['현안',['box','mail','서신함'],['letter','letter','상소 · 번역'],['motion','pencil','내정 · 직접 발의']],
  ['논의와 결정',['meeting','talk','군의'],['plans','cards','책략'],['review','review','책략 검토'],['decide','order','집행 · 결정'],['document','letter','교지 · 공표문'],['forecast','crowd','예상 반응'],['result','check','삽입 이후']],
- ['확장',['settings','settings','삼국시대 설정']]
+ ['확장',['settings','settings','三國時代 설정']]
 ];
 const tabs=['기본','주입 관리','프롬프트','언어·번역','고급'];
 const promptSample='상소를 올리는 신하의 처지에서 현안과 청하는 바를 분명히 적습니다.';
@@ -358,7 +358,7 @@ function crumbs(m){
  const pathPlan=viewing?m.order.plan:m.plan;
  const decision=[...(pathPlan===-1?meet:plans),'집행','결정'];
  const doc=[...decision,m.order?.form||m.form];
- return ({chat:['채팅','최근 응답'],home:rootPath,box:[...rootPath,'서신함'],motion:[...rootPath,'내정'],letter,edit:[...letter,'번역 수정'],meeting:meet,plans,review:[...meet,'책략 검토'],decide:decision,document:doc,forecast:[...doc,'예상 반응'],result:['채팅','삽입 완료'],settings:['확장','삼국시대',tabs[s.tab]]})[s.page];
+ return ({chat:['채팅','최근 응답'],home:rootPath,box:[...rootPath,'서신함'],motion:[...rootPath,'내정'],letter,edit:[...letter,'번역 수정'],meeting:meet,plans,review:[...meet,'책략 검토'],decide:decision,document:doc,forecast:[...doc,'예상 반응'],result:['채팅','삽입 완료'],settings:['확장','三國時代',tabs[s.tab]]})[s.page];
 }
 function screen(title,seal,sub,html,tools='',exit='chat'){
  return `<article class="paper inner"><div class="band">${knot}<div class="grow"><div class="eyebrow">${esc(sub)}</div><div class="title"><h2>${esc(title)}</h2><span class="stamp">${seal}</span></div></div><div class="tools">${tools}${iconBtn(exit,'close','닫기')}</div></div><div class="content">${html}</div></article>`;
@@ -514,7 +514,7 @@ function settings(){
   ].map(([id,name,min,max])=>`<label>${name}<input type="number" id="${id}" min="${min}" max="${max}" required value="${o[id]}"></label>`)),note('승부수 실패 확률은 다음 삽입부터 적용됩니다. 나머지 항목은 설정 위치와 저장 방식을 보여 주는 예시입니다.'))
  ];
  const bar=layout('tabs',...tabs.map((t,i)=>btn('tab:'+i,t,'','aria-pressed="'+(s.tab===i)+'"')));
- return [screen('삼국시대','設','확장 설정',layout('flow',bar,fields[s.tab]())+actions(back(s.settingsBack||'chat'),s.tab===1?'':btn('save',s.tab===2?'이 항목 저장':'저장','main')),'',s.settingsBack||'chat'),'확장 → 삼국시대에서 여는 화면입니다. 자주 쓰는 설정을 발췌했습니다. 이곳에서 한 변경은 실제 연결이나 채팅에 영향을 주지 않습니다.'];
+ return [screen('三國時代','設','확장 설정',layout('flow',bar,fields[s.tab]())+actions(back(s.settingsBack||'chat'),s.tab===1?'':btn('save',s.tab===2?'이 항목 저장':'저장','main')),'',s.settingsBack||'chat'),'확장 → 삼국시대에서 여는 화면입니다. 자주 쓰는 설정을 발췌했습니다. 이곳에서 한 변경은 실제 연결이나 채팅에 영향을 주지 않습니다.'];
 }
 const pages={chat,home,box:inbox,motion,letter,edit,meeting,plans,review,decide:decision,document:documentPage,forecast,result,settings};
 let paused=null;

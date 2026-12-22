@@ -292,7 +292,7 @@ export async function mountSettings({blocked,saveHook,transact}){
         if(!saved||blocked()||checking||pendingSaves.size)return;
         const next=settingsCopy(saved.settings);
         const name=c.extensionSettings.connectionManager?.profiles?.find(x=>x.id===next.profile)?.name;
-        if(!window.confirm(new Date(saved.time).toLocaleString()+'에 이 브라우저에 보관된 삼국시대 설정을 복원할까요?\n보조 프로필 · '+(name||'연결 확인 필요')+'\n저장한 프롬프트와 이 확장의 설정을 교체합니다.'))return;
+        if(!window.confirm(new Date(saved.time).toLocaleString()+'에 이 브라우저에 보관된 三國時代 설정을 복원할까요?\n보조 프로필 · '+(name||'연결 확인 필요')+'\n저장한 프롬프트와 이 확장의 설정을 교체합니다.'))return;
         dirtyProfile=dirtyTr=false;options='';status.textContent=trResult.textContent='';
         limit.value=next.maxTokens;wait.value=next.waitSeconds;depth.value=next.depth;reserve.value=next.reserve;
         showRates(next.mailRates,next.failRate);showCounts(next.lineCounts);

@@ -40,20 +40,23 @@ assert.equal(displayDeadline({},'After the rain',conditional),'비가 그친 뒤
 assert.equal(displayDeadline({},'After the harvest',conditional),'기한 확인 필요');
 assert.deepEqual(sourceFields('petition',{title:'성주의 상소',author:'Governor',due:'3월 15일',body:'English body'}),
     {body:'English body',author:'Governor'});
-const json=path=>JSON.parse(readFileSync(new URL(path,import.meta.url),'utf8'));
-// The extension and its companion QR can ship independently.
-const qr=json('./companion/삼국시대-통합QR_왕명_0.9.9.json');
-const contract=qr.qrList.find(x=>x.label==='책략 규약 적용').message;
-const example=controlZone(contract.match(/<!--\n\[EVENT:[\s\S]*?\n-->/)[0].replaceAll('\\|','|')).pair;
-assert.equal(example.title,'남방 방령의 상소');
-assert.equal(example.due,'3월 15일');
-assert.equal(example.brief.author,'Southern District Governor');
-assert.match(contract,/MAIL deadline in Korean/);
-assert.doesNotMatch(contract,/SGK:(?:CASE|RP|READ)\b/);
+// The QR is distributed separately. Pass its path to verify the actual contract.
+if(process.argv[2]){
+    const qr=JSON.parse(readFileSync(process.argv[2],'utf8'));
+    assert.equal(qr.name,'三國時代');
+    const contract=qr.qrList.find(x=>x.label==='책략 규약 적용').message;
+    const example=controlZone(contract.match(/<!--\n\[EVENT:[\s\S]*?\n-->/)[0].replaceAll('\\|','|')).pair;
+    assert.equal(example.title,'남방 방령의 상소');
+    assert.equal(example.due,'3월 15일');
+    assert.equal(example.brief.author,'Southern District Governor');
+    assert.match(contract,/MAIL deadline in Korean/);
+    assert.doesNotMatch(contract,/SGK:(?:CASE|RP|READ)\b/);
+    console.log('PASS external QR contract');
+}
 const idle=rpPrompt(replay({chat:[],chatMetadata:{},extensionSettings:{}}));
 assert.match(idle,/SGK:MAIL.+each title in Korean/);
 assert.match(idle,/each deadline in Korean/);
-console.log('PASS Korean title and deadlines, fresh QR and first-turn activation');
+console.log('PASS Korean title and deadlines and first-turn activation');
 const letterWithSeal=(briefAuthor,kind,source,ko)=>parseAnswer(JSON.stringify({
     title:'명부 대조',author:briefAuthor,body:'대조한 결과를 아룁니다.',authorSeal:{kind,source,ko}
 }),'petition','고구려',false,0,{briefAuthor});
